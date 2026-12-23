@@ -1,7 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { MAT_TOKENS, type Mat } from '@/lib/hardware/shapes';
 
-const KEYS = ['scene-bg', 'scene-floor', 'scene-grid', 'scene-chassis', 'scene-chassis-light', 'scene-bezel', 'scene-slot', 'scene-rail', 'scene-select', 'scene-heat', 'scene-led-off', 'up', 'degraded', 'down', 'maint'] as const;
+export const matToken = (m: Mat) => MAT_TOKENS[m];
+const HW_KEYS = Object.values(MAT_TOKENS);
+
+const KEYS = ['scene-bg', 'scene-floor', 'scene-grid', 'scene-chassis', 'scene-chassis-light', 'scene-bezel', 'scene-slot', 'scene-rail', 'scene-select', 'scene-heat', 'scene-led-off', 'up', 'degraded', 'down', 'maint', ...HW_KEYS] as const;
 export type SceneColors = Record<(typeof KEYS)[number], string>;
 
 /**

@@ -273,3 +273,33 @@ Notes / limits:
   in the test, not an app change. The locator now looks for the alert inside the "Folder contents"
   region: the same assertion, scoped to where the notice belongs. Then 20/20 on repeat-each=10.
 - Verification: lint ok, typecheck ok, vitest 148/148 (6 new), build ok, Playwright 95 passed / 5 skipped.
+
+## 2026-12-23 · M9 Inspector shell (task 36)
+- Geometry as data (`src/lib/hardware/shapes.ts`): assemblies are boxes/cylinders in millimetres,
+  each tagged with a part id (pickable) or null (structure) and a material key. `MAT_TOKENS` maps
+  materials to new `--scene-hw-*` tokens (physical colours, same in both themes). `assemblies.ts`
+  dispatches per profile; until tasks 37–38 every profile uses `genericAssembly` (a tray with
+  one block per part).
+- `src/components/inspector/Inspector.tsx`: own `frameloop="demand"` canvas. Shapes are instanced
+  per part + material + primitive; picking on part meshes only (orbit drags ignored by
+  pointer delta; a click on empty space clears the selection). Selection/hover is a matte
+  hairline box around the part (`depthTest` off so it reads through covers), no glow. Camera
+  eases in from 3.2× the fit distance (jumps with reduced motion); selecting a part zooms along
+  the current view direction; orbit/pan/zoom are free; clip planes scale with the model size.
+- `Parts.tsx`: parts drawer (profile name, how it matched, selected part specs, "All parts"
+  list), and `PartsGrid` ("Part cards") as the 2D / no-WebGL equivalent.
+- RackView: "Inspect" in the device drawer; Back to rack / Esc returns to the device drawer
+  (Esc is skipped while a native dialog such as the palette is open; the listener uses
+  `useEffectEvent`); Fit view; Parts list toggle (`aria-expanded`). Deep link
+  `/?device=<id>&inspect=1`. While inspecting, the Devices panel steps aside and on desktop the
+  canvas shrinks to the space beside the open parts drawer instead of sitting behind it.
+- The parts drawer's open state is `boolean | null` (null = viewport default: open on desktop,
+  closed on phones) resolved with a `useIsPhone` external store, so the deep link (which also
+  runs during SSR) never reads `matchMedia` in render.
+- React Compiler could not preserve three manual `useCallback`s whose deps were state setters;
+  they are plain functions now (the compiler memoizes them), not lint exceptions.
+- Unit tests: bounds maths, and for every profile "the assembly draws every part and only known
+  parts", which tasks 37–38 must keep passing. Material tokens are checked against globals.css
+  (a missing token would leave `readSceneColors` null and the 3D view waiting forever).
+- Verification: lint ok, typecheck ok, vitest 172/172 (24 new), build ok, Playwright 100 passed /
+  6 skipped; inspector spec 15/15 on repeat-each=3.

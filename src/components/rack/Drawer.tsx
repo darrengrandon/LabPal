@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { FileEntry, HostView } from '@/lib/types';
 import { ago, bytes, bytesStr, duration, pct, rate } from '@/lib/format';
 import { Empty, Meter, Stat, StatusLabel } from '../ui';
-import { IconClose, IconExternal, IconFolder } from '../icons';
+import { IconClose, IconExternal, IconFolder, IconLayers } from '../icons';
 import { LineChart } from '../charts';
 import { hostLine } from './HostBits';
 import { apiFetch } from '../client';
 
 type Tab = 'metrics' | 'monitors' | 'files';
 
-export function HostDrawer({ host, open, onClose, now }: { host: HostView | null; open: boolean; onClose: () => void; now: number }) {
+export function HostDrawer({ host, open, onClose, onInspect, now }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; now: number }) {
   const [tab, setTab] = useState<Tab>('metrics');
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -41,6 +41,12 @@ export function HostDrawer({ host, open, onClose, now }: { host: HostView | null
           <span className="xsmall muted truncate">{host ? hostLine(host) : ''}</span>
         </div>
         <span className="spacer" />
+        {host ? (
+          <button type="button" className="btn" onClick={() => onInspect(host.id)} aria-label={`Inspect ${host.name} hardware`}>
+            <IconLayers />
+            Inspect
+          </button>
+        ) : null}
         <button ref={closeRef} type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close details">
           <IconClose />
         </button>

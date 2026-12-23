@@ -109,6 +109,17 @@ function subscribeMedia(query: string) {
 const reducedQuery = '(prefers-reduced-motion: reduce)';
 const subscribeReduced = subscribeMedia(reducedQuery);
 
+const phoneQuery = '(max-width: 767px)';
+function subscribePhone(cb: () => void) {
+  const mq = window.matchMedia(phoneQuery);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+/** Phone layout (bottom sheets instead of side drawers). Server snapshot: desktop. */
+export function useIsPhone() {
+  return useSyncExternalStore(subscribePhone, () => window.matchMedia(phoneQuery).matches, () => false);
+}
+
 export function usePrefersReducedMotion() {
   return useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
 }

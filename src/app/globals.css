@@ -38,6 +38,23 @@
   --scene-select: #f1f3f1;
   --scene-heat: #c4693c;
   --scene-led-off: #2a2f2c;
+
+  /* Inspector hardware materials: physical object colours, the same in both themes. */
+  --scene-hw-pcb: #2d5238;
+  --scene-hw-silk: #dfe3dc;
+  --scene-hw-gold: #a8885a;
+  --scene-hw-package: #1c1e1d;
+  --scene-hw-metal: #a3a8a4;
+  --scene-hw-metal-dark: #5e6461;
+  --scene-hw-plastic: #222524;
+  --scene-hw-plastic-light: #d4d5cf;
+  --scene-hw-usb3: #3b556e;
+  --scene-hw-chassis: #4a504d;
+  --scene-hw-chassis-light: #8f9591;
+  --scene-hw-slot: #0e100f;
+  --scene-hw-fan: #2a2d2c;
+  --scene-hw-label: #c9ccc6;
+  --scene-hw-cable: #3a3f3c;
 }
 
 [data-theme='light'] {
@@ -1978,5 +1995,40 @@ details > summary:hover {
 @media (max-width: 767px) {
   .slot-u {
     width: 52px;
+  }
+}
+
+/* ---------- hardware inspector ---------- */
+.contents {
+  display: contents;
+}
+
+.part-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  margin: 0;
+}
+
+.stage-bar {
+  flex-wrap: wrap;
+  right: var(--s-3);
+}
+
+.rack-layout[data-inspect] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Desktop: while the parts list is open the model gets the space beside it, not behind it. */
+@media (min-width: 768px) {
+  .stage[data-inspect='parts'] .stage-canvas {
+    right: min(400px, 100%);
+  }
+
+  .stage[data-inspect='parts'] .card-grid {
+    padding-right: calc(min(400px, 100%) + var(--s-4));
+  }
+
+  .stage[data-inspect='parts'] .stage-bar {
+    right: calc(min(400px, 100%) + var(--s-3));
   }
 }

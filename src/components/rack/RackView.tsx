@@ -1,18 +1,22 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Component, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
 import type { CameraPreset, CameraView } from '@/lib/layout';
-import { usePoll, useNow, usePrefersReducedMotion } from '../client';
+import { useIsPhone, usePoll, useNow, usePrefersReducedMotion } from '../client';
 import { useSceneColors } from './colors';
 import { CardGrid, hostLine } from './HostBits';
 import { HostDrawer } from './Drawer';
+import { PartsDrawer, PartsGrid } from '../inspector/Parts';
+import { resolveProfile } from '@/lib/hardware/registry';
+import { buildAssembly } from '@/lib/hardware/assemblies';
 import { Empty, Notice, StatusLabel } from '../ui';
-import { IconCube, IconGrid, IconRefresh } from '../icons';
+import { IconBack, IconCube, IconGrid, IconList, IconRefresh } from '../icons';
 import { pct } from '@/lib/format';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
+const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading hardware model" /> });
 
 type Data = { hosts: HostView[]; racks: Rack[]; now: number };
 
@@ -80,13 +84,36 @@ export function RackView({ initial }: { initial: Data }) {
 
   // Deep link from the command palette: /?device=<id> selects it and opens the drawer.
   const router = useRouter();
-  const deviceParam = useSearchParams().get('device');
+  const params = useSearchParams();
+  const deviceParam = params.get('device');
+  const inspectParam = params.get('inspect') === '1';
   const [handledParam, setHandledParam] = useState<string | null>(null);
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const [part, setPart] = useState<string | null>(null);
+  const [hoverPart, setHoverPart] = useState<string | null>(null);
+  // null = the viewport's default: open beside the model on desktop, closed on phones.
+  const [partsChoice, setPartsOpen] = useState<boolean | null>(null);
+  const phone = useIsPhone();
+  const partsOpen = partsChoice ?? !phone;
+  const [inspectFit, setInspectFit] = useState(0);
+  const startInspect = (id: string) => {
+    setSelectedId(id);
+    setDrawerOpen(false);
+    setInspecting(id);
+    setPart(null);
+    setHoverPart(null);
+    setPartsOpen(null);
+  };
   if (!deviceParam && handledParam) setHandledParam(null);
-  if (deviceParam && deviceParam !== handledParam && hosts.some((h) => h.id === deviceParam)) {
-    setHandledParam(deviceParam);
+  const paramKey = deviceParam ? `${deviceParam}${inspectParam ? '+inspect' : ''}` : null;
+  if (deviceParam && paramKey !== handledParam && hosts.some((h) => h.id === deviceParam)) {
+    setHandledParam(paramKey);
     setSelectedId(deviceParam);
-    setDrawerOpen(true);
+    if (inspectParam) {
+      setInspecting(deviceParam);
+      setPart(null);
+      setPartsOpen(null);
+    } else setDrawerOpen(true);
   }
 
   const setModePersist = (m: '3d' | '2d') => {
@@ -104,9 +131,38 @@ export function RackView({ initial }: { initial: Data }) {
     setSelectedId(null);
     if (deviceParam) router.replace('/', { scroll: false });
   }, [deviceParam, router]);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const exitInspect = () => {
+    setInspecting(null);
+    setPart(null);
+    setHoverPart(null);
+    setDrawerOpen(true);
+    if (inspectParam && deviceParam) router.replace(`/?device=${encodeURIComponent(deviceParam)}`, { scroll: false });
+  };
+  const onEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    // An open native dialog (command palette) handles its own Escape.
+    if (document.querySelector('dialog[open]')) return;
+    exitInspect();
+  });
+  useEffect(() => {
+    if (!inspecting) return;
+    backRef.current?.focus({ preventScroll: true });
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [inspecting]);
+  const selectPart = (id: string | null) => {
+    setPart(id);
+    if (id && !phone) setPartsOpen(true);
+  };
   const onGlError = useCallback(() => setGlFailed(true), []);
 
   const selected = hosts.find((h) => h.id === selectedId) ?? null;
+  const inspected = inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null;
+  const inspectModel = inspected?.model ?? '';
+  const inspectArch = inspected?.archetype ?? null;
+  const resolved = useMemo(() => (inspectArch ? resolveProfile({ model: inspectModel, archetype: inspectArch }) : null), [inspectModel, inspectArch]);
+  const assembly = useMemo(() => (resolved ? buildAssembly(resolved.profile) : null), [resolved]);
   const counts = { up: 0, degraded: 0, down: 0 };
   for (const h of hosts) counts[h.status]++;
   const show3d = mode === '3d' && !noGl;
@@ -149,48 +205,98 @@ export function RackView({ initial }: { initial: Data }) {
           </Empty>
         </div>
       ) : (
-        <div className="rack-layout">
+        <div className="rack-layout" data-inspect={inspected ? 'true' : undefined}>
           <div
             className="stage"
             data-testid="stage"
             data-mode={show3d ? '3d' : '2d'}
+            data-inspect={inspected ? (partsOpen ? 'parts' : 'model') : undefined}
          >
-            {show3d && colors ? (
+            {inspected && resolved && assembly ? (
               <>
-                <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
-                  <SceneBoundary onError={onGlError}>
-                    <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} view={view} onError={onGlError} />
-                  </SceneBoundary>
-                </div>
-                <div className="stage-bar">
-                  <button type="button" className="btn" onClick={() => goView(view.preset)}>
-                    <IconRefresh width={16} height={16} />
-                    Fit view
-                  </button>
-                  <div className="seg" role="group" aria-label="Camera">
-                    {(['front', 'rear', 'iso'] as const).map((p) => (
-                      <button key={p} type="button" aria-pressed={view.preset === p} onClick={() => goView(p)}>
-                        {p === 'front' ? 'Front' : p === 'rear' ? 'Rear' : 'Iso'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {selected ? (
-                  <div className="stage-caption" aria-hidden="true">
-                    <span className="mono">{selected.name}</span>
+                {show3d && colors ? (
+                  <div className="stage-canvas" role="img" aria-label={`3D model of ${inspected.name}, ${resolved.profile.name}. Use the parts list to select a part.`}>
+                    <SceneBoundary onError={onGlError}>
+                      <Inspector
+                        key={inspected.id}
+                        model={assembly}
+                        colors={colors}
+                        selectedPart={part}
+                        hoveredPart={hoverPart}
+                        onSelectPart={selectPart}
+                        onHoverPart={setHoverPart}
+                        fitToken={inspectFit}
+                        reduced={reduced}
+                        onError={onGlError}
+                      />
+                    </SceneBoundary>
                   </div>
                 ) : (
-                  <div className="stage-caption muted" aria-hidden="true">
-                    Drag to orbit · pinch or scroll to zoom · tap a device
-                  </div>
+                  <PartsGrid parts={resolved.profile.parts} selected={part} onSelect={selectPart} />
                 )}
+                <div className="stage-bar">
+                  <button ref={backRef} type="button" className="btn" onClick={exitInspect}>
+                    <IconBack width={16} height={16} />
+                    Back to rack
+                  </button>
+                  {show3d ? (
+                    <button type="button" className="btn" onClick={() => { setPart(null); setInspectFit((t) => t + 1); }}>
+                      <IconRefresh width={16} height={16} />
+                      Fit view
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn" aria-expanded={partsOpen} aria-controls="parts-drawer" onClick={() => setPartsOpen(!partsOpen)}>
+                    <IconList width={16} height={16} />
+                    Parts list
+                  </button>
+                </div>
+                {show3d ? (
+                  <div className="stage-caption muted" aria-hidden="true">
+                    {(hoverPart && resolved.profile.parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
+                  </div>
+                ) : null}
+                <PartsDrawer host={inspected} resolved={resolved} open={partsOpen} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} />
               </>
-            ) : null}
-            {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} /> : null}
-            <HostDrawer host={selected} open={drawerOpen} onClose={close} now={now} />
+            ) : (
+              <>
+                {show3d && colors ? (
+                  <>
+                    <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
+                      <SceneBoundary onError={onGlError}>
+                        <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} view={view} onError={onGlError} />
+                      </SceneBoundary>
+                    </div>
+                    <div className="stage-bar">
+                      <button type="button" className="btn" onClick={() => goView(view.preset)}>
+                        <IconRefresh width={16} height={16} />
+                        Fit view
+                      </button>
+                      <div className="seg" role="group" aria-label="Camera">
+                        {(['front', 'rear', 'iso'] as const).map((p) => (
+                          <button key={p} type="button" aria-pressed={view.preset === p} onClick={() => goView(p)}>
+                            {p === 'front' ? 'Front' : p === 'rear' ? 'Rear' : 'Iso'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {selected ? (
+                      <div className="stage-caption" aria-hidden="true">
+                        <span className="mono">{selected.name}</span>
+                      </div>
+                    ) : (
+                      <div className="stage-caption muted" aria-hidden="true">
+                        Drag to orbit · pinch or scroll to zoom · tap a device
+                      </div>
+                    )}
+                  </>
+                ) : null}
+                {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} /> : null}
+              </>
+            )}
+            <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} now={now} />
           </div>
 
-          <section className="panel self-start" aria-labelledby="devices-h">
+          <section className="panel self-start" aria-labelledby="devices-h" hidden={!!inspected}>
             <div className="panel-head">
               <h2 id="devices-h">Devices</h2>
             </div>

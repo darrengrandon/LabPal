@@ -1,0 +1,91 @@
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, expectNoOverflow, test } from './fixtures';
+
+async function openInspector(page: Page, host: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(`^${host}`) }).first().click();
+  const drawer = page.getByRole('complementary', { name: `${host} details` });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: `Inspect ${host} hardware` }).click();
+}
+
+const partsDrawer = (page: Page, host: string) => page.getByRole('complementary', { name: `${host} parts` });
+
+async function showParts(page: Page, host: string) {
+  const parts = partsDrawer(page, host);
+  if (!(await parts.isVisible())) await page.getByRole('button', { name: 'Parts list' }).click();
+  await expect(parts).toBeVisible();
+  // Audit the settled drawer, not a mid-transition blend.
+  await expect.poll(() => parts.evaluate((e) => e.getAnimations().length)).toBe(0);
+  return parts;
+}
+
+test('inspect a Raspberry Pi 5: parts list, part specs, Esc back to the rack', async ({ page }, info) => {
+  await openInspector(page, 'pi-witness');
+  await expect(page.getByRole('button', { name: 'Back to rack' })).toBeFocused();
+  await expect(page.getByRole('img', { name: /3D model of pi-witness, Raspberry Pi 5/ })).toBeVisible();
+  await expect(page.getByTestId('stage').locator('canvas')).toBeVisible();
+  // The device list steps aside while inspecting.
+  await expect(page.getByRole('heading', { name: 'Devices' })).toBeHidden();
+
+  const parts = partsDrawer(page, 'pi-witness');
+  if (info.project.name === 'mobile') await expect(parts).toBeHidden();
+  else await expect(parts).toBeVisible();
+  await showParts(page, 'pi-witness');
+  await expect(parts).toContainText('Matched model: Raspberry Pi 5');
+
+  const soc = parts.getByRole('button', { name: /BCM2712 SoC/ });
+  await soc.click();
+  await expect(soc).toHaveAttribute('aria-pressed', 'true');
+  await expect(parts.getByRole('heading', { name: 'BCM2712 SoC' })).toBeVisible();
+  await expect(parts).toContainText('4× Arm Cortex-A76, 2.4 GHz');
+  await parts.getByRole('button', { name: /40-pin GPIO header/ }).click();
+  await expect(parts.getByRole('heading', { name: '40-pin GPIO header' })).toBeVisible();
+  await expect(parts).toContainText('I²C, SPI, UART, PWM');
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'inspector parts list');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Back to rack' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'pi-witness details' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Devices' })).toBeVisible();
+});
+
+test('clicking the model selects a part', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'pixel picking on the large desktop canvas');
+  await openInspector(page, 'atlas');
+  const parts = partsDrawer(page, 'atlas');
+  await expect(parts).toContainText('Select a part');
+  const canvas = page.getByTestId('stage').locator('canvas');
+  await page.waitForTimeout(1800); // camera eases in
+  const box = (await canvas.boundingBox())!;
+  let picked = false;
+  for (let y = 0.3; y <= 0.75 && !picked; y += 0.06)
+    for (let x = 0.2; x <= 0.8 && !picked; x += 0.06) {
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      picked = (await parts.getByRole('button', { pressed: true }).count()) > 0;
+    }
+  expect(picked, 'a click on the model selected a part').toBe(true);
+  await expect(parts.getByRole('heading', { level: 3 })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to rack' }).click();
+  await expect(page.getByRole('complementary', { name: 'atlas details' })).toBeVisible();
+});
+
+test('deep link opens the inspector; 2D mode lists parts as cards', async ({ page }) => {
+  await page.goto('/?device=vault&inspect=1');
+  await expect(page.getByRole('button', { name: 'Back to rack' })).toBeVisible();
+  const parts = await showParts(page, 'vault');
+  await expect(parts).toContainText('Matched model: Synology DS923+');
+
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  const grid = page.getByTestId('stage').getByRole('list', { name: 'Part cards' });
+  await expect(grid).toBeVisible();
+  await grid.getByRole('button', { name: /Drive bays/ }).click();
+  await expect(parts.getByRole('heading', { name: 'Drive bays' })).toBeVisible();
+  await expect(parts).toContainText('4 × 3.5″ / 2.5″ SATA');
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'inspector 2D');
+  await page.getByRole('button', { name: 'Back to rack' }).click();
+  await expect(page).toHaveURL(/\?device=vault$/);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+});

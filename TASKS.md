@@ -68,7 +68,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
       Dell PowerEdge R740/R640, UniFi USW-24-PoE, Synology DS923+, OptiPlex Micro, and generic
       SBC / mini-PC / NAS / tower / 1U / 2U / 4U / switch; fallback exact model → series → class;
       each profile lists its parts (id, kind, label, static specs). Tests.
-- [ ] 36. Inspector shell: "Inspect hardware" in the device drawer; own on-demand canvas with a
+- [x] 36. Inspector shell: "Inspect hardware" in the device drawer; own on-demand canvas with a
       smooth camera move in, free orbit/pan/zoom, "Back to rack" + Esc; drawer Parts list (2D,
       keyboard + screen reader) and part details. E2E + axe, no mobile overflow.
 - [ ] 37. Raspberry Pi 5 procedural board: PCB with canvas silkscreen, BCM2712 + heatspreader (thermal

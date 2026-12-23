@@ -61,3 +61,12 @@ describe('resolveProfile', () => {
     }
   });
 });
+
+describe('inspector materials', () => {
+  it('every material has a colour token in globals.css', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { MAT_TOKENS } = await import('@/lib/hardware/shapes');
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    for (const token of Object.values(MAT_TOKENS)) expect(css, token).toMatch(new RegExp(`--${token}:\\s*#[0-9a-f]{6};`));
+  });
+});

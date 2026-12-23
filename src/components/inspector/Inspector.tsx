@@ -1,0 +1,321 @@
+'use client';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape } from '@/lib/hardware/shapes';
+import { matToken, type SceneColors } from '../rack/colors';
+
+const tmpObj = new THREE.Object3D();
+const Y_UP = new THREE.Vector3(0, 1, 0);
+const AXIS_ROT: Record<'x' | 'y' | 'z', THREE.Quaternion> = {
+  y: new THREE.Quaternion(),
+  x: new THREE.Quaternion().setFromUnitVectors(Y_UP, new THREE.Vector3(1, 0, 0)),
+  z: new THREE.Quaternion().setFromUnitVectors(Y_UP, new THREE.Vector3(0, 0, 1)),
+};
+
+const MAT_FINISH: Partial<Record<Mat, { roughness: number; metalness: number }>> = {
+  gold: { roughness: 0.45, metalness: 0.7 },
+  metal: { roughness: 0.4, metalness: 0.75 },
+  metalDark: { roughness: 0.5, metalness: 0.6 },
+  pcb: { roughness: 0.7, metalness: 0.05 },
+};
+
+export type Tint = { color: string; amount: number };
+
+/** One instanced mesh: all shapes of one part, one material, one primitive. */
+function ShapeInstances({ shapes, color, mat, partId, tint, onPick, onHover }: { shapes: Shape[]; color: string; mat: Mat; partId: string | null; tint?: Tint; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const cyl = shapes[0]?.t === 'cyl';
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    shapes.forEach((s, i) => {
+      tmpObj.position.set(...s.p);
+      if (s.t === 'box') {
+        tmpObj.quaternion.identity();
+        tmpObj.scale.set(...s.s);
+      } else {
+        tmpObj.quaternion.copy(AXIS_ROT[s.axis ?? 'y']);
+        tmpObj.scale.set(s.r, s.h, s.r);
+      }
+      tmpObj.updateMatrix();
+      m.setMatrixAt(i, tmpObj.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    m.computeBoundingBox();
+    m.computeBoundingSphere();
+    invalidate();
+  }, [shapes, invalidate]);
+  const finalColor = useMemo(() => {
+    if (!tint || tint.amount <= 0) return color;
+    return `#${new THREE.Color(color).lerp(new THREE.Color(tint.color), Math.min(1, tint.amount)).getHexString()}`;
+  }, [color, tint]);
+  const finish = MAT_FINISH[mat] ?? { roughness: 0.85, metalness: 0.1 };
+  const pickable = partId !== null;
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined, undefined, shapes.length]}
+      raycast={pickable ? undefined : () => null}
+      onClick={
+        pickable
+          ? (e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              if (e.delta > 6) return; // orbit drag, not a click
+              onPick(partId);
+            }
+          : undefined
+      }
+      onPointerOver={
+        pickable
+          ? (e: ThreeEvent<PointerEvent>) => {
+              e.stopPropagation();
+              onHover(partId);
+            }
+          : undefined
+      }
+      onPointerOut={pickable ? () => onHover(null) : undefined}
+    >
+      {cyl ? <cylinderGeometry args={[1, 1, 1, 20]} /> : <boxGeometry args={[1, 1, 1]} />}
+      <meshStandardMaterial color={finalColor} roughness={finish.roughness} metalness={finish.metalness} />
+    </instancedMesh>
+  );
+}
+
+/** Matte selection outline: the part's bounding box edges, no glow. */
+function PartOutline({ b, color, opacity }: { b: Bounds; color: string; opacity: number }) {
+  const { geo, center } = useMemo(() => {
+    const size = b.max.map((v, i) => v - b.min[i]!);
+    const pad = Math.max(0.6, Math.max(...size) * 0.04);
+    const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(size[0]! + pad, size[1]! + pad, size[2]! + pad));
+    return { geo: g, center: b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number] };
+  }, [b]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} position={center} raycast={() => null}>
+      <lineBasicMaterial color={color} transparent opacity={opacity} depthTest={false} />
+    </lineSegments>
+  );
+}
+
+const ISO = new THREE.Vector3(0.55, 0.75, 1).normalize();
+
+function fitFor(b: Bounds, camera: THREE.PerspectiveCamera, aspect: number, margin = 1.08) {
+  const min = new THREE.Vector3(...b.min);
+  const max = new THREE.Vector3(...b.max);
+  const center = min.clone().add(max).multiplyScalar(0.5);
+  const radius = Math.max(1, max.clone().sub(min).length() / 2);
+  const vfov = (camera.fov * Math.PI) / 180;
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+  const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * margin;
+  return { center, radius, dist };
+}
+
+function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focus: Bounds | null; fitToken: number; reduced: boolean }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const size = useThree((s) => s.size);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const aspect = size.width / Math.max(1, size.height);
+  const fit = useMemo(() => fitFor(bounds, camera, aspect), [bounds, camera, aspect]);
+  const fitRef = useRef(fit);
+  useEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
+
+  useEffect(() => {
+    const { center, radius, dist } = fitRef.current;
+    const controls = new OrbitControls(camera, gl.domElement);
+    controls.enableDamping = !reduced;
+    controls.dampingFactor = 0.12;
+    controls.rotateSpeed = 0.7;
+    controls.zoomSpeed = 0.9;
+    controls.screenSpacePanning = true;
+    controls.minDistance = radius * 0.12;
+    controls.maxDistance = radius * 10;
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.target.copy(center);
+    const final = center.clone().add(ISO.clone().multiplyScalar(dist));
+    // Zoom in from a distance (the rack view); reduced motion starts at the final framing.
+    camera.position.copy(reduced ? final : center.clone().add(ISO.clone().multiplyScalar(dist * 3.2)));
+    goal.current = reduced ? null : { pos: final, target: center.clone() };
+    controls.update();
+    const onChange = () => invalidate();
+    const onStart = () => {
+      goal.current = null;
+    };
+    controls.addEventListener('change', onChange);
+    controls.addEventListener('start', onStart);
+    controlsRef.current = controls;
+    invalidate();
+    return () => {
+      controls.removeEventListener('change', onChange);
+      controls.removeEventListener('start', onStart);
+      controls.dispose();
+    };
+  }, [camera, gl, invalidate, reduced]);
+
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const { center, dist } = fitRef.current;
+    goal.current = { pos: center.clone().add(ISO.clone().multiplyScalar(dist)), target: center.clone() };
+    invalidate();
+  }, [fitToken, invalidate]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const f = fitFor(focus, camera, aspect, 1.9);
+    const { radius } = fitRef.current;
+    // Keep the current viewing direction so the move reads as a zoom, not a cut.
+    const controls = controlsRef.current;
+    const dir = controls ? camera.position.clone().sub(controls.target).normalize() : ISO.clone();
+    const dist = Math.max(f.dist, radius * 0.35);
+    goal.current = { pos: f.center.clone().add(dir.multiplyScalar(dist)), target: f.center };
+    invalidate();
+  }, [focus, camera, aspect, invalidate]);
+
+  useFrame((state, dt) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const g = goal.current;
+    if (g) {
+      if (reduced) {
+        state.camera.position.copy(g.pos);
+        controls.target.copy(g.target);
+        goal.current = null;
+      } else {
+        const k = 1 - Math.exp(-dt * 5.5);
+        state.camera.position.lerp(g.pos, k);
+        controls.target.lerp(g.target, k);
+        const eps = fitRef.current.radius * 0.002;
+        if (state.camera.position.distanceTo(g.pos) < eps && controls.target.distanceTo(g.target) < eps) goal.current = null;
+      }
+      state.invalidate();
+    }
+    controls.update();
+  });
+  return null;
+}
+
+type Group = { key: string; partId: string | null; mat: Mat; shapes: Shape[] };
+
+function groupShapes(model: AssemblyModel): Group[] {
+  const map = new Map<string, Group>();
+  for (const part of model.parts)
+    for (const s of part.shapes) {
+      const key = `${part.id ?? '-'}|${s.m}|${s.t}`;
+      const g = map.get(key) ?? { key, partId: part.id, mat: s.m, shapes: [] };
+      g.shapes.push(s);
+      map.set(key, g);
+    }
+  return [...map.values()];
+}
+
+export type LedState = 'on' | 'off' | 'warn' | 'down';
+
+function Leds({ model, colors, ledState }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string) => LedState }) {
+  if (!model.leds.length) return null;
+  const color = (s: LedState) => (s === 'on' ? colors.up : s === 'warn' ? colors.degraded : s === 'down' ? colors.down : colors['scene-led-off']);
+  return (
+    <>
+      {model.leds.map((l, i) => (
+        <mesh key={i} position={l.p} raycast={() => null}>
+          <boxGeometry args={[1.6, 0.8, 1.6]} />
+          <meshBasicMaterial color={color(ledState(l.part, l.role))} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+export type InspectorProps = {
+  model: AssemblyModel;
+  colors: SceneColors;
+  selectedPart: string | null;
+  hoveredPart: string | null;
+  onSelectPart: (id: string | null) => void;
+  onHoverPart: (id: string | null) => void;
+  tints?: Record<string, Tint>;
+  ledState?: (part: string, role: string) => LedState;
+  fitToken: number;
+  reduced: boolean;
+  onError: () => void;
+};
+
+function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, tints, ledState, fitToken, reduced }: InspectorProps) {
+  const groups = useMemo(() => groupShapes(model), [model]);
+  const bounds = useMemo(() => modelBounds(model), [model]);
+  const pBounds = useMemo(() => partBounds(model), [model]);
+  const setHover = useCallback(
+    (id: string | null) => {
+      onHoverPart(id);
+      document.body.style.cursor = id ? 'pointer' : '';
+    },
+    [onHoverPart],
+  );
+  useEffect(() => () => {
+    document.body.style.cursor = '';
+  }, []);
+  const pick = useCallback((id: string) => onSelectPart(id), [onSelectPart]);
+  const focus = selectedPart ? (pBounds.get(selectedPart) ?? null) : null;
+  const selB = focus;
+  const hovB = hoveredPart && hoveredPart !== selectedPart ? (pBounds.get(hoveredPart) ?? null) : null;
+  return (
+    <>
+      <color attach="background" args={[colors['scene-bg']]} />
+      <hemisphereLight args={[0xffffff, colors['scene-floor'], 1.2]} />
+      <directionalLight position={[bounds.max[0] * 2 + 40, bounds.max[1] * 4 + 120, bounds.max[2] * 2 + 80]} intensity={1.4} />
+      <directionalLight position={[-bounds.max[0] * 3 - 60, 60, -bounds.max[2] * 2 - 40]} intensity={0.4} />
+      {groups.map((g) => (
+        <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.partId ? tints?.[g.partId] : undefined} onPick={pick} onHover={setHover} />
+      ))}
+      <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} />
+      {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}
+      {hovB ? <PartOutline b={hovB} color={colors['scene-select']} opacity={0.45} /> : null}
+      <InspectRig bounds={bounds} focus={focus} fitToken={fitToken} reduced={reduced} />
+    </>
+  );
+}
+
+export default function Inspector(props: InspectorProps) {
+  const { onError, onSelectPart, model } = props;
+  // Clip planes scale with the model (a Pi is 85 mm, a 2U server 700 mm deep).
+  const radius = useMemo(() => {
+    const b = modelBounds(model);
+    return Math.max(1, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2);
+  }, [model]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return (
+    <Canvas
+      frameloop="demand"
+      dpr={[1, 2]}
+      flat
+      camera={{ fov: 30, near: Math.max(0.1, radius / 200), far: radius * 60, position: [radius * 3, radius * 3, radius * 6] }}
+      gl={{ antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false }}
+      onPointerMissed={(e) => e.button === 0 && onSelectPart(null)}
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          if (mounted.current) onError();
+        });
+      }}
+      aria-hidden="true"
+    >
+      <InspectorContent {...props} />
+    </Canvas>
+  );
+}
