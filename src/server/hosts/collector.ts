@@ -3,6 +3,7 @@ import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
 import { detectArchetype, hostIdFrom } from './archetype';
 import { readHwmon } from './hwmon';
+import { readStorage } from './storage';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
 type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic'>;
@@ -74,7 +75,7 @@ async function staticInfo(): Promise<Static> {
 const IGNORED_FS = /^(tmpfs|devtmpfs|overlay|squashfs|ramfs|proc|sysfs|efivarfs|fuse\.snapfuse|nsfs|autofs)$/i;
 
 export async function collectTelemetry(): Promise<Telemetry> {
-  const [load, mem, temp, net, fs, time, hw] = await Promise.all([
+  const [load, mem, temp, net, fs, time, hw, storage] = await Promise.all([
     si.currentLoad().catch(() => null),
     si.mem().catch(() => null),
     si.cpuTemperature().catch(() => null),
@@ -82,6 +83,7 @@ export async function collectTelemetry(): Promise<Telemetry> {
     si.fsSize().catch(() => []),
     si.time().catch(() => null),
     hardware().catch(() => undefined),
+    readStorage().catch(() => undefined),
   ]);
   const n = net[0];
   const seen = new Set<string>();
@@ -103,6 +105,7 @@ export async function collectTelemetry(): Promise<Telemetry> {
     load: load?.avgLoad ?? null,
     disks,
     ...(hw ? { hw } : {}),
+    ...(storage ? { storage } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import type { StorageReport } from './hardware/storage';
 // Shared client/server types (no server imports here).
 
 export type Archetype = 'sbc' | 'minipc' | 'nas' | 'tower' | 'rack1u' | 'rack2u' | 'rack4u' | 'switch';
@@ -30,6 +31,8 @@ export type Telemetry = {
   disks: { mount: string; used: number; size: number }[];
   /** Hardware detail for the Inspector. Optional: older agents do not send it. */
   hw?: HardwareTelemetry;
+  /** Physical drives, partitions and arrays. Optional: older agents do not send it. */
+  storage?: StorageReport;
 };
 
 export type HardwareTelemetry = {

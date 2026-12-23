@@ -97,6 +97,37 @@ export const maintenanceInput = z
   })
   .refine((m) => m.endsAt > m.startsAt, { message: 'End must be after start', path: ['endsAt'] });
 
+const bytes = z.number().min(0).max(1e18);
+const devName = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
+const driveSchema = z.object({
+  name: devName,
+  device: z.string().max(128),
+  kind: z.enum(['nvme', 'ssd', 'hdd', 'sd', 'emmc', 'usb', 'other']),
+  interface: z.string().max(32),
+  model: z.string().max(120),
+  brand: z.string().max(64).nullable(),
+  serial: z.string().max(64).nullable(),
+  size: bytes,
+  removable: z.boolean(),
+  temp: z.number().min(-50).max(150).nullable(),
+  smart: z.enum(['ok', 'failing', 'unknown']),
+  raid: devName.nullable(),
+  partitions: z
+    .array(
+      z.object({
+        name: devName,
+        label: z.string().max(64).nullable(),
+        fsType: z.string().max(32).nullable(),
+        mount: z.string().max(256).nullable(),
+        size: bytes,
+        used: bytes.nullable(),
+        available: bytes.nullable(),
+        raid: devName.nullable(),
+      }),
+    )
+    .max(128),
+});
+
 export const telemetrySchema = z.object({
   cpu: z.number().min(0).max(100),
   memUsed: z.number().min(0),
@@ -125,6 +156,25 @@ export const telemetrySchema = z.object({
       fans: z.array(z.object({ label: z.string().max(64), rpm: z.number().min(0).max(100_000) })).max(16).optional(),
       watts: z.number().min(0).max(100_000).nullable().optional(),
       volts: z.number().min(0).max(1000).nullable().optional(),
+    })
+    .optional(),
+  storage: z
+    .object({
+      drives: z.array(driveSchema).max(64),
+      arrays: z
+        .array(
+          z.object({
+            name: devName,
+            level: z.string().max(16),
+            members: z.array(devName).max(64),
+            size: bytes,
+            mount: z.string().max(256).nullable(),
+            used: bytes.nullable(),
+            available: bytes.nullable(),
+            degraded: z.boolean(),
+          }),
+        )
+        .max(32),
     })
     .optional(),
 });

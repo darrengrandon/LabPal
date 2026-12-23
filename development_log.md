@@ -396,3 +396,24 @@ Notes / limits:
   with the SoC's live readings and specs). Captured against a fresh demo with no console errors
   or warnings; the SoC was found by its hover caption and then clicked, as in the E2E.
 - Verification: lint ok, typecheck ok, vitest 200/200, build ok, Playwright 102 passed / 8 skipped.
+
+## 2026-12-23 · M15 Drive discovery (task 42)
+- `src/lib/hardware/storage.ts` (pure): `joinStorage` joins `diskLayout()` + `blockDevices()` +
+  `fsSize()` + `/proc/mdstat` into drives → partitions (label, fs, mount, used/free, RAID
+  member) and arrays (level, members, mount, usage, degraded). Loop/zram/dm/md devices are not
+  drives, swap is not a mount, eMMC is told from SD by its boot partitions, brands come from the
+  vendor or the model prefix. `partOf` maps partitions to disks without prefix accidents
+  (`nvme0n10p1` is not on `nvme0n1`).
+- `src/server/hosts/storage.ts`: cached five minutes, since `diskLayout()` may run smartctl per
+  drive; a stale report is served while one refresh runs. Clipped to the ingest bounds. The
+  collector adds `telemetry.storage`, so agents push it too; the ingest schema validates it
+  (device names restricted to `[A-Za-z0-9._:-]`).
+- Demo drives (`src/server/demo/storage.ts`): pi-witness microSD (boot + root) + NVMe HAT at
+  `/srv/data` (added to its disks); tiny-01 one NVMe; vault 4× 12 TB WD Red Plus in RAID 1
+  (system) + RAID 5 (`/volume1`); atlas 2× NVMe RAID 1 boot + 4× 4 TB Exos RAID 10 `/srv/vm`;
+  edge-01 2× NVMe RAID 1. Usage comes from each host's `disks` so the two views agree.
+- Tests: `tests/storage.test.ts` (10): this laptop's real shape, Pi SD + NVMe, eMMC, NAS RAID,
+  USB / SATA / swap, mdstat parsing incl. degraded, schema bounds, demo consistency.
+- Note for the security pass: the storage report raises the ingest payload size; the body cap
+  must allow it (a 64-drive report is ~60 KB).
+- Verification: lint ok, typecheck ok, vitest 210/210, build ok, Playwright 102 passed / 8 skipped.

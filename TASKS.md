@@ -88,7 +88,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
 
 ## Phase 2 — Storage Inspector
 Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs access in `src/server/`.
-- [ ] 42. Drive discovery: `diskLayout()` + `blockDevices()` + `fsSize()` joined into drives →
+- [x] 42. Drive discovery: `diskLayout()` + `blockDevices()` + `fsSize()` joined into drives →
       partitions, labels, mounts, RAID members, used/free; demo drives (Pi microSD + NVMe HAT,
       NAS 4× 3.5″ HDD, servers dual NVMe boot + bulk HDD); agents push it. Tests for the mapping.
 - [ ] 43. Read-only top-level folder scan per mount: bounded depth, entries and time; one
