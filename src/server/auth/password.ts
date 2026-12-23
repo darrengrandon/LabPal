@@ -1,3 +1,4 @@
+import 'server-only';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const N = 16384;

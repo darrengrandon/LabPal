@@ -1,3 +1,4 @@
+import 'server-only';
 import { channelConfigs, type ChannelType } from '@/lib/schemas';
 
 export type AlertKind = 'down' | 'up' | 'test';

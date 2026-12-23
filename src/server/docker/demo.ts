@@ -1,3 +1,4 @@
+import 'server-only';
 import type { ContainerView } from '@/lib/types';
 import type { ContainerAction, DockerProvider } from './types';
 

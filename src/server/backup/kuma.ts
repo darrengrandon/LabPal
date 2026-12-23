@@ -1,3 +1,4 @@
+import 'server-only';
 import { z } from 'zod';
 import type { ConfigFile, ImportSkip } from './config';
 import { CONFIG_FORMAT, CONFIG_VERSION } from './config';

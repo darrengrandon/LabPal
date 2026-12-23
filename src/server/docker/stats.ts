@@ -1,3 +1,4 @@
+import 'server-only';
 /** Subset of the Docker stats payload we use. */
 export type RawStats = {
   cpu_stats?: { cpu_usage?: { total_usage?: number; percpu_usage?: number[] }; system_cpu_usage?: number; online_cpus?: number };

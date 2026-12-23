@@ -103,7 +103,7 @@ Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs 
 
 ## Phase 3 — Security Hardening, Refactor & Edge-Case Audit
 Commit after each passing milestone; dev log entry each; final "Security & Refactor Summary".
-- [ ] 46. Dependencies and build: `pnpm audit --prod` clean (record), `next` at latest stable,
+- [x] 46. Dependencies and build: `pnpm audit --prod` clean (record), `next` at latest stable,
       Docker base image pinned by version and digest (latest Node 22 security release), CI on the
       same Node; `import 'server-only'` in server modules (no new dependency: Next resolves it;
       type declaration + Vitest alias) with a test that enforces it; no `NEXT_PUBLIC_` secrets.

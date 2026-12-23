@@ -645,3 +645,24 @@ viewport-specific tests: desktop-only hover, mutating tests run once) across 5 p
 desktop/mobile, fresh install, scale desktop/mobile). Known issues: none.
 
 Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
+
+## M23 — Task 46: dependencies, pins, server-only boundary
+
+- `corepack pnpm audit --prod`: no known vulnerabilities (2026-12-23). `next` 16.5.3 = latest
+  stable (`pnpm view next dist-tags`). No dependency changes.
+- Docker base was the floating `node:22-bookworm-slim`. Now `ARG NODE_IMAGE=node:22.24.0-
+  bookworm-slim@sha256:c887…b31e` (digest from Docker Hub; 22.24.0 is the 2026-12-07 security
+  release of the Node 22 LTS line) for every stage. `.nvmrc` = 22.24.0 and CI uses
+  `node-version-file: .nvmrc`, so CI tests what ships. Node 22 is supported until 2027-04; a
+  move to Node 24 LTS is a follow-up that needs its own full run.
+- The dev box runs Node 22.22.1 (2026-03), seven security releases behind; not changed here
+  (system install). Noted for the user.
+- `import 'server-only'` first in all 58 modules under `src/server` (`db/schema.ts` exempt:
+  drizzle-kit loads it). No new dependency: Next aliases the module itself; a type declaration
+  (`src/types/server-only.d.ts`) and a Vitest alias to Next's empty stub cover tsc and tests.
+  Verified the guard fires: a probe import of `@/server/env` from a client hook failed the build
+  with Next's server-only error (reverted). `drizzle-kit generate` still works.
+- No `NEXT_PUBLIC_` anywhere.
+- Tests: `tests/boundaries.test.ts` (server-only first line in every server module, with an
+  explicit exemption list; no `NEXT_PUBLIC_`; Dockerfile pinned by version + digest, equal to
+  `.nvmrc`, CI reads `.nvmrc`).

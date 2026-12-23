@@ -1,3 +1,4 @@
+import 'server-only';
 import { env } from '../env';
 import { DemoDocker } from './demo';
 import { RealDocker } from './real';

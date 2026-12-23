@@ -1,3 +1,4 @@
+import 'server-only';
 import { ZodError, type ZodType } from 'zod';
 import { fieldErrors } from '@/lib/schemas';
 import { guardApi, json, readJson, sameOrigin } from './auth/guard';

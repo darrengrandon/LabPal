@@ -1,3 +1,4 @@
+import 'server-only';
 export type Window = { startsAt: number; endsAt: number; monitorIds: number[] };
 
 export function parseIds(json: string): number[] {

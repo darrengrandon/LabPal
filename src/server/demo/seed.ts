@@ -1,3 +1,4 @@
+import 'server-only';
 import type { DB } from '../db';
 import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, racks } from '../db/schema';
 import { getSetting, setSetting, ensureSecret } from '../db/settings';

@@ -1,3 +1,4 @@
+import 'server-only';
 import { execFile } from 'node:child_process';
 import { hostSchema, type PingConfig } from '@/lib/schemas';
 import type { CheckResult } from './types';

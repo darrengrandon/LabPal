@@ -1,3 +1,4 @@
+import 'server-only';
 import { execFile } from 'node:child_process';
 import { parseSmartctl, SMART_DEVICE, type SmartInfo } from '@/lib/hardware/smart';
 

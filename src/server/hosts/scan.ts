@@ -1,3 +1,4 @@
+import 'server-only';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { scanMount, type MountScan, type ScanFs } from '@/lib/hardware/scan';
 

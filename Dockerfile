@@ -1,8 +1,10 @@
 # syntax=docker/dockerfile:1
 # LabPal: multi-stage build for linux/amd64 and linux/arm64.
-ARG NODE_VERSION=22
+# Exact Node release (same as .nvmrc, which CI uses) pinned by digest: rebuilds are reproducible
+# and a moved tag cannot swap the base. Update both together.
+ARG NODE_IMAGE=node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
 
-FROM node:${NODE_VERSION}-bookworm-slim AS base
+FROM ${NODE_IMAGE} AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
@@ -23,7 +25,7 @@ COPY . .
 RUN pnpm build
 
 # Runtime: standalone server only (no pnpm, no dev dependencies).
-FROM node:${NODE_VERSION}-bookworm-slim AS runner
+FROM ${NODE_IMAGE} AS runner
 RUN apt-get update \
  && apt-get install -y --no-install-recommends iputils-ping ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \

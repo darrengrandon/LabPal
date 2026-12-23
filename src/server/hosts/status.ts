@@ -1,3 +1,4 @@
+import 'server-only';
 import type { HostStatus, MonitorStatus, Telemetry } from '@/lib/types';
 
 export const STALE_MS = 60_000;

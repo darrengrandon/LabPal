@@ -1,3 +1,4 @@
+import 'server-only';
 import { asc } from 'drizzle-orm';
 import type { DB } from './db';
 import { channels, hosts } from './db/schema';

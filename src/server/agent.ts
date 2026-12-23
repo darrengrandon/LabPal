@@ -1,3 +1,4 @@
+import 'server-only';
 import { collectPayload } from './hosts/collector';
 import { env } from './env';
 

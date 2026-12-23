@@ -1,3 +1,4 @@
+import 'server-only';
 import Docker from 'dockerode';
 import { PassThrough } from 'node:stream';
 import type { ContainerView } from '@/lib/types';

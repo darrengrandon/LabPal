@@ -1,3 +1,4 @@
+import 'server-only';
 export type SchedMonitor = { id: number; intervalSec: number; enabled: boolean };
 
 export type SchedulerOptions = {

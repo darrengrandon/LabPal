@@ -1,3 +1,4 @@
+import 'server-only';
 import { desc, eq } from 'drizzle-orm';
 import type { DB } from '../db';
 import { events, incidents, monitors } from '../db/schema';

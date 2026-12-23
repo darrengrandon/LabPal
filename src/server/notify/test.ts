@@ -1,3 +1,4 @@
+import 'server-only';
 import { env } from '../env';
 import { sendAlert, type ChannelLike, type SendResult } from './dispatch';
 

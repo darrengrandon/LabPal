@@ -1,3 +1,4 @@
+import 'server-only';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { DB } from '@/server/db';
 import { channels, heartbeats, incidents, maintenance, monitorChannels, monitors, type Monitor } from '@/server/db/schema';

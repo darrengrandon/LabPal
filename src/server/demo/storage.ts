@@ -1,3 +1,4 @@
+import 'server-only';
 import type { FolderCategory, MountScan } from '@/lib/hardware/scan';
 import type { SmartInfo } from '@/lib/hardware/smart';
 import type { StorageDrive, StoragePartition, StorageReport } from '@/lib/hardware/storage';

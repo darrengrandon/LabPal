@@ -1,3 +1,4 @@
+import 'server-only';
 import type { CheckResult } from '@/server/monitor/checks/types';
 
 /** Small deterministic PRNG (mulberry32) so seeded history is stable. */

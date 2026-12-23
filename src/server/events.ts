@@ -1,3 +1,4 @@
+import 'server-only';
 import { desc } from 'drizzle-orm';
 import type { DB } from './db';
 import { events, type EventRow } from './db/schema';

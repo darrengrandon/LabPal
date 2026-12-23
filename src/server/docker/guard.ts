@@ -1,3 +1,4 @@
+import 'server-only';
 import { HttpError } from '../api';
 import { getDb } from '../db';
 import { getSetting } from '../db/settings';

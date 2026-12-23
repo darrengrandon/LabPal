@@ -1,3 +1,4 @@
+import 'server-only';
 import { readFile } from 'node:fs/promises';
 import * as si from 'systeminformation';
 import { joinStorage, parseMdstat, withHealth, type StorageReport } from '@/lib/hardware/storage';

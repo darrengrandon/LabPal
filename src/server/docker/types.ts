@@ -1,3 +1,4 @@
+import 'server-only';
 import type { ContainerView } from '@/lib/types';
 
 export type ContainerAction = 'start' | 'stop' | 'restart';

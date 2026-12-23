@@ -1,3 +1,4 @@
+import 'server-only';
 import type { MonitorStatus } from '@/lib/types';
 
 export type StatusCounts = Partial<Record<MonitorStatus, number>>;

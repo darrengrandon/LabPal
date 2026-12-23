@@ -1,3 +1,4 @@
+import 'server-only';
 import { dnsConfig, dockerConfig, httpConfig, pingConfig, tcpConfig } from '@/lib/schemas';
 import type { MonitorType } from '@/lib/types';
 import { checkDns } from './dns';

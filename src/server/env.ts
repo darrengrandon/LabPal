@@ -1,3 +1,4 @@
+import 'server-only';
 import path from 'node:path';
 
 /** Environment, read lazily so tests can override process.env. */

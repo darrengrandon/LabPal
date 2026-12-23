@@ -1,3 +1,4 @@
+import 'server-only';
 import { eq, lt } from 'drizzle-orm';
 import path from 'node:path';
 import fs from 'node:fs';

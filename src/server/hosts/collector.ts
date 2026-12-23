@@ -1,3 +1,4 @@
+import 'server-only';
 import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';

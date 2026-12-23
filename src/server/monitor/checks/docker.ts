@@ -1,3 +1,4 @@
+import 'server-only';
 import type { DockerConfig } from '@/lib/schemas';
 import { getDocker } from '@/server/docker';
 import type { CheckResult } from './types';

@@ -1,3 +1,4 @@
+import 'server-only';
 import { Resolver } from 'node:dns/promises';
 import type { DnsConfig } from '@/lib/schemas';
 import type { CheckResult } from './types';

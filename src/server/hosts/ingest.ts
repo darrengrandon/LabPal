@@ -1,3 +1,4 @@
+import 'server-only';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { DB } from '../db';
 import { hostMetrics, hosts } from '../db/schema';

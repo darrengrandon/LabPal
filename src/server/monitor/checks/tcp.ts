@@ -1,3 +1,4 @@
+import 'server-only';
 import net from 'node:net';
 import type { TcpConfig } from '@/lib/schemas';
 import type { CheckResult } from './types';

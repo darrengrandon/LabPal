@@ -1,3 +1,4 @@
+import 'server-only';
 import type { MonitorStatus } from '@/lib/types';
 
 export type MonitorState = { status: MonitorStatus; failCount: number };

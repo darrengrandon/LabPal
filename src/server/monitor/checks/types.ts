@@ -1,3 +1,4 @@
+import 'server-only';
 export type CheckResult = {
   ok: boolean;
   latencyMs: number | null;

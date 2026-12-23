@@ -1,3 +1,4 @@
+import 'server-only';
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { toPage, type Cursor } from '@/lib/cursor';
 import type { DB } from './db';
