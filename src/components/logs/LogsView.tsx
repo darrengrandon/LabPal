@@ -35,14 +35,14 @@ export function LogsView() {
           <>
             <div className="row-wrap">
               <label htmlFor="lg-source" className="sr-only">Source</label>
-              <select id="lg-source" className="select" style={{ width: 'auto' }} value={source} onChange={(e) => setSource(e.target.value)}>
+              <select id="lg-source" className="select w-auto" value={source} onChange={(e) => setSource(e.target.value)}>
                 <option value="">All sources</option>
                 {SOURCES.map((s) => (
                   <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>
                 ))}
               </select>
               <label htmlFor="lg-level" className="sr-only">Level</label>
-              <select id="lg-level" className="select" style={{ width: 'auto' }} value={level} onChange={(e) => setLevel(e.target.value)}>
+              <select id="lg-level" className="select w-auto" value={level} onChange={(e) => setLevel(e.target.value)}>
                 <option value="">All levels</option>
                 <option value="info">Info</option>
                 <option value="warn">Warning</option>

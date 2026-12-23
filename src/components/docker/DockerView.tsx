@@ -57,7 +57,7 @@ export function DockerView() {
   return (
     <div className="page">
       <div className="page-head">
-        <div className="stack-sm" style={{ gap: 2 }}>
+        <div className="stack-sm gap-1">
           <h1>Docker</h1>
           <p className="sub">{data?.available ? `${running} running · ${containers.length} total${data.kind === 'demo' ? ' · simulated' : ''}` : 'Containers on this host'}</p>
         </div>
@@ -65,7 +65,7 @@ export function DockerView() {
         {data?.available ? (
           <div className="row-wrap">
             <label htmlFor="dk-filter" className="sr-only">Filter containers</label>
-            <select id="dk-filter" className="select" style={{ width: 'auto' }} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <select id="dk-filter" className="select w-auto" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
               <option value="all">All containers</option>
               <option value="running">Running</option>
               <option value="stopped">Stopped</option>
@@ -117,13 +117,13 @@ export function DockerView() {
                   return (
                     <tr key={c.id}>
                       <td className="c-name">
-                        <div className="stack-sm" style={{ gap: 0 }}>
-                          <span style={{ fontWeight: 500 }} className="truncate">{c.name}</span>
+                        <div className="stack-sm gap-0">
+                          <span className="truncate w-medium">{c.name}</span>
                           <span className="xsmall muted mono truncate">{c.image}</span>
                         </div>
                       </td>
                       <td>
-                        <div className="stack-sm" style={{ gap: 0 }}>
+                        <div className="stack-sm gap-0">
                           <StatusLabel s={st.s} label={st.label} />
                           <span className="xsmall muted truncate" style={{ maxWidth: 200 }}>{c.status}</span>
                         </div>
@@ -132,7 +132,7 @@ export function DockerView() {
                       <td className="r num nowrap" data-label="Memory">{c.memUsed !== null ? bytesStr(c.memUsed) : '—'}</td>
                       <td className="mono xsmall cell-full" data-label="Ports">{c.ports.length ? c.ports.join(', ') : <span className="muted">—</span>}</td>
                       <td className="r cell-end">
-                        <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
+                        <div className="row justify-end gap-1">
                           <button type="button" className="btn btn-ghost btn-icon" aria-label={`Logs for ${c.name}`} title="Logs" onClick={() => setLogsFor(c)}>
                             <IconList />
                           </button>
@@ -187,7 +187,7 @@ function LogsDialog({ c, onClose }: { c: ContainerView | null; onClose: () => vo
     es.addEventListener('line', (e) => {
       setState('live');
       const d = JSON.parse((e as MessageEvent).data) as { line: string; s: 'out' | 'err' };
-      setLines((cur) => (cur.length > 2000 ? [...cur.slice(-1500), d] : [...cur, d]));
+      setLines((cur) => (cur.length> 2000 ? [...cur.slice(-1500), d] : [...cur, d]));
     });
     es.addEventListener('end', () => {
       setState('ended');

@@ -41,7 +41,7 @@ export function ThemeToggle({ withLabel }: { withLabel?: boolean }) {
         } catch {}
         window.dispatchEvent(new Event('labpal-theme'));
       }}
-    >
+   >
       {theme === 'light' ? <IconMoon /> : <IconSun />}
       {withLabel ? <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span> : null}
     </button>

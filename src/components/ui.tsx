@@ -41,7 +41,7 @@ export function Stat({ label, value, unit, children }: { label: string; value: R
 export function Meter({ value, label }: { value: number; label: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className="meter" data-level={v >= 90 ? 'crit' : v >= 75 ? 'high' : 'ok'} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)}>
+    <div className="meter" data-level={v>= 90 ? 'crit' : v>= 75 ? 'high' : 'ok'} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)}>
       <span style={{ width: `${v}%` }} />
     </div>
   );
@@ -117,7 +117,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-    >
+   >
       {open ? (
         <>
           <div className="dialog-head">
@@ -171,7 +171,7 @@ export function ConfirmDialog({
           </button>
         </>
       }
-    >
+   >
       <div className="small">{body}</div>
     </Dialog>
   );

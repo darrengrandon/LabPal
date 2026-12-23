@@ -89,7 +89,7 @@ export default function StatusPage() {
         ) : (
           <ul className="list">
             {incidents.map((i) => (
-              <li key={i.id} className="list-row" style={{ flexWrap: 'wrap' }}>
+              <li key={i.id} className="list-row wrap">
                 <span style={{ flex: '1 1 200px' }}>{i.monitorName}</span>
                 <span className="num small muted">{dateTime(i.startedAt)}</span>
                 {i.resolvedAt ? (

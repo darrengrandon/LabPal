@@ -4,10 +4,14 @@ import { useEffect, useState } from 'react';
 const KEYS = ['scene-bg', 'scene-floor', 'scene-grid', 'scene-chassis', 'scene-chassis-light', 'scene-bezel', 'scene-slot', 'scene-rail', 'scene-select', 'scene-heat', 'scene-led-off', 'up', 'degraded', 'down', 'maint'] as const;
 export type SceneColors = Record<(typeof KEYS)[number], string>;
 
-/** Scene colors come from the CSS tokens in globals.css (single source), re-read on theme change. */
-export function readSceneColors(): SceneColors {
+/**
+ * Scene colors come from the CSS tokens in globals.css (single source), re-read on theme change.
+ * Returns null until every token resolves (stylesheet not applied yet): the 3D view waits.
+ */
+export function readSceneColors(): SceneColors | null {
   const cs = getComputedStyle(document.documentElement);
-  return Object.fromEntries(KEYS.map((k) => [k, cs.getPropertyValue(`--${k}`).trim() || '#808080'])) as SceneColors;
+  const entries = KEYS.map((k) => [k, cs.getPropertyValue(`--${k}`).trim()] as const);
+  return entries.every(([, v]) => v) ? (Object.fromEntries(entries) as SceneColors) : null;
 }
 
 export function useSceneColors(): SceneColors | null {

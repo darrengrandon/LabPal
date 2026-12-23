@@ -41,7 +41,7 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
         <Link href="/" className="brand">
           <BrandMark />
           <span>LabPal</span>
-          {demo ? <span className="chip" style={{ marginLeft: 'auto' }}>Demo</span> : null}
+          {demo ? <span className="chip ml-auto">Demo</span> : null}
         </Link>
         <nav className="nav" aria-label="Main">
           {NAV.map(({ href, label, Icon }) => (

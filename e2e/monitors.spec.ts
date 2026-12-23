@@ -132,3 +132,14 @@ test('monitor detail shows chart, beats and incidents for a failing monitor', as
   await page.getByRole('link', { name: 'Monitors' }).first().click();
   await expect(page).toHaveURL(/\/monitors$/);
 });
+
+test('unknown monitor id shows not-found with a way back', async ({ page, allowHttp }) => {
+  allowHttp(404);
+  // Inside the app shell, (app)/loading.tsx starts streaming, which fixes the HTTP status at 200
+  // (documented Next.js behaviour); Next marks the page noindex instead. The UI must still be right.
+  await page.goto('/monitors/999999');
+  await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
+  await expect(page.locator('meta[name="robots"][content="noindex"]').first()).toBeAttached();
+  await page.getByRole('link', { name: 'Back to rack' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rack' })).toBeVisible();
+});

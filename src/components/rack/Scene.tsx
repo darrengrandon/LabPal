@@ -104,13 +104,13 @@ function Device({
   const chassis = useMemo(() => {
     // Subtle thermal tint: up to 30% toward the heat color at full load/temperature.
     const c = new THREE.Color(base);
-    if (host.heat > 0) c.lerp(new THREE.Color(colors['scene-heat']), host.heat * 0.3);
+    if (host.heat> 0) c.lerp(new THREE.Color(colors['scene-heat']), host.heat * 0.3);
     return `#${c.getHexString()}`;
   }, [base, colors, host.heat]);
 
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    if (e.delta > 6) return; // was an orbit drag
+    if (e.delta> 6) return; // was an orbit drag
     onSelect(host.id);
   };
 
@@ -123,7 +123,7 @@ function Device({
           onHover(host.id);
         }}
         onPointerOut={() => onHover(null)}
-      >
+     >
         <boxGeometry args={d.size} />
         <meshStandardMaterial color={chassis} roughness={0.85} metalness={0.15} />
       </mesh>
@@ -312,7 +312,7 @@ function SceneContent({
     document.body.style.cursor = '';
   }, []);
   const byId = useMemo(() => new Map(hosts.map((h) => [h.id, h])), [hosts]);
-  const busy = hosts.some((h) => h.telemetry && h.status !== 'down' && h.telemetry.rx + h.telemetry.tx > 1024);
+  const busy = hosts.some((h) => h.telemetry && h.status !== 'down' && h.telemetry.rx + h.telemetry.tx> 1024);
   const blink = useBlink(busy && !reduced);
 
   const leds = useMemo(() => {
@@ -324,7 +324,7 @@ function SceneContent({
       const det = detailFor(d.archetype, d.size, d.rackWidth === '10', linked);
       const t = h.telemetry;
       const down = h.status === 'down';
-      const traffic = !!t && t.rx + t.tx > 1024;
+      const traffic = !!t && t.rx + t.tx> 1024;
       for (const l of det.leds as Led[]) {
         let color = colors['scene-led-off'];
         if (l.role === 'power') color = down ? colors.down : colors.up;
@@ -412,7 +412,7 @@ export default function Scene({
         });
       }}
       aria-hidden="true"
-    >
+   >
       <SceneContent hosts={hosts} layout={layout} colors={colors} selectedId={selectedId} onSelect={onSelect} reduced={reduced} fitToken={fitToken} />
     </Canvas>
   );

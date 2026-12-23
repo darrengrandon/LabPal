@@ -96,7 +96,7 @@ export function RackView({ initial }: { initial: Data }) {
   return (
     <div className="page">
       <div className="page-head">
-        <div className="stack-sm" style={{ gap: 2 }}>
+        <div className="stack-sm gap-1">
           <h1>Rack</h1>
           <p className="sub">
             {hosts.length} {hosts.length === 1 ? 'device' : 'devices'}
@@ -136,7 +136,7 @@ export function RackView({ initial }: { initial: Data }) {
             className="stage"
             data-testid="stage"
             data-mode={show3d ? '3d' : '2d'}
-          >
+         >
             {show3d && colors ? (
               <>
                 <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
@@ -165,7 +165,7 @@ export function RackView({ initial }: { initial: Data }) {
             <HostDrawer host={selected} open={drawerOpen} onClose={close} now={now} />
           </div>
 
-          <section className="panel" aria-labelledby="devices-h" style={{ alignSelf: 'start' }}>
+          <section className="panel self-start" aria-labelledby="devices-h">
             <div className="panel-head">
               <h2 id="devices-h">Devices</h2>
             </div>
@@ -173,11 +173,11 @@ export function RackView({ initial }: { initial: Data }) {
               {hosts.map((h) => (
                 <li key={h.id}>
                   <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => select(h.id)}>
-                    <span className="stack-sm" style={{ gap: 0, minWidth: 0, flex: 1 }}>
-                      <span className="truncate" style={{ fontWeight: 500 }}>{h.name}</span>
+                    <span className="stack-sm gap-0 min-0 grow">
+                      <span className="truncate w-medium">{h.name}</span>
                       <span className="xsmall muted truncate">{hostLine(h)}</span>
                     </span>
-                    <span className="stack-sm" style={{ gap: 0, justifyItems: 'end' }}>
+                    <span className="stack-sm gap-0 items-end">
                       <StatusLabel s={h.status} />
                       <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
                     </span>

@@ -688,10 +688,6 @@ fieldset.field > legend {
   vertical-align: middle;
 }
 
-.nowrap {
-  white-space: nowrap;
-}
-
 .c-wide-text {
   min-width: 200px;
 }
@@ -1680,4 +1676,70 @@ a.mon-row:hover {
 .list-row[aria-pressed='true'] {
   background: var(--surface-2);
   box-shadow: inset 2px 0 0 var(--text);
+}
+
+/* ---------- utilities (tokens only; replace one-off inline styles) ---------- */
+.gap-0 { gap: 0; }
+.gap-1 { gap: var(--s-1); }
+.min-0 { min-width: 0; }
+.grow { flex: 1; }
+.wrap { flex-wrap: wrap; }
+.w-auto { width: auto; }
+.w-full { width: 100%; }
+.w-medium { font-weight: 500; }
+.m-0 { margin: 0; }
+.ml-auto { margin-left: auto; }
+.p-4 { padding: var(--s-4); }
+.block { display: block; }
+.nowrap { white-space: nowrap; }
+.items-end { justify-items: end; }
+.items-start { align-items: flex-start; }
+.items-end-row { align-items: flex-end; }
+.justify-end { justify-content: flex-end; }
+.justify-start { justify-content: flex-start; }
+.self-end { align-self: end; }
+.self-start { align-self: start; }
+.check-top { margin-top: var(--s-1); }
+.r { text-align: right; }
+
+/* Close button inside a notice: icon-sized, still 44px on touch screens (.btn-icon rule). */
+.notice-dismiss {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+}
+
+.dl-grid dt,
+.dl-grid dd {
+  margin: 0;
+}
+
+.crumb-current {
+  padding: var(--s-1) var(--s-2);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  max-width: 360px;
+  min-width: 0;
+}
+
+.search-field > svg {
+  position: absolute;
+  left: var(--s-3);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-field .input {
+  padding-left: var(--s-8);
 }

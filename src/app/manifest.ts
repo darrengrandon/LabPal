@@ -1,3 +1,4 @@
+import { THEME_META } from '@/lib/theme-meta';
 import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -9,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#121413',
-    theme_color: '#181b1a',
+    background_color: THEME_META.darkBg,
+    theme_color: THEME_META.darkSurface,
     icons: [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

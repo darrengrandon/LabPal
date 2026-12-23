@@ -82,20 +82,20 @@ export function SetupWizard() {
               ) : d ? (
                 <ul className="list panel">
                   <li className="list-row">
-                    <span style={{ flex: 1 }}>Host <span className="mono">{d.host.name}</span></span>
+                    <span className="grow">Host <span className="mono">{d.host.name}</span></span>
                     <StatusLabel s="up" label="Found" />
                   </li>
                   <li className="list-row">
-                    <span style={{ flex: 1 }}>
+                    <span className="grow">
                       Hardware <span className="muted small">{d.host.model || 'unknown model'} · {d.host.arch} · {bytesStr(d.host.memTotal)} RAM · CPU {pct(d.host.cpu, 0)}%</span>
                     </span>
                   </li>
                   <li className="list-row">
-                    <span style={{ flex: 1 }}>Docker socket</span>
+                    <span className="grow">Docker socket</span>
                     {d.docker ? <StatusLabel s="up" label="Connected" /> : <StatusLabel s="unknown" label="Not mounted" />}
                   </li>
                   <li className="list-row">
-                    <span style={{ flex: 1, minWidth: 0 }}>
+                    <span className="grow min-0">
                       File hub root <span className="mono small break">{d.storageRoot}</span>
                     </span>
                     <StatusLabel s="up" label="Ready" />
@@ -116,7 +116,7 @@ export function SetupWizard() {
                 e.preventDefault();
                 if (name.trim()) setStep(2);
               }}
-            >
+           >
               <p className="small muted">This machine appears in the 3D view. Pick the shape that matches it; you can change it later.</p>
               <Field label="Display name" htmlFor="su-name">
                 <input id="su-name" className="input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />

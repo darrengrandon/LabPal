@@ -48,7 +48,7 @@ export function useUploads(dir: string, onDone: () => void) {
             }
             break;
           } catch (e) {
-            if (++attempt >= 3 || (e instanceof ApiError && e.status < 500)) throw e;
+            if (++attempt>= 3 || (e instanceof ApiError && e.status < 500)) throw e;
             await new Promise((r) => setTimeout(r, 500 * attempt));
           }
         }
@@ -119,7 +119,7 @@ export function UploadPanel({ state }: { state: UploadState }) {
         {items.map((i) => {
           const p = i.file.size ? (i.status === 'done' ? 100 : (i.sent / i.file.size) * 100) : i.status === 'done' ? 100 : 0;
           return (
-            <li key={i.key} className="list-row" style={{ flexWrap: 'wrap', rowGap: 6 }}>
+            <li key={i.key} className="list-row" style={{ flexWrap: 'wrap', rowGap: 'var(--s-2)' }}>
               <span className="truncate" style={{ flex: '1 1 160px' }}>{i.file.name}</span>
               <span className="num xsmall muted">{bytesStr(i.file.size)}</span>
               <span className="xsmall" role="status" style={{ minWidth: 72, textAlign: 'right', color: i.status === 'error' ? 'var(--down)' : undefined }}>

@@ -126,19 +126,19 @@ export function MonitorDialog({
           </button>
         </>
       }
-    >
+   >
       <form id="monitor-form" className="stack" onSubmit={submit} noValidate>
         {formError ? <Notice tone="error">{formError}</Notice> : null}
         <fieldset className="field">
           <legend className="label">Type</legend>
-          <div className="seg" style={{ flexWrap: 'wrap' }}>
+          <div className="seg wrap">
             {TYPES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 aria-pressed={v.type === t.id}
                 onClick={() => setV((cur) => ({ ...cur, type: t.id, config: { ...DEFAULTS[t.id] } }))}
-              >
+             >
                 {t.label}
               </button>
             ))}
@@ -163,7 +163,7 @@ export function MonitorDialog({
             {text('keyword', 'Keyword (optional)', { hint: 'Check fails if the body does not contain it' })}
             <div className="grid-2">
               {text('sslExpiryDays', 'Warn on TLS expiry (days)', { type: 'number', mono: true, hint: '0 disables the check' })}
-              <label className="check" style={{ alignSelf: 'end' }}>
+              <label className="check self-end">
                 <input type="checkbox" checked={Boolean(cfg.ignoreTls)} onChange={(e) => setCfg('ignoreTls', e.target.checked)} />
                 Ignore TLS errors
               </label>

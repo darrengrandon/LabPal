@@ -33,7 +33,7 @@ export function HostDrawer({ host, open, onClose, now }: { host: HostView | null
   return (
     <aside className="drawer" data-open={open && !!host} aria-label={host ? `${host.name} details` : 'Device details'} aria-hidden={!open || !host} inert={!open || !host}>
       <div className="panel-head" style={{ minHeight: 56 }}>
-        <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
+        <div className="stack-sm gap-1 min-0">
           <div className="row">
             <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{host?.name ?? ''}</h2>
             {host ? <StatusLabel s={host.status} /> : null}
@@ -92,7 +92,7 @@ function Metrics({ h, now }: { h: HostView; now: number }) {
           {t.disks.map((d) => {
             const p = d.size ? (d.used / d.size) * 100 : 0;
             return (
-              <div key={d.mount} className="stack-sm" style={{ gap: 4 }}>
+              <div key={d.mount} className="stack-sm gap-1">
                 <div className="row small">
                   <span className="mono truncate">{d.mount}</span>
                   <span className="spacer" />
@@ -104,21 +104,21 @@ function Metrics({ h, now }: { h: HostView; now: number }) {
           })}
         </section>
       ) : null}
-      <dl className="small" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 16px', margin: 0 }}>
+      <dl className="small dl-grid">
         <dt className="muted">Address</dt>
-        <dd className="mono" style={{ margin: 0 }}>{h.ip || '—'}</dd>
+        <dd className="mono m-0">{h.ip || '—'}</dd>
         <dt className="muted">OS</dt>
-        <dd style={{ margin: 0 }} className="break">{h.os || '—'}</dd>
+        <dd className="break m-0">{h.os || '—'}</dd>
         <dt className="muted">Arch</dt>
-        <dd className="mono" style={{ margin: 0 }}>{h.arch || '—'}</dd>
+        <dd className="mono m-0">{h.arch || '—'}</dd>
         <dt className="muted">Source</dt>
-        <dd style={{ margin: 0 }}>{h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
+        <dd className="m-0">{h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
         <dt className="muted">Last seen</dt>
-        <dd className="num" style={{ margin: 0 }}>{ago(h.lastSeen, now)}</dd>
+        <dd className="num m-0">{ago(h.lastSeen, now)}</dd>
         {h.rackU ? (
           <>
             <dt className="muted">Rack slot</dt>
-            <dd className="num" style={{ margin: 0 }}>U{h.rackU}</dd>
+            <dd className="num m-0">U{h.rackU}</dd>
           </>
         ) : null}
       </dl>
@@ -165,7 +165,7 @@ function Files({ h }: { h: HostView }) {
           {err ? <p className="error-text">{err}</p> : null}
           {entries === null && !err ? <span className="skel" style={{ height: 52 }} aria-hidden="true" /> : null}
           {entries && entries.length === 0 ? <p className="small muted">The storage root is empty.</p> : null}
-          {entries && entries.length > 0 ? (
+          {entries && entries.length> 0 ? (
             <ul className="list panel">
               {entries.slice(0, 8).map((e) => (
                 <li key={e.path}>

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { ARCHETYPES, type HostView, type RackView } from '@/lib/types';
 import { ago } from '@/lib/format';
 import { apiFetch, ApiError, usePoll, useNow } from '../client';
-import { ConfirmDialog, Field, Notice, Skeleton, StatusLabel } from '../ui';
+import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
 import { IconCopy, IconLogout, IconPlus, IconRefresh, IconTrash } from '../icons';
 
 type Settings = { dockerActions: boolean; statusTitle: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
@@ -60,10 +60,12 @@ function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; 
       {rackOpen ? <RackForm onDone={() => { setRackOpen(false); void refresh(); }} /> : null}
       {loading || !data ? (
         <div className="panel-body"><Skeleton rows={4} /></div>
+      ) : data.hosts.length === 0 && data.racks.length === 0 ? (
+        <Empty title="No hardware yet">This server appears within 15 seconds of starting. Add a rack here to place rack-mount servers.</Empty>
       ) : (
         <ul className="list">
           {data.racks.map((r) => (
-            <li key={r.id} className="list-row" style={{ flexWrap: 'wrap' }}>
+            <li key={r.id} className="list-row wrap">
               <span style={{ flex: '1 1 200px' }}>
                 <strong>{r.name}</strong> <span className="muted small num">{r.width}″ · {r.units}U</span>
               </span>
@@ -156,7 +158,7 @@ function RackForm({ onDone }: { onDone: () => void }) {
           setErr((ex as Error).message);
         }
       }}
-    >
+   >
       {err ? <Notice tone="error">{err}</Notice> : null}
       <div className="grid-2">
         <Field label="Rack name" htmlFor="rk-name">
@@ -200,7 +202,7 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
       </div>
       <div className="panel-body stack">
         {saved ? <Notice tone={saved.ok ? 'info' : 'error'}>{saved.text}</Notice> : null}
-        <label className="check" style={{ alignItems: 'flex-start' }}>
+        <label className="check items-start">
           <input
             type="checkbox"
             checked={actions ?? s.dockerActions}
@@ -210,21 +212,21 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
               await save({ dockerActions: on }, on ? 'Container actions enabled.' : 'Container actions disabled.');
               setActions(null);
             }}
-            style={{ marginTop: 3 }}
+            className="check-top"
           />
           <span>
             Allow container start, stop, restart and prune
-            <span className="hint" style={{ display: 'block' }}>Off by default. Anyone signed in to LabPal can then control containers on this host.</span>
+            <span className="hint block">Off by default. Anyone signed in to LabPal can then control containers on this host.</span>
           </span>
         </label>
         <form
-          className="row-wrap"
-          style={{ alignItems: 'flex-end' }}
-          onSubmit={(e) => {
+ className="row-wrap items-end-row"
+ 
+ onSubmit={(e) => {
             e.preventDefault();
             void save({ statusTitle: title }, 'Status page title saved.');
           }}
-        >
+       >
           <div style={{ flex: '1 1 240px' }}>
             <Field label="Public status page title" htmlFor="st-title">
               <input id="st-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required />
@@ -233,11 +235,11 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
           <button type="submit" className="btn">Save title</button>
           <a className="btn btn-ghost" href="/status" target="_blank" rel="noopener">Open /status</a>
         </form>
-        <dl className="small" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 16px', margin: 0 }}>
+        <dl className="small dl-grid">
           <dt className="muted">Storage root</dt>
-          <dd className="mono break" style={{ margin: 0 }}>{s.storageRoot}</dd>
+          <dd className="mono break m-0">{s.storageRoot}</dd>
           <dt className="muted">Data directory</dt>
-          <dd className="mono break" style={{ margin: 0 }}>{s.dataDir}</dd>
+          <dd className="mono break m-0">{s.dataDir}</dd>
         </dl>
       </div>
     </section>
@@ -321,7 +323,7 @@ function PasswordSection() {
             router.replace('/login');
             router.refresh();
           }}
-        >
+       >
           <IconLogout />
           Sign out
         </button>
@@ -342,7 +344,7 @@ function PasswordSection() {
             if (ex instanceof ApiError && ex.fields) setFields(ex.fields);
           }
         }}
-      >
+     >
         {msg ? <Notice tone={msg.ok ? 'info' : 'error'}>{msg.text}</Notice> : null}
         <div className="grid-2">
           <Field label="Current password" htmlFor="pw-cur" error={fields.current}>

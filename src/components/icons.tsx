@@ -54,6 +54,7 @@ export const IconExternal = (p: P) => (<svg {...base(p)}><path d="M14 4h6v6M20 4
 export const IconBell = (p: P) => (<svg {...base(p)}><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4Z" /><path d="M10 21h4" /></svg>);
 export const IconCopy = (p: P) => (<svg {...base(p)}><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V4H4v12h4" /></svg>);
 export const IconLogout = (p: P) => (<svg {...base(p)}><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>);
+export const IconMore = (p: P) => (<svg {...base(p)}><circle cx="5" cy="12" r="1.25" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.25" fill="currentColor" stroke="none" /></svg>);
 export const IconInfo = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>);
 export const IconFolderPlus = (p: P) => (<svg {...base(p)}><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" /><path d="M12 11v5M9.5 13.5h5" /></svg>);
 export const IconBroom = (p: P) => (<svg {...base(p)}><path d="M14 4 9.5 12.5M5 21l2.5-8.5h6L16 21Z" /></svg>);

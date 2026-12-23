@@ -76,7 +76,7 @@ export function LineChart({
   const ticks = [0, 0.5, 1].map((f) => f * max);
   const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
   // Long ranges cross midnight: show the date on the left edge so the axis reads left to right.
-  const left = t1 - t0 > 12 * 3600_000 ? dateTime(t0).slice(5) : dateTime(t0).slice(11);
+  const left = t1 - t0> 12 * 3600_000 ? dateTime(t0).slice(5) : dateTime(t0).slice(11);
   // The SVG stretches to the container (preserveAspectRatio="none"); labels are HTML so text never distorts.
   return (
     <div className="chart-wrap" role="img" aria-label={`${label}: average ${ms(avg)} ${unit}, max ${ms(Math.max(...vals))} ${unit}`}>
@@ -103,9 +103,9 @@ export function LineChart({
 
 /** Rounds up to 1, 2, 2.5 or 5 times a power of ten, so axis ticks are round numbers. */
 function niceCeil(v: number) {
-  if (!(v > 0)) return 1;
+  if (!(v> 0)) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p>= v) return m * p;
   return 10 * p;
 }
 

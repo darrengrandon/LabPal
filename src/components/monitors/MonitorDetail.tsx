@@ -60,10 +60,10 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
       <nav aria-label="Breadcrumb" className="crumbs">
         <Link href="/monitors">Monitors</Link>
         <IconChevron width={14} height={14} aria-hidden />
-        <span aria-current="page" className="truncate" style={{ padding: '4px 8px' }}>{m.name}</span>
+        <span aria-current="page" className="truncate crumb-current">{m.name}</span>
       </nav>
       <div className="page-head">
-        <div className="stack-sm" style={{ gap: 4, minWidth: 0 }}>
+        <div className="stack-sm gap-1 min-0">
           <div className="row-wrap">
             <h1 className="break">{m.name}</h1>
             <StatusLabel s={monitorStatus(m)} />
@@ -157,8 +157,8 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
               <tbody>
                 {d.incidents.map((i) => (
                   <tr key={i.id}>
-                    <td className="num" style={{ whiteSpace: 'nowrap' }}>{dateTime(i.startedAt)}</td>
-                    <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                    <td className="num nowrap">{dateTime(i.startedAt)}</td>
+                    <td className="num nowrap">
                       {i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}
                     </td>
                     <td className="mono small break">{i.cause}</td>

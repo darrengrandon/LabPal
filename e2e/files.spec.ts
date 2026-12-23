@@ -122,3 +122,11 @@ test('file API refuses path traversal', async ({ request }) => {
   const raw = await request.get('/api/files/raw?path=../../../etc/passwd');
   expect(raw.status()).toBeGreaterThanOrEqual(400);
 });
+
+test('missing folder shows an error state with a way back', async ({ page, allowHttp }) => {
+  allowHttp(404);
+  await page.goto('/files?path=does-not-exist-e2e');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to storage root' }).click();
+  await expect(row(page, 'Documents')).toBeVisible();
+});

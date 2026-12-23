@@ -20,7 +20,7 @@ export function monitorStatus(m: Pick<MonitorView, 'enabled' | 'status'>): Statu
 }
 
 function Uptime({ v }: { v: number | null }) {
-  return <span className="num">{v === null ? '—' : `${pct(v, v >= 99.95 || v < 10 ? 0 : 2)}%`}</span>;
+  return <span className="num">{v === null ? '—' : `${pct(v, v>= 99.95 || v < 10 ? 0 : 2)}%`}</span>;
 }
 
 const TABS = [
@@ -48,7 +48,7 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
   return (
     <div className="page">
       <div className="page-head">
-        <div className="stack-sm" style={{ gap: 2 }}>
+        <div className="stack-sm gap-1">
           <h1>Monitors</h1>
           <p className="sub">
             {monitors.length} checks
@@ -78,13 +78,13 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
           <>
             {error ? <Notice tone="error">Could not refresh monitors: {error}</Notice> : null}
             <div className="row-wrap">
-              <div className="row" style={{ flex: '1 1 220px', maxWidth: 360, position: 'relative' }}>
-                <IconSearch style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} width={16} height={16} />
+              <div className="search-field">
+                <IconSearch width={16} height={16} aria-hidden="true" />
                 <label htmlFor="mon-q" className="sr-only">Search monitors</label>
-                <input id="mon-q" className="input" placeholder="Search name or target" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 32 }} />
+                <input id="mon-q" className="input" placeholder="Search name or target" value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
               <label htmlFor="mon-filter" className="sr-only">Filter by status</label>
-              <select id="mon-filter" className="select" style={{ width: 'auto' }} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+              <select id="mon-filter" className="select w-auto" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
                 <option value="all">All statuses</option>
                 <option value="up">Up</option>
                 <option value="pending">Pending</option>
@@ -107,7 +107,7 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
                       Create the first monitor
                     </button>
                   }
-                >
+               >
                   Check websites, ports, hosts, DNS records and containers. Results are kept for 30 days.
                 </Empty>
               ) : shown.length === 0 ? (
@@ -131,8 +131,8 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
                         <span className="c-status">
                           <StatusLabel s={monitorStatus(m)} />
                         </span>
-                        <span className="c-name stack-sm" style={{ gap: 0, minWidth: 0 }}>
-                          <span className="truncate" style={{ fontWeight: 500 }}>{m.name}</span>
+                        <span className="c-name stack-sm gap-0 min-0">
+                          <span className="truncate w-medium">{m.name}</span>
                           <span className="xsmall muted mono truncate">
                             {m.type.toUpperCase()} · {m.target}
                           </span>

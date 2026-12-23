@@ -24,6 +24,7 @@ import {
   IconUpload,
   IconVideo,
   IconArrowUp,
+  IconMore,
 } from '../icons';
 import { useUploads, UploadPanel } from './uploads';
 
@@ -158,7 +159,7 @@ export function FilesView() {
           {crumbs.map((c, i) => {
             const p = crumbs.slice(0, i + 1).join('/');
             return (
-              <span key={p} className="row" style={{ gap: 2 }}>
+              <span key={p} className="row gap-1">
                 <IconChevron width={14} height={14} aria-hidden style={{ color: 'var(--text-muted)' }} />
                 <button type="button" onClick={() => go(p)} aria-current={p === path ? 'page' : undefined} className="truncate" style={{ maxWidth: 180 }}>
                   {c}
@@ -167,17 +168,17 @@ export function FilesView() {
             );
           })}
         </nav>
-        <div className="row" style={{ flex: '1 1 220px', maxWidth: 360, position: 'relative' }}>
-          <IconSearch style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} width={16} height={16} />
+        <div className="search-field">
+          <IconSearch width={16} height={16} aria-hidden="true" />
           <label htmlFor="file-q" className="sr-only">Search files in this folder</label>
-          <input id="file-q" className="input" type="search" placeholder="Search this folder" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 32 }} />
+          <input id="file-q" className="input" type="search" placeholder="Search this folder" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
 
       {notice ? (
         <Notice tone={notice.tone}>
           <span>{notice.text}</span>{' '}
-          <button type="button" className="btn btn-ghost" style={{ minHeight: 24, padding: '0 4px' }} onClick={() => setNotice(null)} aria-label="Dismiss message">
+          <button type="button" className="btn btn-ghost btn-icon notice-dismiss" onClick={() => setNotice(null)} aria-label="Dismiss message">
             <IconClose width={14} height={14} />
           </button>
         </Notice>
@@ -194,7 +195,7 @@ export function FilesView() {
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
-      >
+     >
         {error ? (
           <div className="panel-body stack">
             <Notice tone="error">{error}</Notice>
@@ -227,7 +228,7 @@ export function FilesView() {
                   Upload files
                 </button>
               }
-            >
+           >
               Drop files here or use Upload. Large files are sent in 4 MB chunks.
             </Empty>
             </>
@@ -248,15 +249,15 @@ export function FilesView() {
                 <li key={e.path} className="file-row">
                   <button type="button" className="file-name" onClick={() => open(e)} title={e.path}>
                     <Icon />
-                    <span className="stack-sm" style={{ gap: 0, minWidth: 0 }}>
+                    <span className="stack-sm gap-0 min-0">
                       <span className="truncate">{e.name}</span>
                       {results ? <span className="xsmall muted mono truncate">{e.path}</span> : null}
                     </span>
                   </button>
-                  <span className="c-wide num small muted" style={{ textAlign: 'right' }}>{e.type === 'dir' ? '—' : bytesStr(e.size)}</span>
+                  <span className="c-wide num small muted r">{e.type === 'dir' ? '—' : bytesStr(e.size)}</span>
                   <span className="c-wide num small muted">{dateTime(e.mtime)}</span>
                   <button type="button" className="btn btn-ghost btn-icon" aria-label={`Actions for ${e.name}`} onClick={() => setActions(e)}>
-                    <span aria-hidden style={{ fontSize: 18, lineHeight: 1, letterSpacing: 1 }}>···</span>
+                    <IconMore />
                   </button>
                 </li>
               );
@@ -269,25 +270,25 @@ export function FilesView() {
         {actions ? (
           <div className="stack-sm">
             <p className="xsmall muted mono break">{actions.path}{actions.type === 'file' ? ` · ${bytesStr(actions.size)}` : ''}</p>
-            <button type="button" className="btn" style={{ justifyContent: 'flex-start' }} onClick={() => { const e = actions; setActions(null); open(e); }}>
+            <button type="button" className="btn justify-start" onClick={() => { const e = actions; setActions(null); open(e); }}>
               {actions.type === 'dir' ? <IconFolder /> : <IconFile />}
               {actions.type === 'dir' ? 'Open folder' : 'Preview'}
             </button>
             {actions.type === 'file' ? (
-              <a className="btn" style={{ justifyContent: 'flex-start' }} href={rawUrl(actions.path, true)} download={actions.name} onClick={() => setActions(null)}>
+              <a className="btn justify-start" href={rawUrl(actions.path, true)} download={actions.name} onClick={() => setActions(null)}>
                 <IconDownload />
                 Download
               </a>
             ) : null}
-            <button type="button" className="btn" style={{ justifyContent: 'flex-start' }} onClick={() => { setRenaming(actions); setActions(null); }}>
+            <button type="button" className="btn justify-start" onClick={() => { setRenaming(actions); setActions(null); }}>
               <IconEdit />
               Rename
             </button>
-            <button type="button" className="btn" style={{ justifyContent: 'flex-start' }} onClick={() => { setMoving(actions); setActions(null); }}>
+            <button type="button" className="btn justify-start" onClick={() => { setMoving(actions); setActions(null); }}>
               <IconMove />
               Move
             </button>
-            <button type="button" className="btn btn-danger" style={{ justifyContent: 'flex-start' }} onClick={() => { setDeleting(actions); setActions(null); }}>
+            <button type="button" className="btn btn-danger justify-start" onClick={() => { setDeleting(actions); setActions(null); }}>
               <IconTrash />
               Delete
             </button>
@@ -358,14 +359,14 @@ function NameDialog({ open, title, label, initial, submitLabel, onClose, onSubmi
           <button type="submit" form="name-form" className="btn btn-primary" disabled={!name.trim()}>{submitLabel}</button>
         </>
       }
-    >
+   >
       <form
         id="name-form"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           if (name.trim()) onSubmit(name.trim());
         }}
-      >
+     >
         <Field label={label} htmlFor="name-input" hint="Slashes are not allowed">
           <input id="name-input" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} autoFocus />
         </Field>
@@ -403,7 +404,7 @@ function MoveDialog({ entry, onClose, onMove }: { entry: FileEntry | null; onClo
           </button>
         </>
       }
-    >
+   >
       <p className="small">
         Destination: <span className="mono break">/{dir}</span>
       </p>
@@ -462,7 +463,7 @@ function PreviewDialog({ entry, onClose }: { entry: FileEntry | null; onClose: (
           Download
         </a>
       }
-    >
+   >
       <p className="xsmall muted mono">
         {bytesStr(entry.size)} · {dateTime(entry.mtime)}
       </p>
@@ -480,11 +481,11 @@ function PreviewDialog({ entry, onClose }: { entry: FileEntry | null; onClose: (
           err ? (
             <p className="error-text">{err}</p>
           ) : text === null ? (
-            <div style={{ width: '100%', padding: 16 }}><Skeleton rows={8} height={12} /></div>
+            <div className="w-full p-4"><Skeleton rows={8} height={12} /></div>
           ) : (
             <pre tabIndex={0} aria-label={`Contents of ${entry.name}`}>
               {text}
-              {entry.size > 524288 ? '\n… preview truncated at 512 KB' : ''}
+              {entry.size> 524288 ? '\n… preview truncated at 512 KB' : ''}
             </pre>
           )
         ) : (

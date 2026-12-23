@@ -1,3 +1,4 @@
+import { THEME_META } from '@/lib/theme-meta';
 import type { Metadata, Viewport } from 'next';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
@@ -18,8 +19,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#181b1a' },
-    { media: '(prefers-color-scheme: light)', color: '#fafaf8' },
+    { media: '(prefers-color-scheme: dark)', color: THEME_META.darkSurface },
+    { media: '(prefers-color-scheme: light)', color: THEME_META.lightSurface },
   ],
 };
 

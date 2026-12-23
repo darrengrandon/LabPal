@@ -39,7 +39,7 @@ export function CardGrid({ hosts, selectedId, onSelect }: { hosts: HostView[]; s
     <div className="card-grid" role="list" aria-label="Hardware">
       {hosts.map((h) => (
         <div role="listitem" key={h.id}>
-          <button type="button" className="hw-card" style={{ width: '100%' }} aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
+          <button type="button" className="hw-card w-full" aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
             <div className="row">
               <strong className="truncate">{h.name}</strong>
               <span className="spacer" />

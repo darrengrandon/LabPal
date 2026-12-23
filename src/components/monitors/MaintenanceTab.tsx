@@ -37,15 +37,15 @@ export function MaintenanceTab({ monitors }: { monitors: MonitorView[] }) {
           {windows.map((w) => {
             const state = now < w.startsAt ? 'Scheduled' : now < w.endsAt ? 'Active' : 'Ended';
             return (
-              <li key={w.id} className="list-row" style={{ flexWrap: 'wrap' }}>
-                <span className="stack-sm" style={{ gap: 2, flex: '1 1 240px', minWidth: 0 }}>
-                  <span style={{ fontWeight: 500 }} className="truncate">{w.title}</span>
+              <li key={w.id} className="list-row wrap">
+                <span className="stack-sm gap-1 min-0" style={{ flex: '1 1 240px' }}>
+                  <span className="truncate w-medium">{w.title}</span>
                   <span className="xsmall muted num">
                     {dateTime(w.startsAt)} → {dateTime(w.endsAt)}
                   </span>
                   <span className="xsmall muted truncate">{w.monitorIds.length ? w.monitorIds.map(name).join(', ') : 'All monitors'}</span>
                 </span>
-                <span className="row" style={{ marginLeft: 'auto' }}>
+                <span className="row ml-auto">
                   {state === 'Active' ? <StatusLabel s="maintenance" label="Active" /> : <span className="chip">{state}</span>}
                   <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${w.title}`} onClick={() => setDel(w)}>
                     <IconTrash />
@@ -109,7 +109,7 @@ function MaintenanceDialog({ openedAt, onClose, onSaved, monitors }: { openedAt:
           <button type="submit" form="maint-form" className="btn btn-primary">Schedule</button>
         </>
       }
-    >
+   >
       <form id="maint-form" className="stack" onSubmit={submit}>
         {err ? <Notice tone="error">{err}</Notice> : null}
         <Field label="Title" htmlFor="mw-title" error={fields.title}>

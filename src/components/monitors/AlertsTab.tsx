@@ -54,9 +54,9 @@ export function AlertsTab() {
         <ul className="list">
           {channels.map((c) => (
             <li key={c.id}>
-              <div className="list-row" style={{ flexWrap: 'wrap' }}>
-                <span className="stack-sm" style={{ gap: 2, flex: '1 1 200px', minWidth: 0 }}>
-                  <span style={{ fontWeight: 500 }} className="truncate">{c.name}</span>
+              <div className="list-row wrap">
+                <span className="stack-sm gap-1 min-0" style={{ flex: '1 1 200px' }}>
+                  <span className="truncate w-medium">{c.name}</span>
                   <span className="xsmall muted mono truncate">
                     {typeLabel(c.type)} · {Object.values(c.config).filter(Boolean)[0] ?? ''}
                   </span>
@@ -166,7 +166,7 @@ function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClose: () 
           <button type="submit" form="channel-form" className="btn btn-primary">Save channel</button>
         </>
       }
-    >
+   >
       <form
         id="channel-form"
         className="stack"
@@ -174,7 +174,7 @@ function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClose: () 
           e.preventDefault();
           void send('/api/channels', '');
         }}
-      >
+     >
         {msg ? <Notice tone={msg.ok ? 'info' : 'error'}>{msg.text}</Notice> : null}
         <div className="grid-2">
           <Field label="Service" htmlFor="ch-type">
