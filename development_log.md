@@ -824,3 +824,31 @@ rapid 3D/2D toggling and desktop/mobile/landscape resizes on every page (`e2e/ed
 `tests/edge-api.test.ts` sweeps every dynamic route with 18 hostile ids, malformed and wrongly
 shaped JSON, and declared and endless oversized bodies: always 4xx, never a 500.
 A slow request body on the server side is bounded by Node's own `requestTimeout`.
+
+## M30 — Task 53: Security & Refactor Summary (Phase 3)
+
+Final `./check.sh` on aaf8dcb: lint, typecheck, 366 Vitest tests, build, 152 Playwright tests
+(14 project-specific skips) with axe, all green. `corepack pnpm audit --prod`: no known
+vulnerabilities.
+
+| Task | Commit | What changed |
+|---|---|---|
+| 46 Supply chain and boundaries | a9cc1ad | Node 22.24.0 pinned by digest in Docker, CI reads `.nvmrc`; `server-only` first in every server module (a client import fails the build); no `NEXT_PUBLIC_`; audit clean |
+| 47 Sessions | dfbea24 | Sliding 30-day sessions renewed daily, hard 90-day cap from sign-in; MACs compared as digests; cookie flags tested end to end |
+| 48 File hub | ace992a | Route-level fuzz of every files handler (29 hostile paths, every position); script-capable types always download, sandboxed; reads open the real path with `O_NOFOLLOW` and check device and inode; **bug:** EXDEV upload completion wrote through a symlink, and a name appearing mid-completion was clobbered, now `link()` / `rename()` / `COPYFILE_EXCL` |
+| 49 Egress, headers, containers | c21e5c8 | **Bug:** checks and alerts reached cloud metadata (169.254.169.254, incl. via redirect), now refused at connect time unless Settings opts in; per-request nonce CSP through `proxy.ts`, `default-src 'none'` on APIs, DENY framing, COOP, Permissions-Policy; compose: no capabilities, no-new-privileges, read-only root, ping via `ping_group_range`, digest-pinned images, socket-proxy override, `DOCKER_HOST` |
+| 50 Storage | 9da01ca | **Bug:** one hung `df` / `lsblk` / smartctl stalled all telemetry, now every source is bounded; serials proved absent from public routes |
+| 51 Refactor | 4ba3f64 | Twelve global casts became `shared()`; `useCopy`; keyset helper; exhaustive channel specs; five dead exports removed; Settings (429 lines) and Files (511) split, code moved verbatim |
+| 52 Edge cases | aaf8dcb | **Bugs:** uncapped JSON bodies, loose ids ("1e3"), a retried upload chunk appended twice, overlapping agent pushes, a three.js warning on context loss; sweeps of every dynamic route, zero-drive hosts, upload resume, 3D/2D toggling, context loss and resizes |
+
+**Bugs fixed in Phase 3:** 8, each with a failing test first. **Known limits**, all documented in
+SECURITY.md:
+- A parent folder swapped for a link between check and open, by someone with shell access to
+  the storage folder. Node has no `openat2`.
+- A hung child process outlives its timeout; LabPal stops waiting for it.
+- A WebGL context lost before the renderer exists logs one three.js error; the fallback still
+  works.
+- The compose files were not run, because there is no Docker on the dev box.
+
+**Not changed:** the dev box runs Node 22.22.1, behind the pinned 22.24.0 security release;
+updating the machine is the owner's call.

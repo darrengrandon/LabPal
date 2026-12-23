@@ -130,7 +130,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       smartmontools; malformed / oversized payloads, invalid ids, concurrent and interrupted
       chunked uploads, unicode filenames; rapid 3D/2D toggling, WebGL context loss,
       desktop↔mobile resize, slow / failing ingest. A test for every bug found.
-- [ ] 53. Final: full `./check.sh`; "Security & Refactor Summary" in development_log.md
+- [x] 53. Final: full `./check.sh`; "Security & Refactor Summary" in development_log.md
       (vulnerabilities fixed, refactors, edge cases, commit hashes, verification).
 
 ## Phase 3b — Brand-accurate inspector parts (queued after 53)
