@@ -167,3 +167,32 @@ Notes / limits:
     its own value per request and never hit the limit. The map is also never pruned.
   - `/api/ingest` has no rate limit and no body size cap.
 - Baseline `./check.sh` green before any Phase 2 change.
+
+## 2026-12-23 · M5 Command palette (task 28)
+- Added: `src/lib/palette.ts` (item model, ranker: exact > prefix > word start > substring >
+  in-order letters; title full weight, keywords 0.7, sub text 0.5; groups capped at 6, the
+  group holding the best hit first; `fileHref`, `stepIndex`, `isPaletteShortcut`),
+  `GET /api/palette` (names, targets, status only: no heartbeats or metrics),
+  `CommandPalette.tsx` (native modal dialog, combobox + listbox with groups,
+  `aria-activedescendant`, arrows / Ctrl+Home / Ctrl+End / Enter / Esc, focus restore),
+  `src/lib/container-status.ts` (moved out of DockerView so the shell does not bundle it).
+- Triggers: Ctrl+K / Cmd+K (toggle), sidebar "Search" field with the platform's shortcut,
+  44 px search button in the mobile top bar.
+- Sources: static routes (with keywords: "telegram" → Alert channels, "outages" → Incident
+  log), devices, monitors, containers (from `/api/docker`, loaded in parallel because the
+  Docker list waits up to 3 s for stats), files (`/api/files/search`, 200 ms debounce, from
+  2 characters).
+- Deep links: `/?device=` (selects + opens drawer; closing clears the param so the same
+  device can be picked again), `/docker?logs=`, `/files?path=&open=`, `/logs?tab=incidents`.
+  Derived state during render, not effects; Docker and Logs pages wrapped in Suspense.
+- Bug found by the full run (fixed in `fix: hydration-safe clock…`, test first): React #418
+  on monitor detail. `useNow()` started from `Date.now()` on both sides of hydration, and SSR
+  formatted timestamps in the server's zone; the Docker image runs in UTC, so every non-UTC
+  browser would have hit it. The E2E servers now run in UTC with browsers in New York and
+  Kolkata, which reproduced it; fixed with `useNow(interval, serverNow)`, `useHydrated`,
+  `<LocalTime>` (labelled UTC until hydration). Status day bars are UTC days and were shifted
+  a day west of UTC; now labelled "(UTC)".
+- Verification: lint ok, typecheck ok, vitest 105/105, build ok, Playwright 80 passed /
+  3 skipped (12 new palette tests: desktop keyboard, mobile tap, axe with the palette open,
+  overflow); monitor-detail and dead-link tests 32/32 on `--repeat-each=8`.
+  Screenshots checked: desktop dark and mobile light, matte, hairlines, status icon + text.

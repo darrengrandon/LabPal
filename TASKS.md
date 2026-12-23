@@ -35,7 +35,7 @@
 ## Phase 2 — Hardening & Power Features (v1.5)
 Each item: `./check.sh` green (lint, typecheck, vitest, build, Playwright + axe, desktop + mobile),
 dev-log entry, local commit. No new dependencies.
-- [ ] 28. Command palette: Ctrl+K / Cmd+K plus a visible trigger (sidebar, mobile top bar); jumps to
+- [x] 28. Command palette: Ctrl+K / Cmd+K plus a visible trigger (sidebar, mobile top bar); jumps to
       routes, devices, monitors, containers, files. Combobox a11y (listbox, active descendant,
       arrows/Enter/Esc). Pure ranker + tests. Deep links: `/?device=`, `/docker?logs=`,
       `/files?path=&open=`. E2E desktop + mobile + axe.

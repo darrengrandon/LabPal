@@ -1,10 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { UNAUTHORIZED_EVENT } from './client';
-import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconPulse, IconRack } from './icons';
+import { CommandPalette } from './CommandPalette';
+import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconPulse, IconRack, IconSearch } from './icons';
 import { ThemeToggle } from './ThemeToggle';
+import { isPaletteShortcut } from '@/lib/palette';
 
 const NAV = [
   { href: '/', label: 'Rack', Icon: IconRack },
@@ -13,6 +15,9 @@ const NAV = [
   { href: '/docker', label: 'Docker', Icon: IconBox },
   { href: '/logs', label: 'Logs', Icon: IconList },
 ];
+
+const noSubscribe = () => () => {};
+const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 function isActive(path: string, href: string) {
   return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
@@ -26,6 +31,17 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
     router.replace('/login');
     router.refresh();
   };
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPaletteShortcut(e)) return;
+      e.preventDefault();
+      setPaletteOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     const onUnauthorized = () => router.replace('/login');
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -43,6 +59,13 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
           <span>LabPal</span>
           {demo ? <span className="chip ml-auto">Demo</span> : null}
         </Link>
+        <div className="palette-trigger-wrap">
+          <button type="button" className="palette-trigger" onClick={() => setPaletteOpen(true)} aria-keyshortcuts="Control+K Meta+K">
+            <IconSearch width={16} height={16} />
+            <span className="grow">Search</span>
+            <kbd className="kbd" aria-hidden="true">{apple ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+        </div>
         <nav className="nav" aria-label="Main">
           {NAV.map(({ href, label, Icon }) => (
             <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
@@ -75,6 +98,9 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
           <span style={{ fontWeight: 600, marginLeft: 'var(--s-2)' }}>{title}</span>
           {demo ? <span className="chip" style={{ marginLeft: 'var(--s-2)' }}>Demo</span> : null}
           <span className="spacer" />
+          <button type="button" className="btn btn-ghost btn-icon" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
+            <IconSearch />
+          </button>
           <ThemeToggle />
           <Link href="/settings" className="btn btn-ghost btn-icon" aria-label="Settings" aria-current={path.startsWith('/settings') ? 'page' : undefined}>
             <IconGear />
@@ -92,6 +118,7 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
           </Link>
         ))}
       </nav>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

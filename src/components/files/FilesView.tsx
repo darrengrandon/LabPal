@@ -47,6 +47,8 @@ export function FilesView() {
   const router = useRouter();
   const sp = useSearchParams();
   const path = sp.get('path') ?? '';
+  // Deep link from the command palette: &open=<name> previews that file once the folder loads.
+  const openName = sp.get('open');
   const [listing, setListing] = useState<{ path: string; entries: FileEntry[]; error: string | null } | null>(null);
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ key: string; items: FileEntry[] } | null>(null);
@@ -65,12 +67,19 @@ export function FilesView() {
   useEffect(() => {
     let alive = true;
     apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(path)}`)
-      .then((r) => alive && setListing({ path, entries: r.entries, error: null }))
+      .then((r) => {
+        if (!alive) return;
+        setListing({ path, entries: r.entries, error: null });
+        if (!openName) return;
+        const target = r.entries.find((e) => e.type === 'file' && e.name === openName);
+        if (target) setPreview(target);
+        else setNotice({ tone: 'error', text: `File not found: ${openName}` });
+      })
       .catch((e: Error) => alive && setListing({ path, entries: [], error: e.message }));
     return () => {
       alive = false;
     };
-  }, [path, reloadKey]);
+  }, [path, reloadKey, openName]);
 
   const term = q.trim();
   const searchKey = term ? `${path}\n${term}` : '';
@@ -296,7 +305,12 @@ export function FilesView() {
         ) : null}
       </Dialog>
 
-      <PreviewDialog key={preview?.path ?? 'none'} entry={preview} onClose={() => setPreview(null)} />
+      <PreviewDialog key={preview?.path ?? 'none'} entry={preview}
+        onClose={() => {
+          setPreview(null);
+          if (openName) router.replace(path ? `/files?path=${encodeURIComponent(path)}` : '/files', { scroll: false });
+        }}
+      />
       <NameDialog
         open={mkdirOpen}
         title="New folder"

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { dateTime, duration } from '@/lib/format';
 import { usePoll } from '../client';
@@ -11,7 +12,9 @@ type Inc = { id: number; monitorId: number; monitorName: string; startedAt: numb
 const SOURCES = ['monitor', 'alert', 'docker', 'files', 'auth', 'agent', 'system'] as const;
 
 export function LogsView() {
-  const [tab, setTab] = useState<'events' | 'incidents'>('events');
+  const router = useRouter();
+  const tab = useSearchParams().get('tab') === 'incidents' ? 'incidents' : 'events';
+  const setTab = (t: 'events' | 'incidents') => router.replace(t === 'incidents' ? '/logs?tab=incidents' : '/logs', { scroll: false });
   const [source, setSource] = useState('');
   const [level, setLevel] = useState('');
   const qs = new URLSearchParams({ ...(source ? { source } : {}), ...(level ? { level } : {}) }).toString();

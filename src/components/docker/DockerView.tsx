@@ -1,24 +1,15 @@
 'use client';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ContainerView } from '@/lib/types';
 import { bytesStr, pct } from '@/lib/format';
+import { containerStatus } from '@/lib/container-status';
 import { apiFetch, usePoll } from '../client';
-import { ConfirmDialog, Dialog, Empty, Notice, Skeleton, StatusLabel, type StatusKind, TableWrap } from '../ui';
+import { ConfirmDialog, Dialog, Empty, Notice, Skeleton, StatusLabel, TableWrap } from '../ui';
 import { IconBroom, IconList, IconPlay, IconRefresh, IconStop } from '../icons';
 
 type Data = { available: boolean; kind: 'docker' | 'demo'; actions: boolean; containers: ContainerView[]; error?: string };
-
-function containerStatus(c: ContainerView): { s: StatusKind; label: string } {
-  if (c.state === 'running') {
-    if (c.health === 'unhealthy') return { s: 'down', label: 'Unhealthy' };
-    if (c.health === 'starting') return { s: 'pending', label: 'Starting' };
-    return { s: 'up', label: c.health === 'healthy' ? 'Healthy' : 'Running' };
-  }
-  if (c.state === 'restarting') return { s: 'pending', label: 'Restarting' };
-  if (c.state === 'paused') return { s: 'paused', label: 'Paused' };
-  return { s: 'down', label: c.state === 'exited' ? 'Exited' : c.state };
-}
 
 export function DockerView() {
   const { data, error, loading, refresh } = usePoll<Data>('/api/docker', 5000);
@@ -29,6 +20,22 @@ export function DockerView() {
   const [filter, setFilter] = useState<'all' | 'running' | 'stopped'>('all');
 
   const containers = data?.containers ?? [];
+
+  // Deep link from the command palette: /docker?logs=<id or name> opens that container's logs.
+  const router = useRouter();
+  const logsParam = useSearchParams().get('logs');
+  const [handledLogs, setHandledLogs] = useState<string | null>(null);
+  if (!logsParam && handledLogs) setHandledLogs(null);
+  if (logsParam && logsParam !== handledLogs && data) {
+    setHandledLogs(logsParam);
+    const target = containers.find((c) => c.id === logsParam || c.name === logsParam);
+    if (target) setLogsFor(target);
+    else setMsg({ tone: 'error', text: `No container named ${logsParam}.` });
+  }
+  const closeLogs = () => {
+    setLogsFor(null);
+    if (logsParam) router.replace('/docker', { scroll: false });
+  };
   const shown = containers.filter((c) => filter === 'all' || (filter === 'running' ? c.state === 'running' : c.state !== 'running'));
   const running = containers.filter((c) => c.state === 'running').length;
 
@@ -161,7 +168,7 @@ export function DockerView() {
         )}
       </section>
 
-      <LogsDialog key={logsFor?.id ?? 'none'} c={logsFor} onClose={() => setLogsFor(null)} />
+      <LogsDialog key={logsFor?.id ?? 'none'} c={logsFor} onClose={closeLogs} />
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.action === 'prune' ? 'Prune stopped containers' : `${confirm?.action === 'stop' ? 'Stop' : 'Restart'} ${confirm?.c?.name ?? ''}`}

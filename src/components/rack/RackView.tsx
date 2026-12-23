@@ -1,5 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Component, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
 import { usePoll, useNow, usePrefersReducedMotion } from '../client';
@@ -63,7 +64,7 @@ export function RackView({ initial }: { initial: Data }) {
   const racks = data?.racks ?? [];
   const colors = useSceneColors();
   const reduced = usePrefersReducedMotion();
-  const now = useNow(5000);
+  const now = useNow(5000, initial.now);
   const mode = useSyncExternalStore(subscribeMode, savedMode, () => '3d' as const);
   const hasGl = useSyncExternalStore(noop, webglAvailable, () => true);
   const [glFailed, setGlFailed] = useState(false);
@@ -71,6 +72,17 @@ export function RackView({ initial }: { initial: Data }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fitToken, setFitToken] = useState(0);
+
+  // Deep link from the command palette: /?device=<id> selects it and opens the drawer.
+  const router = useRouter();
+  const deviceParam = useSearchParams().get('device');
+  const [handledParam, setHandledParam] = useState<string | null>(null);
+  if (!deviceParam && handledParam) setHandledParam(null);
+  if (deviceParam && deviceParam !== handledParam && hosts.some((h) => h.id === deviceParam)) {
+    setHandledParam(deviceParam);
+    setSelectedId(deviceParam);
+    setDrawerOpen(true);
+  }
 
   const setModePersist = (m: '3d' | '2d') => {
     try {
@@ -85,7 +97,8 @@ export function RackView({ initial }: { initial: Data }) {
   const close = useCallback(() => {
     setDrawerOpen(false);
     setSelectedId(null);
-  }, []);
+    if (deviceParam) router.replace('/', { scroll: false });
+  }, [deviceParam, router]);
   const onGlError = useCallback(() => setGlFailed(true), []);
 
   const selected = hosts.find((h) => h.id === selectedId) ?? null;
