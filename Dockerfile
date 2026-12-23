@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# LabPal: multi-stage build for linux/amd64 and linux/arm64.
+ARG NODE_VERSION=22
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /app
+
+# Dependencies. Toolchain only for the rare case better-sqlite3 has no prebuilt binary.
+FROM base AS deps
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+COPY package.json pnpm-lock.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN pnpm build
+
+# Runtime: standalone server only (no pnpm, no dev dependencies).
+FROM node:${NODE_VERSION}-bookworm-slim AS runner
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends iputils-ping ca-certificates tini \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system labpal && useradd --system --gid labpal --home /app labpal \
+ && mkdir -p /data && chown labpal:labpal /data
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000 \
+    DATA_DIR=/data
+COPY --from=build --chown=labpal:labpal /app/.next/standalone ./
+COPY --from=build --chown=labpal:labpal /app/.next/static ./.next/static
+COPY --from=build --chown=labpal:labpal /app/public ./public
+COPY --from=build --chown=labpal:labpal /app/drizzle ./drizzle
+USER labpal
+VOLUME ["/data"]
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "server.js"]

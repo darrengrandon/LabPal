@@ -88,3 +88,20 @@ Format per entry: date · commit · files · decisions · verification · issues
 - Verification: lint ok, typecheck ok, vitest 89/89, build ok, Playwright 64 passed, 3 skipped
   (desktop-only: canvas pixel picking; two tests that flip global settings), server log clean.
 - Next: packaging (21), then polish phase.
+
+## 2026-12-23 · M4 Packaging (task 21)
+- Added: multi-stage `Dockerfile` (node:22-bookworm-slim; deps with toolchain fallback for
+  better-sqlite3, build, slim runner with iputils-ping + tini, non-root `labpal` user, `/data`
+  volume, HEALTHCHECK on /api/health), `.dockerignore`, `docker-compose.yml` (socket mount +
+  `group_add: DOCKER_GID`, `tailscale` profile with `TS_SERVE_CONFIG` → `deploy/tailscale/serve.json`
+  proxying `labpal:3000`), `.github/workflows/ci.yml` (lint, typecheck, vitest, build, Playwright
+  with report artifact on failure; then buildx amd64+arm64 via QEMU, not pushed), LICENSE (MIT,
+  "LabPal contributors"), SECURITY.md (socket = root, auth, ingest token, jail, demo warning,
+  private access), CONTRIBUTING.md, README.md.
+- Decisions: run as non-root; Docker access via the socket's gid (documented). No registry name
+  invented: the image is built locally as `labpal:latest`.
+- Verification: Docker is not installed on this machine, so the image was NOT built here; CI
+  builds it. Checked instead: compose/CI YAML and serve.json parse; the runner stage's exact
+  layout (standalone + static + public + drizzle) booted from a clean dir: migrations ran,
+  `/` → 307 `/setup`, manifest + icons 200, HEALTHCHECK command exits 0, no errors logged.
+- Next: Phase B polish (23–27).
