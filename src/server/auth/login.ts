@@ -1,20 +1,20 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { getDb } from '../db';
-import { ensureSecret } from '../db/settings';
-import { createSessionToken, SESSION_COOKIE, SESSION_TTL_MS } from './session';
+import { ensureSecret, getSetting } from '../db/settings';
+import { createSessionToken, renewedToken, SESSION_COOKIE, sessionCookieOptions } from './session';
 import { limiter, type LimitRule } from './limit';
 
 export async function startSession(req: Request) {
   const secret = ensureSecret(getDb(), 'sessionSecret');
-  const https = new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
-  (await cookies()).set(SESSION_COOKIE, createSessionToken(secret), {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: https,
-    path: '/',
-    maxAge: SESSION_TTL_MS / 1000,
-  });
+  (await cookies()).set(SESSION_COOKIE, createSessionToken(secret), sessionCookieOptions(req));
+}
+
+/** Sliding renewal: an authed request on a token over a day old gets a fresh one. */
+export async function renewSession(req: Request) {
+  const jar = await cookies();
+  const next = renewedToken(getSetting(getDb(), 'sessionSecret'), jar.get(SESSION_COOKIE)?.value);
+  if (next) jar.set(SESSION_COOKIE, next, sessionCookieOptions(req));
 }
 
 /**

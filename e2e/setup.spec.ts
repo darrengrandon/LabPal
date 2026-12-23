@@ -202,6 +202,17 @@ test('sign-out lands on a complete login page: a title in every frame, no cached
   }
 });
 
+test('the session cookie is HttpOnly, SameSite=Lax, path-wide, with a 30-day lifetime', async ({ request }) => {
+  const res = await request.post('/api/auth/login', { data: { password: PASSWORD } });
+  expect(res.status()).toBe(200);
+  const cookie = res.headersArray().find((h) => h.name.toLowerCase() === 'set-cookie' && h.value.startsWith('labpal_session='))!.value;
+  expect(cookie).toMatch(/; HttpOnly/i);
+  expect(cookie).toMatch(/; SameSite=lax/i);
+  expect(cookie).toMatch(/; Path=\//);
+  expect(cookie).toMatch(/; Max-Age=2592000/);
+  expect(cookie).not.toMatch(/; Secure/i); // plain http in tests; Secure over https (unit-tested)
+});
+
 // Last: it locks this client out of signing in.
 test('sign-in lockout: rotating X-Forwarded-For does not reset it; Retry-After is sent', async ({ request }) => {
   let status = 0;

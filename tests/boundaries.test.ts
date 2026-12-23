@@ -29,6 +29,27 @@ describe('module boundaries', () => {
   });
 });
 
+describe('secrets', () => {
+  it('tokens, MACs and password hashes are never compared with == / !=', () => {
+    const names = /(token|secret|hash|mac|password|signature)/i;
+    const hits: string[] = [];
+    for (const f of [...walk(path.resolve('src/server')), ...walk(path.resolve('src/app/api'))]) {
+      fs.readFileSync(f, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          // a === b / a !== b where either side names a secret (null/undefined/length checks are fine)
+          for (const m of line.matchAll(/([\w.$\]\[']+)\s*[!=]==?\s*([\w.$\]\[']+)/g)) {
+            const [, a, b] = m as unknown as [string, string, string];
+            if (![a, b].some((x) => names.test(x))) continue;
+            if ([a, b].some((x) => /^(null|undefined|''|0|true|false)$|\.length$|\.type$|\.source$|^typeof/.test(x))) continue;
+            hits.push(`${path.relative(process.cwd(), f)}:${i + 1}: ${line.trim()}`);
+          }
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
 describe('build pins', () => {
   const nvmrc = fs.readFileSync('.nvmrc', 'utf8').trim();
 

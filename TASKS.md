@@ -107,7 +107,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       Docker base image pinned by version and digest (latest Node 22 security release), CI on the
       same Node; `import 'server-only'` in server modules (no new dependency: Next resolves it;
       type declaration + Vitest alias) with a test that enforces it; no `NEXT_PUBLIC_` secrets.
-- [ ] 47. Sessions: cookie flags test (HttpOnly, SameSite=Lax, Secure over HTTPS, Path, Max-Age);
+- [x] 47. Sessions: cookie flags test (HttpOnly, SameSite=Lax, Secure over HTTPS, Path, Max-Age);
       sliding renewal (re-issued after a day of use) with an absolute sign-in age cap; old tokens
       accepted until they expire; constant-time compare everywhere a secret is checked (test).
 - [ ] 48. File hub at the route level: every files endpoint fuzzed through its handler (encoded,

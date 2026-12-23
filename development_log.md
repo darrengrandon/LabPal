@@ -666,3 +666,24 @@ Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
 - Tests: `tests/boundaries.test.ts` (server-only first line in every server module, with an
   explicit exemption list; no `NEXT_PUBLIC_`; Dockerfile pinned by version + digest, equal to
   `.nvmrc`, CI reads `.nvmrc`).
+
+## M24 — Task 47: sessions
+
+- Token now `<exp>.<signedInAt>.<nonce>.<hmac>`. Sliding renewal: any authed API call on a token
+  over a day old gets a fresh one (new nonce, same sign-in time) through `renewSession` in the
+  API guard; the UI polls, so active sessions renew themselves. Absolute cap: 90 days after
+  signing in, however active (expiry is clamped to it, and `readSessionToken` rejects older
+  sign-ins). At the cap no new cookie is issued on every request. Old 3-part tokens stay valid
+  until they expire (sign-in time taken as exp − 30 d), so the upgrade signs nobody out.
+- MAC comparison now on fixed-length digests (no length short-circuit); tokens over 512
+  characters rejected before any work.
+- Cookie options in one pure function, `sessionCookieOptions` (HttpOnly, SameSite=Lax, Secure
+  on HTTPS or `X-Forwarded-Proto: https`, Path=/, Max-Age 30 d). SameSite stays Lax, not Strict:
+  Strict would show the login page whenever LabPal is opened from a link (chat, bookmarks
+  manager); every write is also same-origin checked.
+- Rate limiting and backoff on sign-in, setup and ingest: done in task 32.
+- Tests: `tests/session.test.ts` (12: cookie flags, tampering with each part, garbage of any
+  length never throws, legacy tokens, renewal timing, cap, no churn at the cap, invalid tokens
+  never renewed); `tests/boundaries.test.ts` gains a scan for `==`/`!=` on anything named
+  token / secret / hash / mac / password / signature in server code and API routes (none); E2E
+  checks the real Set-Cookie attributes.
