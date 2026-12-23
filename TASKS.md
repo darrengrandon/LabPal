@@ -59,3 +59,43 @@ dev-log entry, local commit. No new dependencies.
       of heartbeats.
 - [ ] 34. v1.5 wrap-up: version 1.5.0, README/SECURITY/CONTRIBUTING updates, full `./check.sh`,
       Phase 2 summary in development_log.md.
+
+## Phase 2 — Hardware-Aware 3D Inspector ("X-Ray Mode")
+Order of work: 30 → 35–41 → 42–45 → 31–34 (30 and the Inspector both rework the scene and camera).
+No new dependencies: glTF via three's own `GLTFLoader` + R3F `useLoader` (drei is not installed).
+New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.css.
+- [ ] 35. Hardware registry + matcher (`src/lib/hardware/registry.ts`): profiles for Raspberry Pi 5/4,
+      Dell PowerEdge R740/R640, UniFi USW-24-PoE, Synology DS923+, OptiPlex Micro, and generic
+      SBC / mini-PC / NAS / tower / 1U / 2U / 4U / switch; fallback exact model → series → class;
+      each profile lists its parts (id, kind, label, static specs). Tests.
+- [ ] 36. Inspector shell: "Inspect hardware" in the device drawer; own on-demand canvas with a
+      smooth camera move in, free orbit/pan/zoom, "Back to rack" + Esc; drawer Parts list (2D,
+      keyboard + screen reader) and part details. E2E + axe, no mobile overflow.
+- [ ] 37. Raspberry Pi 5 procedural board: PCB with canvas silkscreen, BCM2712 + heatspreader (thermal
+      tint), RP1, LPDDR4X, DA9091 PMIC, 40-pin GPIO (instanced), USB 3.0 ×2 / 2.0 ×2, GbE,
+      2× micro-HDMI, PCIe FFC, fan header, mounting holes. Hover/click part picking, matte outline.
+- [ ] 38. Procedural assemblies for the other classes: 1U/2U server (lid off: CPUs + heatsinks,
+      DIMMs, fans, PSUs, bays), switch (RJ45 + SFP, PoE), mini-PC, NAS (bays), tower (GPU, PSU, drives).
+- [ ] 39. Live telemetry per part: CPU (model, cores, clock, load, temperature + tint), RAM (type,
+      speed, used/free), NIC (link speed, IP, RX/TX, port LEDs), power/cooling when available,
+      expansion (pinout, interface). Telemetry schema extended compatibly (collector, ingest, demo).
+- [ ] 40. Openly licensed glTF assets: search CC0 / CC-BY / MIT models, verify each license at the
+      source, optimise, lazy-load with skeleton + procedural fallback, `public/models/LICENSES.md`.
+      Where none qualifies, record that and keep the procedural model.
+- [ ] 41. Inspector verification: screenshots in `/tmp/labpal-review/` (Pi 5 zoomed in, CPU part
+      clicked; desktop + mobile), idle frameloop check, full `./check.sh`.
+
+## Phase 2 — Storage Inspector
+Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs access in `src/server/`.
+- [ ] 42. Drive discovery: `diskLayout()` + `blockDevices()` + `fsSize()` joined into drives →
+      partitions, labels, mounts, RAID members, used/free; demo drives (Pi microSD + NVMe HAT,
+      NAS 4× 3.5″ HDD, servers dual NVMe boot + bulk HDD); agents push it. Tests for the mapping.
+- [ ] 43. Read-only top-level folder scan per mount: bounded depth, entries and time; one
+      filesystem; never /proc, /sys, /dev or other pseudo filesystems; no symlinks; categories
+      (Docker, media, backups, OS, File hub); cached. Tests.
+- [ ] 44. S.M.A.R.T.: optional `smartctl` via `execFile` (validated device path, timeout); shows
+      "S.M.A.R.T. unavailable" when missing or not permitted. Tests with a mocked runner.
+- [ ] 45. 3D drive models (M.2 NVMe, 2.5″ SATA SSD, 3.5″ HDD in caddy with LED, microSD) in the
+      Inspector; clickable bays + Parts list entries; Storage panel (model, brand, interface,
+      serial masked with reveal, capacity, temp/health, used/free bar, mounts, breakdown, "Open
+      in Files" when under STORAGE_ROOT). E2E + axe desktop + mobile.
