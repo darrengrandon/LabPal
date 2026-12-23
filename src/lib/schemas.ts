@@ -169,7 +169,8 @@ export const telemetrySchema = z.object({
           maxGhz: z.number().min(0).max(20).nullable(),
         })
         .optional(),
-      mem: z.object({ type: z.string().max(32).nullable(), mhz: z.number().min(0).max(20000).nullable(), modules: z.number().int().min(0).max(128).nullable() }).optional(),
+      mem: z.object({ type: z.string().max(32).nullable(), mhz: z.number().min(0).max(20000).nullable(), modules: z.number().int().min(0).max(128).nullable(), vendor: z.string().max(64).nullable().optional(), part: z.string().max(64).nullable().optional() }).optional(),
+      gpus: z.array(z.object({ vendor: z.string().max(120), subVendor: z.string().max(120), model: z.string().max(160), vramMb: z.number().int().min(0).max(1_048_576).nullable() })).max(8).optional(),
       nic: z.object({ iface: z.string().max(32), mbps: z.number().min(0).max(1_000_000).nullable() }).optional(),
       fans: z.array(z.object({ label: z.string().max(64), rpm: z.number().min(0).max(100_000) })).max(16).optional(),
       watts: z.number().min(0).max(100_000).nullable().optional(),

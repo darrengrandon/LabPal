@@ -10,7 +10,8 @@ import { CardGrid, hostLine } from './HostBits';
 import { HostDrawer } from './Drawer';
 import { PartsDrawer, PartsGrid } from '../inspector/Parts';
 import { resolveProfile } from '@/lib/hardware/registry';
-import { buildAssembly } from '@/lib/hardware/assemblies';
+import { assemblyKey, buildAssembly, hostBranding } from '@/lib/hardware/assemblies';
+import { brandedParts } from '@/lib/hardware/branding';
 import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
 import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
 import { Empty, Notice, StatusLabel } from '../ui';
@@ -166,10 +167,12 @@ export function RackView({ initial }: { initial: Data }) {
   const inspected = inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null;
   const resolved = inspected ? resolveProfile(inspected) : null;
   const storage = inspected?.telemetry?.storage;
-  const base = resolved ? buildAssembly(resolved.profile) : null;
-  // Reported drives go into the model's bays and slots (cached per drive set, so polls keep identity).
-  const assembly = resolved && base ? (fittedAssembly(resolved.profile.id, base, storage)?.model ?? base) : null;
-  const parts = resolved ? inspectorParts(resolved.profile.parts, storage) : [];
+  // Reported hardware picks the card, cooler and memory style (cached per report, so polls keep identity).
+  const reported = inspected?.telemetry?.hw;
+  const base = resolved ? buildAssembly(resolved.profile, reported) : null;
+  // Reported drives go into the model's bays and slots (cached per drive set, likewise).
+  const assembly = resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null;
+  const parts = resolved ? inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage) : [];
   const counts = { up: 0, degraded: 0, down: 0 };
   for (const h of hosts) counts[h.status]++;
   const show3d = mode === '3d' && !noGl;

@@ -134,7 +134,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       (vulnerabilities fixed, refactors, edge cases, commit hashes, verification).
 
 ## Phase 3b — Brand-accurate inspector parts (queued after 53)
-- [ ] 54. `src/lib/hardware/branding.ts`: classify systeminformation vendor/model strings into visual
+- [x] 54. `src/lib/hardware/branding.ts`: classify systeminformation vendor/model strings into visual
       profiles: GPUs (NVIDIA Founders / GeForce RTX / workstation, AMD Radeon RX / Pro, Intel Arc,
       generic → shroud `blower | dual-fan | triple-fan | founders-passthrough |
       passive-workstation`, matte colourway, fan count); CPUs (Intel, AMD Ryzen / EPYC, Apple

@@ -1,4 +1,5 @@
 import { box, cyl, type Mat, type Shape, type V3 } from './shapes';
+import type { GpuProfile } from './branding';
 
 /**
  * Reusable component geometry for the procedural assemblies. Millimetres; +z is the front of the
@@ -89,3 +90,84 @@ export function sfp(face: V3): Shape[] {
 
 /** Repeat `make(i)` n times. */
 export const times = <T>(n: number, make: (i: number) => T[]): T[] => Array.from({ length: n }, (_, i) => make(i)).flat();
+
+/** One expansion slot pitch, mm. */
+export const SLOT_MM = 20.32;
+
+/**
+ * A graphics card plugged into a vertical board: the PCB stands out from the board along +x by
+ * `height`, runs `length` along +z from the rear bracket at `bracketZ`, and the cooler hangs
+ * below the PCB (fans face -y). `slot` is the PCIe slot centre on the board face (x, y).
+ * Returns the card's shapes, with the edge that faces the side window at x = slot x + height.
+ */
+export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'>, slot: [number, number], bracketZ: number): Shape[] {
+  const [sx, sy] = slot;
+  const height = g.shroud === 'triple-fan' ? 128 : 112;
+  const L = g.lengthMm;
+  const T = g.slots * SLOT_MM - 4; // cooler thickness below the PCB
+  const x = sx + height / 2;
+  const z0 = bracketZ + 4;
+  const zc = z0 + L / 2;
+  const { shroud, accent, backplate } = g.colourway;
+  const out: Shape[] = [
+    box([x, sy + 0.8, zc], [height, 1.6, L], 'pcb'),
+    box([x, sy + 3.2, zc], [height - 4, 2, L - 6], backplate),
+    box([sx + 2, sy - 1, z0 + 45], [4, 2, 85], 'gold'), // edge connector in the slot
+    box([sx + 60, sy - T / 2, bracketZ + 0.8], [120, T + 8, 1.6], 'metal'), // bracket
+    box([x, sy - T / 2 - 0.5, zc], [height, T - 1, L], shroud),
+    // The top edge, where the lettering goes (task 55): an accent strip along the window side.
+    box([sx + height + 0.4, sy - T / 2, zc], [0.8, T * 0.5, L * 0.82], accent),
+    box([sx + height - 14, sy + 6, z0 + L - 26], [16, 8, 22], 'plastic'), // power connector
+  ];
+  const bottom = sy - T - 0.6;
+  const fanAt = (z: number, r: number, y = bottom, depth = 2) => [cyl([x, y, z], r, depth, 'fan', 'y'), cyl([x, y + (y < sy ? -0.3 : 0.3), z], r * 0.3, depth + 0.6, 'plastic', 'y')];
+  switch (g.shroud) {
+    case 'triple-fan':
+    case 'dual-fan': {
+      const n = g.fans;
+      const pitch = L / n;
+      const r = Math.min(height * 0.42, pitch * 0.44);
+      for (let i = 0; i < n; i++) out.push(...fanAt(z0 + pitch * (i + 0.5), r));
+      break;
+    }
+    case 'founders-passthrough': {
+      // One fan under the PCB at the bracket end; the far end is a fin stack air flows straight
+      // through, with the second fan on the backplate side.
+      const r = height * 0.4;
+      out.push(...fanAt(z0 + L * 0.27, r));
+      const fz = z0 + L * 0.76;
+      for (let i = 0; i < 14; i++) out.push(box([x, sy - T / 2, fz - 40 + i * 6], [height - 10, T + 4, 1], 'metal'));
+      out.push(...fanAt(fz, r, sy + 4.6, 1.6));
+      break;
+    }
+    case 'blower': {
+      // Radial fan at the far end, sealed shroud, exhaust through the bracket.
+      out.push(...fanAt(z0 + L - 40, Math.min(32, height * 0.3)));
+      out.push(box([sx + 60, sy - T / 2, bracketZ + 2], [70, T * 0.6, 1], 'slot'));
+      break;
+    }
+    case 'passive-workstation': {
+      // No fans: an open fin channel, front to back.
+      for (let i = 0; i < 18; i++) out.push(box([sx + 8 + i * ((height - 16) / 17), sy - T / 2, zc], [1, T - 4, L - 30], 'metal'));
+      break;
+    }
+  }
+  return out;
+}
+
+/** All-in-one liquid cooler: pump block on the CPU, two hoses to a top-mounted radiator. */
+export function aioCooler(cpu: V3, top: number, radiatorZ: number, radiatorLen = 280): Shape[] {
+  const [x, y, z] = cpu;
+  const ry = top - 18;
+  const rx = x + 110; // radiator across the top panel, clear of tall memory
+  const hose = (dz: number): Shape[] => [box([x + 22, (y + ry - 14) / 2, z + dz], [9, ry - 14 - y, 9], 'cable'), box([(x + 22 + rx - 50) / 2, ry - 14, z + dz], [rx - 50 - x - 22, 9, 9], 'cable')];
+  return [
+    box([x + 4, y, z], [6, 56, 56], 'metalDark'),
+    cyl([x + 20, y, z], 30, 26, 'chassis', 'x'),
+    cyl([x + 33.2, y, z], 24, 0.6, 'metalDark', 'x'),
+    ...hose(-12),
+    ...hose(12),
+    box([rx, ry, radiatorZ], [120, 27, radiatorLen], 'metalDark'),
+    ...times(Math.floor(radiatorLen / 140), (i) => [cyl([rx, ry - 26, radiatorZ - radiatorLen / 2 + 70 + i * 140], 58, 25, 'fan', 'y'), cyl([rx, ry - 26.5, radiatorZ - radiatorLen / 2 + 70 + i * 140], 20, 26, 'plastic', 'y')]),
+  ];
+}

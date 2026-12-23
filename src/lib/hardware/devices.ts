@@ -1,6 +1,7 @@
 import type { HardwareProfile } from './registry';
-import { fan, heatsink, m2, rj45, sfp, sodimm, times } from './kit';
-import { Builder, box, cyl, text, type AssemblyModel, type Shape } from './shapes';
+import { aioCooler, fan, gpuCard, heatsink, m2, rj45, sfp, sodimm, times } from './kit';
+import { classifyGpu, type Branding } from './branding';
+import { Builder, box, cyl, text, type AssemblyModel, type Mat, type Shape } from './shapes';
 
 /**
  * Procedural assemblies for switches, mini PCs, NAS boxes, towers and generic single-board
@@ -148,7 +149,7 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
 }
 
 /** ATX mid tower (210 × 450 × 450), right side panel off; the board hangs on the left wall. */
-export function towerAssembly(profile: HardwareProfile): AssemblyModel {
+export function towerAssembly(profile: HardwareProfile, brand?: Branding): AssemblyModel {
   const has = hasPart(profile);
   const count = countOf(profile);
   const W = 210;
@@ -172,22 +173,43 @@ export function towerAssembly(profile: HardwareProfile): AssemblyModel {
   ]);
   const cpuY = H - 110;
   const cpuZ = rear + 120;
-  // Tower cooler: fin stack sticking out from the board, heat pipes from the base.
-  b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')])]);
+  if (brand?.cpu?.cooler === 'aio-block') {
+    // All-in-one: pump block on the CPU, radiator under the top panel.
+    b.part('cpu', aioCooler([boardX, cpuY, cpuZ], H, -10));
+  } else {
+    // Tower cooler: fin stack sticking out from the board, heat pipes from the base.
+    b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')])]);
+  }
   if (has('ram')) {
     const n = count('ram', 4);
-    b.part('ram', times(n, (i) => [box([boardX + 16, cpuY, cpuZ + 72 + i * 8], [31, 133, 1.2], 'pcb'), box([boardX + 18, cpuY, cpuZ + 72 + i * 8 + 1], [18, 110, 0.8], 'package')]));
+    const spreader = brand?.ram?.style === 'heatspreader';
+    b.part(
+      'ram',
+      times(n, (i) => {
+        const z = cpuZ + 72 + i * 8;
+        return spreader
+          ? [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 22, cpuY, z], [42, 133, 6.4], 'metalDark'), box([boardX + 43.4, cpuY, z], [1, 128, 6.6], 'metal')]
+          : [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 18, cpuY, z + 1], [18, 110, 0.8], 'package')];
+      }),
+    );
   }
-  if (has('gpu')) {
-    const gy = cpuY - 150;
-    b.part('gpu', [box([boardX + 30, gy, rear + 20 + 135], [50, 112, 270], 'chassis'), box([boardX + 6, gy - 50, rear + 80], [8, 8, 80], 'gold'), box([boardX + 30, gy, rear + 1.8], [20, 120, 1.6], 'metal'), ...[-60, 40].map((dz) => cyl([boardX + 30, gy - 56.5, rear + 155 + dz], 40, 2, 'fan', 'y'))]);
-  }
+  // The graphics card: what the host reported, nothing if it reported none, the profile's
+  // generic card if it reported nothing about adapters.
+  const card = brand?.gpu === undefined ? (has('gpu') ? classifyGpu({ vendor: '', model: 'Graphics card' }) : null) : brand.gpu;
+  if (card && has('gpu')) b.part('gpu', gpuCard(card, [boardX + 1, cpuY - 150], rear));
   if (has('psu')) {
     b.part('psu', box([0, 45, rear + 82], [150, 86, 160], 'plastic'), box([0, 45, rear - 0.05], [60, 40, 0.1], 'slot'));
     b.led([60, H - 20, front + 0.2], 'psu', 'power');
   }
   if (has('bays')) {
     const n = count('bays', 2);
+    // M.2 socket on the board face between the CPU and the graphics slot (the stick lies flat on
+    // the vertical board, so it is thin along x).
+    const mx = boardX + 0.8;
+    const my = cpuY - 80;
+    const mz = cpuZ;
+    const stick = (dz: number, w: number, t: number, d: number, m: Mat, dx = 0): Shape => box([mx + dx + t / 2, my, mz + dz], [t, d, w], m);
+    b.slot('m2', 'bays', [stick(0, 80, 0.8, 22, 'pcb'), stick(-26, 11, 1, 11, 'package', 0.8), stick(-4, 15, 1.2, 13, 'package', 0.8), stick(16, 15, 1.2, 13, 'package', 0.8), stick(39, 5, 1.6, 5, 'metal', 0.8)]);
     // Front-loading 3.5″ bays below the shroud line, drives flat.
     for (let i = 0; i < n; i++) {
       const y = 22 + i * 34;

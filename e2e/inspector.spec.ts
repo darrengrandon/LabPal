@@ -175,3 +175,23 @@ test('deep link on a phone: the parts sheet never flashes open', async ({ page }
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.filter((v) => v === 'visible')).toEqual([]);
 });
+
+test('inspect a tower: the reported graphics card, cooler and memory, and nothing undetected', async ({ page }) => {
+  await openInspector(page, 'forge');
+  await expect(page.getByRole('img', { name: /3D model of forge, Tower server/ })).toBeVisible();
+  const parts = await showParts(page, 'forge');
+  // The Founders Edition card is listed by name; the CPU's integrated graphics adds no card.
+  const card = parts.getByRole('button', { name: /NVIDIA GeForce RTX 4070 SUPER Founders Edition/ });
+  await expect(card).toHaveCount(1);
+  await expect(parts.getByRole('button', { name: /Graphics card/ })).toHaveCount(0);
+  await card.click();
+  await expect(parts.getByRole('heading', { name: 'NVIDIA GeForce RTX 4070 SUPER Founders Edition' })).toBeVisible();
+  for (const t of ['12 GB', 'Flow-through, two fans', '244 mm, 2-slot']) await expect(parts.getByText(t, { exact: true })).toBeVisible();
+  await page.goto('/?device=forge&inspect=1');
+  const list = await showParts(page, 'forge');
+  await list.getByRole('button', { name: /^Processor/ }).click();
+  await expect(list.getByText('All-in-one liquid cooler', { exact: true })).toBeVisible();
+  await expect(list.getByText('AMD Ryzen 9 7950X 16-Core Processor', { exact: true })).toBeVisible();
+  await expectAccessible(page, 'tower inspector');
+  await expectNoOverflow(page);
+});

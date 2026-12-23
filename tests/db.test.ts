@@ -139,7 +139,7 @@ describe('demo seed', () => {
     await seedDemo(db, files, now);
     await seedDemo(db, files, now); // idempotent
     const hs = listHosts(db, now);
-    expect(hs.map((h) => h.archetype).sort()).toEqual(['minipc', 'nas', 'rack1u', 'rack2u', 'sbc', 'switch']);
+    expect(hs.map((h) => h.archetype).sort()).toEqual(['minipc', 'nas', 'rack1u', 'rack2u', 'sbc', 'switch', 'tower']);
     const ms = listMonitors(db, now);
     expect(ms).toHaveLength(8);
     expect(ms.find((m) => m.name === 'MinIO S3')!.status).toBe('down');

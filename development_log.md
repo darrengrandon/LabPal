@@ -852,3 +852,47 @@ SECURITY.md:
 
 **Not changed:** the dev box runs Node 22.22.1, behind the pinned 22.24.0 security release;
 updating the machine is the owner's call.
+
+## M31 — Task 54: brand profiles for the inspector
+
+- **`src/lib/hardware/branding.ts`** (pure). Each classifier reads the strings systeminformation
+  reports (Linux lspci names such as `AD104 [GeForce RTX 4070 SUPER]` and `Navi 31 [Radeon RX
+  7900 XT/7900 XTX/7900M]`, plus macOS names):
+  - `classifyGpu` gives the vendor, line, shroud (`blower | dual-fan | triple-fan |
+    founders-passthrough | passive-workstation`), fan count, length, slots, a matte colourway
+    of material keys, and the silkscreen brand, model and VRAM. Founders Edition when NVIDIA
+    built the card (`subVendor`), partner coolers by tier. RTX A and Ada cards are blowers;
+    Tesla, A100, H100 and L4 are passive. Radeon has reference, partner, Pro and Instinct. Intel
+    Arc LE is dual-fan; A3xx and Pro are small single-fan cards.
+  - Integrated, BMC and virtual adapters return null (UHD/Iris/integrated Arc, Raphael and
+    other APUs, Apple, VideoCore, Matrox, ASPEED, VMware, QXL), so no card is drawn.
+  - `classifyCpu` gives the family, the cooler (`1u-passive | tower-air | aio-block | bare-ihs |
+    sbc-soc`, from family and chassis: Ryzen 9 X, Core i9 K and Threadripper towers get an
+    AIO), and the text for the heat spreader.
+  - `classifyRam` tells heat-spreader kits from bare modules by part number (G.Skill F5-,
+    Corsair CM…, Kingston Fury KF…; ECC and RDIMM always bare).
+  - `driveBranding` gives the form and the label accent.
+  - Lettering roles (`nvidia | amd | intel | mono | hairline`) are ready for task 55.
+- **Telemetry:** optional `hw.gpus` (from `si.graphics()`) and memory `vendor`/`part` (from
+  `memLayout`), validated in the ingest schema; older agents simply omit them. This machine reports
+  `TigerLake-LP GT2 [Iris Xe Graphics]`, which correctly yields no card.
+- **Assemblies:** take a `Branding`, cached per profile plus branding signature (`assemblyKey`; the
+  drive fitting cache uses it too). The tower draws:
+  - `gpuCard` (kit.ts): the PCB perpendicular to the vertical board, the cooler below it, fans,
+    a flow-through fin stack, the blower exhaust or the passive fin channel
+  - `aioCooler` (pump block, hoses, top radiator) or the air tower
+  - heat-spreader or bare DIMMs
+  - an M.2 socket on the board. The existing drive-placement test caught that the tower had
+    none, so the new demo tower's NVMe drive could not be placed.
+
+  Only detected parts are drawn: no card when only integrated graphics are reported, and the
+  profile's generic card when an older agent reports no adapters.
+- **Parts list:** `brandedParts` names the card ("NVIDIA GeForce RTX 4070 SUPER Founders
+  Edition": memory, cooler, size, card count), adds the CPU cooler and the memory brand, and
+  drops the graphics card when the host has none.
+- **Demo:** a tower, `forge` (Ryzen 9 7950X, G.Skill DDR5, RTX 4070 SUPER FE plus the Raphael iGPU,
+  WD_BLACK SN850X). `tests/db.test.ts` pins the demo archetype list, and it now includes `tower`
+  on purpose.
+- **Tests:** `tests/branding.test.ts` (12 classifier cases, including RTX, Radeon, Arc, EPYC,
+  Xeon, Ryzen, Apple M and the Pi 5; 20 branded-tower combinations checked for collisions and
+  case bounds; detected-only; parts list); an E2E for the forge inspector with axe.

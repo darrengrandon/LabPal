@@ -36,6 +36,11 @@ const SPECS: Record<string, { drives: DriveSpec[]; arrays?: ArraySpec[] }> = {
   'tiny-01': {
     drives: [{ name: 'nvme0n1', kind: 'nvme', interface: 'NVMe (PCIe)', model: 'SK hynix PC611 512GB', brand: 'SK hynix', serial: 'CN0A1B2C3D4E5F', size: 512 * GB, removable: false, temp: 46, parts: [{ name: 'nvme0n1p1', size: 0.5 * GB, fsType: 'vfat', mount: '/boot/efi' }, { name: 'nvme0n1p2', size: 511.5 * GB, fsType: 'ext4', mount: '/' }] }],
   },
+  forge: {
+    drives: [
+      { name: 'nvme0n1', kind: 'nvme', interface: 'NVMe (PCIe)', model: 'WD_BLACK SN850X 2000GB', brand: 'WD', serial: '23110K800123', size: 2000 * GB, removable: false, temp: 49, hours: 3100, wear: 3, parts: [{ name: 'nvme0n1p1', size: 1 * GB, fsType: 'vfat', mount: '/boot/efi' }, { name: 'nvme0n1p2', size: 1_999 * GB, fsType: 'ext4', mount: '/' }] },
+    ],
+  },
   vault: {
     drives: [1, 2, 3, 4].map((i) => ({
       name: `sata${i}`,

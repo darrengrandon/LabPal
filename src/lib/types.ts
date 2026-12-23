@@ -37,7 +37,9 @@ export type Telemetry = {
 
 export type HardwareTelemetry = {
   cpu?: { model: string; cores: number; threads: number; sockets: number | null; ghz: number | null; maxGhz: number | null };
-  mem?: { type: string | null; mhz: number | null; modules: number | null };
+  mem?: { type: string | null; mhz: number | null; modules: number | null; vendor?: string | null; part?: string | null };
+  /** Graphics adapters as reported, integrated and virtual ones included (branding filters them). */
+  gpus?: { vendor: string; subVendor: string; model: string; vramMb: number | null }[];
   nic?: { iface: string; mbps: number | null };
   fans?: { label: string; rpm: number }[];
   /** Board / system power draw when a sensor reports it. */

@@ -9,7 +9,7 @@ import { readHwmon } from './hwmon';
 import { readStorage } from './storage';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
-type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic'>;
+type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic' | 'gpus'>;
 const slot = shared('hostFacts', (): { info?: Static; hw?: StaticHw } => ({}));
 
 /** Per-call budgets: a hung mount or sensor must not stall telemetry (see tests/telemetry-timeouts). */
@@ -21,7 +21,7 @@ const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 /** CPU, memory and NIC facts that do not change while running; read once. */
 async function staticHardware(): Promise<StaticHw> {
   if (slot.hw) return slot.hw;
-  const [cpu, layout, ifaces] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null)]);
+  const [cpu, layout, ifaces, graphics] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null), bounded(si.graphics(), SOURCE_MS, null)]);
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const modules = layout.filter((m) => m.size > 0);
   const typed = modules.find((m) => m.type && !/unknown|other/i.test(m.type));
@@ -35,7 +35,11 @@ async function staticHardware(): Promise<StaticHw> {
       ghz: null,
       maxGhz: cpu.speedMax || cpu.speed || null,
     };
-  if (modules.length) hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length };
+  if (modules.length) {
+    const named = modules.find((m) => m.partNum && !/unknown|not specified/i.test(m.partNum));
+    hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length, vendor: named?.manufacturer?.slice(0, 64) || null, part: named?.partNum?.trim().slice(0, 64) || null };
+  }
+  if (graphics) hw.gpus = graphics.controllers.slice(0, 8).map((c) => ({ vendor: clean(c.vendor).slice(0, 120), subVendor: clean(c.subVendor).slice(0, 120), model: clean(c.model).slice(0, 160), vramMb: typeof c.vram === 'number' && c.vram > 0 && !c.vramDynamic ? Math.round(c.vram) : null }));
   if (iface && 'iface' in iface) hw.nic = { iface: iface.iface.slice(0, 32), mbps: typeof iface.speed === 'number' && iface.speed > 0 ? iface.speed : null };
   if (cpu) slot.hw = hw; // a timed-out read is retried next time
   return hw;

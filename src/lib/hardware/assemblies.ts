@@ -1,4 +1,5 @@
-import type { HardwareProfile, PartDef, PartKind } from './registry';
+import type { Assembly, HardwareProfile, PartDef, PartKind } from './registry';
+import { brandingFor, brandingKey, type BrandInput, type Branding, type ChassisKind } from './branding';
 import { Builder, box, type AssemblyModel, type Mat } from './shapes';
 import { rpi5Assembly } from './rpi5';
 import { serverAssembly } from './server';
@@ -40,7 +41,7 @@ export function genericAssembly(parts: PartDef[]): AssemblyModel {
   return b.build();
 }
 
-type Build = (profile: HardwareProfile) => AssemblyModel;
+type Build = (profile: HardwareProfile, brand: Branding) => AssemblyModel;
 
 /** Dedicated builders by assembly kind; anything missing uses the generic layout. */
 const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {
@@ -54,14 +55,28 @@ const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {
   tower: towerAssembly,
 };
 
+const CHASSIS: Record<Assembly, ChassisKind> = { rpi5: 'sbc', rpi4: 'sbc', board: 'sbc', server: 'server', switch: 'switch', minipc: 'minipc', nas: 'nas', tower: 'tower' };
+
 const cache = new Map<string, AssemblyModel>();
 
-/** Assemblies are deterministic per profile: built once, then shared (stable identity for React). */
-export function buildAssembly(profile: HardwareProfile): AssemblyModel {
-  const hit = cache.get(profile.id);
+/** The branding a host's report gives this profile (see `branding.ts`). */
+export const hostBranding = (profile: HardwareProfile, hw?: BrandInput) => brandingFor(CHASSIS[profile.assembly], hw);
+
+/** Cache key of the assembly for this profile and report: equal keys, identical models. */
+export const assemblyKey = (profile: HardwareProfile, hw?: BrandInput) => `${profile.id}|${brandingKey(hostBranding(profile, hw))}`;
+
+/**
+ * Assemblies are deterministic per profile and reported hardware: built once, then shared
+ * (stable identity for React across polls).
+ */
+export function buildAssembly(profile: HardwareProfile, hw?: BrandInput): AssemblyModel {
+  const brand = hostBranding(profile, hw);
+  const key = `${profile.id}|${brandingKey(brand)}`;
+  const hit = cache.get(key);
   if (hit) return hit;
+  if (cache.size >= 256) cache.clear();
   const build = BUILDERS[profile.assembly];
-  const model = build ? build(profile) : genericAssembly(profile.parts);
-  cache.set(profile.id, model);
+  const model = build ? build(profile, brand) : genericAssembly(profile.parts);
+  cache.set(key, model);
   return model;
 }
