@@ -98,6 +98,7 @@ export const maintenanceInput = z
   .refine((m) => m.endsAt > m.startsAt, { message: 'End must be after start', path: ['endsAt'] });
 
 const bytes = z.number().min(0).max(1e18);
+const count = z.number().min(0).max(1e15).nullable();
 const devName = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
 const driveSchema = z.object({
   name: devName,
@@ -111,6 +112,24 @@ const driveSchema = z.object({
   removable: z.boolean(),
   temp: z.number().min(-50).max(150).nullable(),
   smart: z.enum(['ok', 'failing', 'unknown']),
+  health: z
+    .discriminatedUnion('available', [
+      z.object({
+        available: z.literal(true),
+        passed: z.boolean().nullable(),
+        temp: z.number().min(-50).max(150).nullable(),
+        hours: count,
+        cycles: count,
+        wear: z.number().min(0).max(255).nullable(),
+        spare: z.number().min(0).max(255).nullable(),
+        reallocated: count,
+        pending: count,
+        uncorrectable: count,
+        mediaErrors: count,
+      }),
+      z.object({ available: z.literal(false), reason: z.enum(['missing', 'permission', 'unsupported', 'error']) }),
+    ])
+    .optional(),
   raid: devName.nullable(),
   partitions: z
     .array(
@@ -175,6 +194,20 @@ export const telemetrySchema = z.object({
           }),
         )
         .max(32),
+      scans: z
+        .array(
+          z.object({
+            mount: z.string().max(256),
+            at: z.number().min(0),
+            folders: z.array(z.object({ name: z.string().max(255), category: z.enum(['docker', 'media', 'backups', 'os', 'files', 'home', 'other']), bytes, partial: z.boolean(), denied: z.boolean() })).max(16),
+            rest: z.object({ bytes, partial: z.boolean() }),
+            partial: z.boolean(),
+            skipped: z.enum(['pseudo', 'network', 'denied', 'missing']).nullable(),
+          }),
+        )
+        .max(16)
+        .optional(),
+      filesRoot: z.string().max(1024).nullable().optional(),
     })
     .optional(),
 });

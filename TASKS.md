@@ -94,7 +94,7 @@ Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs 
 - [x] 43. Read-only top-level folder scan per mount: bounded depth, entries and time; one
       filesystem; never /proc, /sys, /dev or other pseudo filesystems; no symlinks; categories
       (Docker, media, backups, OS, File hub); cached. Tests.
-- [ ] 44. S.M.A.R.T.: optional `smartctl` via `execFile` (validated device path, timeout); shows
+- [x] 44. S.M.A.R.T.: optional `smartctl` via `execFile` (validated device path, timeout); shows
       "S.M.A.R.T. unavailable" when missing or not permitted. Tests with a mocked runner.
 - [ ] 45. 3D drive models (M.2 NVMe, 2.5″ SATA SSD, 3.5″ HDD in caddy with LED, microSD) in the
       Inspector; clickable bays + Parts list entries; Storage panel (model, brand, interface,

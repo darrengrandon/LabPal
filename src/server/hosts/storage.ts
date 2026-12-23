@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import * as si from 'systeminformation';
-import { joinStorage, parseMdstat, type StorageReport } from '@/lib/hardware/storage';
+import { joinStorage, parseMdstat, withHealth, type StorageReport } from '@/lib/hardware/storage';
+import { readSmart } from './smart';
+import { env } from '../env';
+import { latestScans } from './scan';
 
 const TTL = 5 * 60_000;
 const g = globalThis as unknown as { __labpalStorage?: { at: number; report: StorageReport }; __labpalStorageRefresh?: Promise<StorageReport> };
@@ -14,10 +17,15 @@ async function collect(): Promise<StorageReport> {
     si.fsSize().catch(() => []),
     readFile('/proc/mdstat', 'utf8').catch(() => ''),
   ]);
-  const r = joinStorage({ layout, blocks, fs, md: parseMdstat(mdstat) });
+  const joined = joinStorage({ layout, blocks, fs, md: parseMdstat(mdstat) });
+  // One drive at a time: smartctl on many disks at once can stall a small host.
+  const drives = [];
+  for (const d of joined.drives.slice(0, 64)) drives.push(withHealth(d, await readSmart(d.device)));
+  const r = { ...joined, drives };
   // Keep within the ingest schema's bounds.
   const s = (v: string | null, n: number) => (v === null ? null : v.slice(0, n));
   return {
+    ...r,
     drives: clip(r.drives, 64).map((d) => ({ ...d, model: d.model.slice(0, 120), brand: s(d.brand, 64), serial: s(d.serial, 64), partitions: clip(d.partitions, 128).map((p) => ({ ...p, label: s(p.label, 64), fsType: s(p.fsType, 32) })) })),
     arrays: clip(r.arrays, 32),
   };
@@ -28,6 +36,17 @@ async function collect(): Promise<StorageReport> {
  * report is cached for five minutes. A stale report is returned while one refresh runs.
  */
 export async function readStorage(now = Date.now()): Promise<StorageReport> {
+  const report = await layout(now);
+  const e = env();
+  // The File hub lives on the server, so an agent has no files root to point at.
+  const filesRoot = e.agent ? null : e.storageRoot;
+  const fsTypes = new Map(report.drives.flatMap((d) => d.partitions.map((p) => [p.mount, p.fsType] as const)));
+  const mounts = [...new Set([...report.drives.flatMap((d) => d.partitions.map((p) => p.mount)), ...report.arrays.map((a) => a.mount)].filter((m): m is string => !!m))];
+  const scans = latestScans(mounts.map((m) => ({ mount: m, fsType: fsTypes.get(m) ?? null })), filesRoot, now);
+  return { ...report, scans, filesRoot };
+}
+
+async function layout(now: number): Promise<StorageReport> {
   const c = g.__labpalStorage;
   if (c && now - c.at < TTL) return c.report;
   g.__labpalStorageRefresh ??= collect()

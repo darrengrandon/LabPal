@@ -440,3 +440,24 @@ Notes / limits:
 - Tests: `tests/scan.test.ts` (11) with an in-memory fs that records calls.
 - Verification (run together with M17; an earlier run failed the build because I edited
   `smart.ts` during it): lint ok, typecheck ok, vitest ok, build ok, Playwright 102 / 8 skipped.
+
+## 2026-12-23 · M17 S.M.A.R.T. (task 44) + scan wiring
+- `src/lib/hardware/smart.ts` (pure): `parseSmartctl(json, exitCode)` → health verdict, temp,
+  power-on hours, cycles, NVMe wear / spare / media errors, ATA reallocated / pending /
+  uncorrectable; or `{available: false, reason}` with reason missing / permission /
+  unsupported / error. Exit bit 3 (disk failing) overrides the verdict.
+- `src/server/hosts/smart.ts`: `execFile('smartctl', fixed args…, device)`, no shell, 8 s timeout,
+  1 MB output cap, fixed PATH; device must match `/dev/<name>` or the runner is not called.
+  Never throws. `--nocheck=standby` so sleeping disks are not spun up. Drives read one at a
+  time, inside the five-minute layout cache.
+- The permission fixture is the real output of smartctl 7.5 here as an unprivileged user
+  (exit 2, "Permission denied"), so that path is tested against reality.
+- `withHealth` folds the reading into the drive (state + missing temp). Schema: discriminated
+  union on `available`. The scans / `filesRoot` from M16 are wired into the report and schema
+  in this commit (same files).
+- Demo: health for every drive; the Pi's microSD shows "unsupported" (SD cards have no
+  S.M.A.R.T.), so the unavailable state is visible in the demo.
+- Tests: `tests/smart.test.ts` (13) with a mocked runner: argument vector, rejected device
+  paths (traversal, options, shell metacharacters, NUL), missing tool, permission, non-JSON,
+  real runner with a missing binary.
+- Verification: lint ok, typecheck ok, vitest ok, build ok, Playwright 102 passed / 8 skipped.

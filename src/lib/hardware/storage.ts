@@ -4,6 +4,9 @@
  * `/proc/mdstat`, so the join is tested without hardware.
  */
 
+import type { MountScan } from './scan';
+import type { SmartInfo } from './smart';
+
 export type DriveKind = 'nvme' | 'ssd' | 'hdd' | 'sd' | 'emmc' | 'usb' | 'other';
 
 export type StoragePartition = {
@@ -30,6 +33,8 @@ export type StorageDrive = {
   removable: boolean;
   temp: number | null;
   smart: 'ok' | 'failing' | 'unknown';
+  /** smartctl readings, or why there are none. Absent until read. */
+  health?: SmartInfo;
   /** md array the whole disk belongs to (no partition table). */
   raid: string | null;
   partitions: StoragePartition[];
@@ -37,7 +42,14 @@ export type StorageDrive = {
 
 export type RaidArray = { name: string; level: string; members: string[]; size: number; mount: string | null; used: number | null; available: number | null; degraded: boolean };
 
-export type StorageReport = { drives: StorageDrive[]; arrays: RaidArray[] };
+export type StorageReport = {
+  drives: StorageDrive[];
+  arrays: RaidArray[];
+  /** What fills each mount (largest top-level folders). Arrives after the first background scan. */
+  scans?: MountScan[];
+  /** The File hub's root on this host, when this host is the LabPal server. */
+  filesRoot?: string | null;
+};
 
 // Inputs: the systeminformation fields used here.
 export type LayoutIn = { device: string; type: string; name: string; vendor: string; size: number; serialNum: string; interfaceType: string; smartStatus: string; temperature: number | null };
@@ -187,4 +199,10 @@ export function driveUsage(d: StorageDrive): { used: number; available: number }
       any = true;
     }
   return any ? { used, available } : null;
+}
+
+/** Fold a smartctl reading into a drive: it decides the health state and fills a missing temperature. */
+export function withHealth(d: StorageDrive, health: SmartInfo): StorageDrive {
+  if (!health.available) return { ...d, health };
+  return { ...d, health, smart: health.passed === true ? 'ok' : health.passed === false ? 'failing' : d.smart, temp: d.temp ?? health.temp };
 }
