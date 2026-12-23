@@ -5,11 +5,29 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { cleanName, resolveSafe, toRel } from './jail';
 import { FileOpError } from './ops';
+import { shared } from '../global';
 
 export const CHUNK_SIZE = 4 * 1024 * 1024;
 export const MAX_UPLOAD = 50 * 1024 * 1024 * 1024; // 50 GiB
 
 type Meta = { id: string; dirRel: string; name: string; size: number; createdAt: number };
+
+/**
+ * One operation at a time per upload id, across requests (each request builds its own
+ * `Uploads`): a chunk retried while the first copy is still being written would otherwise be
+ * appended twice, since both see the same received size.
+ */
+const queues = shared('uploadQueues', () => new Map<string, Promise<unknown>>());
+function serial<T>(id: string, op: () => Promise<T>): Promise<T> {
+  const prev = queues.get(id) ?? Promise.resolve();
+  const run = prev.then(op, op);
+  const tail = run.catch(() => undefined);
+  queues.set(id, tail);
+  void tail.then(() => {
+    if (queues.get(id) === tail) queues.delete(id);
+  });
+  return run;
+}
 
 /**
  * Chunked upload: init → sequential PUT chunks at explicit offsets → complete.
@@ -51,7 +69,11 @@ export class Uploads {
   }
 
   /** Appends a chunk. Offset must equal bytes received so far (idempotent retry of the last chunk is allowed). */
-  async write(id: string, offset: number, data: Uint8Array) {
+  write(id: string, offset: number, data: Uint8Array) {
+    return serial(id, () => this.writeNow(id, offset, data));
+  }
+
+  private async writeNow(id: string, offset: number, data: Uint8Array) {
     const meta = await this.meta(id);
     const part = this.partPath(id);
     const have = (await fs.stat(part)).size;
@@ -63,7 +85,11 @@ export class Uploads {
     return { received: have + data.byteLength };
   }
 
-  async complete(id: string, overwrite = false) {
+  complete(id: string, overwrite = false) {
+    return serial(id, () => this.completeNow(id, overwrite));
+  }
+
+  private async completeNow(id: string, overwrite: boolean) {
     const meta = await this.meta(id);
     const part = this.partPath(id);
     const have = (await fs.stat(part)).size;
@@ -99,7 +125,11 @@ export class Uploads {
     return { path: toRel(this.root, target), size: have };
   }
 
-  async cancel(id: string) {
+  cancel(id: string) {
+    return serial(id, () => this.cancelNow(id));
+  }
+
+  private async cancelNow(id: string) {
     this.metaPath(id);
     await fs.rm(this.partPath(id), { force: true });
     await fs.rm(this.metaPath(id), { force: true });

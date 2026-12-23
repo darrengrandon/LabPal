@@ -361,6 +361,8 @@ export default function Inspector(props: InspectorProps) {
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
+          // Unmount calls forceContextLoss, which on an already lost context only warns.
+          gl.forceContextLoss = () => undefined;
           if (mounted.current) onError();
         });
       }}

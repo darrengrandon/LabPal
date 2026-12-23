@@ -1,7 +1,7 @@
 import 'server-only';
 import { ZodError, type ZodType } from 'zod';
 import { fieldErrors } from '@/lib/schemas';
-import { guardApi, json, readJson, sameOrigin } from './auth/guard';
+import { guardApi, json, sameOrigin } from './auth/guard';
 import { errorStatus } from './files/ops';
 
 export { json };
@@ -40,22 +40,24 @@ export function api<C = unknown>(fn: (req: Request, ctx: C) => Promise<Response>
   };
 }
 
-export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
-  const raw = await readJson(req);
-  if (raw === undefined) throw new HttpError(400, 'Expected a JSON body');
-  return schema.parse(raw);
+/** Ceiling for ordinary JSON bodies; routes that take files pass their own. */
+export const JSON_MAX_BYTES = 256 * 1024;
+
+export function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
+  return bodyCapped(req, schema, JSON_MAX_BYTES);
 }
 
+/** A row id: a plain positive safe integer ("12"), nothing Number() would also accept ("1e3", "0x10", " 5"). */
 export function intParam(v: string): number {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, 'Invalid id');
+  const n = /^[1-9][0-9]{0,15}$/.test(v) ? Number(v) : NaN;
+  if (!Number.isSafeInteger(n)) throw new HttpError(400, 'Invalid id');
   return n;
 }
 
 export type IdCtx = { params: Promise<{ id: string }> };
 
 export async function readJsonOptional(req: Request): Promise<unknown> {
-  const text = await req.text();
+  const text = await readTextCapped(req, JSON_MAX_BYTES);
   if (!text) return undefined;
   try {
     return JSON.parse(text);

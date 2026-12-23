@@ -135,3 +135,18 @@ describe('storage panel helpers', async () => {
     expect(powerOn(48)).toBe('48 h (2 days)');
   });
 });
+
+describe('no drives', () => {
+  it('a host that reports no storage, or an empty drive list, keeps its base model and profile parts', () => {
+    for (const p of ALL_PROFILES) {
+      const base = buildAssembly(p);
+      for (const storage of [undefined, { drives: [], arrays: [], scans: [], filesRoot: null }]) {
+        expect(fittedAssembly(p.id, base, storage), p.id).toBeNull();
+        expect(inspectorParts(p.parts, storage)).toEqual(p.parts);
+      }
+      const { model, placed } = fitDrives(base, []);
+      expect(placed.size, p.id).toBe(0);
+      expect(model.parts.length, p.id).toBeGreaterThan(0);
+    }
+  });
+});

@@ -407,6 +407,8 @@ export default function Scene({
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
+          // Unmount calls forceContextLoss, which on an already lost context only warns.
+          gl.forceContextLoss = () => undefined;
           // Unmounting (e.g. switching to 2D) disposes the context on purpose: not a failure.
           if (mounted.current) onError();
         });

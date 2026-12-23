@@ -126,7 +126,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 51. Refactor: dead code and unused exports, duplication, long components, weak types
       (`any`, `as unknown as`, needless `!`); no feature, route or schema changes; tokens test
       green.
-- [ ] 52. Edge cases: 0 devices / monitors / drives, empty STORAGE_ROOT, no Docker socket, no
+- [x] 52. Edge cases: 0 devices / monitors / drives, empty STORAGE_ROOT, no Docker socket, no
       smartmontools; malformed / oversized payloads, invalid ids, concurrent and interrupted
       chunked uploads, unicode filenames; rapid 3D/2D toggling, WebGL context loss,
       desktop↔mobile resize, slow / failing ingest. A test for every bug found.

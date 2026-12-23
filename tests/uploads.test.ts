@@ -115,4 +115,26 @@ describe('chunked upload', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(['AAAA', 'BBBB']).toContain(fs.readFileSync(path.join(root, 'in/race.txt'), 'utf8'));
   });
+
+  it('a chunk retried while the first copy is still in flight is written once', async () => {
+    const chunk = Buffer.alloc(CHUNK_SIZE, 1);
+    const { id } = await up.init('in', 'retry.bin', CHUNK_SIZE * 2);
+    const results = await Promise.allSettled([up.write(id, 0, chunk), up.write(id, 0, chunk), up.write(id, 0, chunk)]);
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    expect(fs.statSync(path.join(base, 'tmp', `${id}.part`)).size).toBe(CHUNK_SIZE);
+    await up.write(id, CHUNK_SIZE, chunk);
+    expect((await up.complete(id)).size).toBe(CHUNK_SIZE * 2);
+  });
+
+  it('an upload interrupted by a restart resumes where it stopped', async () => {
+    const data = Buffer.from('0123456789');
+    const { id } = await up.init('in', 'resume.txt', 10);
+    await up.write(id, 0, data.subarray(0, 4));
+    const after = new Uploads(root, path.join(base, 'tmp')); // a new process
+    await expect(after.write(id, 0, data.subarray(0, 8))).rejects.toThrow(/Expected offset 4/);
+    await after.write(id, 4, data.subarray(4));
+    expect(await after.complete(id)).toEqual({ path: 'in/resume.txt', size: 10 });
+    expect(fs.readFileSync(path.join(root, 'in/resume.txt'), 'utf8')).toBe('0123456789');
+  });
 });
+

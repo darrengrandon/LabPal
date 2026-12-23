@@ -794,3 +794,33 @@ No feature, route or schema change; behaviour is covered by the existing suites.
   `files/dialogs.tsx` and the path helpers to `files/paths.ts`. Code moved verbatim.
 - Remaining `!` are index reads under `noUncheckedIndexedAccess` where the index is in range by
   construction (loops, non-empty arrays); left as they are.
+
+## M29 — Task 52: edge cases
+
+Bugs found, each with its test written first:
+- **JSON bodies had no size limit.** `body()` used `req.json()`, so any admin route would buffer
+  an endless body; malformed JSON also came back as "Expected a JSON body". Now `body()` and
+  `readJsonOptional` read through the streaming cap (`JSON_MAX_BYTES`, 256 KiB; routes that take
+  files keep their own caps) and answer 413 / 400 "Invalid JSON". The unused `readJson` is gone.
+- **Loose ids.** `intParam` took anything `Number()` does ("1e3", "0x10", " 5", unsafe integers);
+  the incident route used `z.coerce` the same way. Now only a plain positive safe integer.
+- **A retried chunk could be appended twice.** Two writes at the same offset both saw the same
+  received size (three concurrent copies of a 4 MiB chunk left 12 MiB). Upload operations now
+  run one at a time per id, process-wide (`shared()`), since each request builds its own
+  `Uploads`.
+- **Agent pushes could overlap.** `setInterval` re-entered the push while a slow collection or a
+  slow server (up to the 10 s timeout) was still running. `makePush` skips the tick while busy
+  and records every outcome (HTTP errors, refused connections, collection failures).
+- **Context loss warned at unmount.** After a WebGL context loss the rack view and inspector
+  fall back to 2D as designed, but R3F's unmount called `forceContextLoss` on the dead context
+  and three.js warned. The renderer's `forceContextLoss` becomes a no-op once the context is lost.
+  (A context lost before the renderer exists still logs a three.js error from inside R3F; the
+  fallback works, and the E2E waits for the renderer before forcing the loss.)
+
+Covered and passing without changes: zero monitors, an empty storage root and no Docker socket
+(fresh-install E2E), missing smartmontools (`tests/smart.test.ts`), unicode names (task 48),
+hosts with no drives (new unit test over every profile), resuming an upload after a restart (new),
+rapid 3D/2D toggling and desktop/mobile/landscape resizes on every page (`e2e/edge.spec.ts`).
+`tests/edge-api.test.ts` sweeps every dynamic route with 18 hostile ids, malformed and wrongly
+shaped JSON, and declared and endless oversized bodies: always 4xx, never a 500.
+A slow request body on the server side is bounded by Node's own `requestTimeout`.

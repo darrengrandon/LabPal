@@ -34,10 +34,3 @@ export async function guardApi(req: Request): Promise<Response | null> {
   return null;
 }
 
-export async function readJson(req: Request): Promise<unknown> {
-  try {
-    return await req.json();
-  } catch {
-    return undefined;
-  }
-}
