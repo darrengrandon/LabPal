@@ -2,14 +2,14 @@
 
 ## Phase A — Build
 - [x] 0. Bootstrap: AGENTS.md, CLAUDE.md, requirements, check.sh, TASKS.md, dev log, deps
-- [ ] 1. Config: tsconfig, next.config, eslint, vitest, playwright; design tokens + fonts in globals.css
-- [ ] 2. DB: Drizzle schema, migrations, globalThis db handle, schema test
-- [ ] 3. Auth + setup state: scrypt password, signed session, requireAuth helpers, tests
+- [x] 1. Config: tsconfig, next.config, eslint, vitest, playwright; design tokens + fonts in globals.css
+- [x] 2. DB: Drizzle schema, migrations, globalThis db handle, schema test
+- [x] 3. Auth + setup state: scrypt password, signed session, requireAuth helpers, tests
 - [ ] 4. App shell: desktop sidebar, mobile 5-tab bottom nav, theme toggle, status badge, icons
 - [ ] 5. Files: path jail, list/search/preview/download/rename/move/delete/mkdir, chunked upload + tests
 - [ ] 6. Files UI: browser, breadcrumbs, search, preview dialog, upload progress, empty/error states
-- [ ] 7. Monitor engine: checks (http/tcp/ping/dns/docker), retry state, uptime math, maintenance, incidents + tests
-- [ ] 8. Scheduler: in-process, no overlap, resync, started in instrumentation.ts + tests
+- [x] 7. Monitor engine: checks (http/tcp/ping/dns/docker), retry state, uptime math, maintenance, incidents + tests
+- [x] 8. Scheduler: in-process, no overlap, resync, started in instrumentation.ts + tests
 - [ ] 9. Notifications: Discord/Slack/Telegram/ntfy/webhook dispatch, Test Alert + tests (mocked fetch)
 - [ ] 10. Monitors UI: list, sparklines, 24h/7d/30d, create/edit/delete, detail, incidents, maintenance, channels
 - [ ] 11. Public /status page

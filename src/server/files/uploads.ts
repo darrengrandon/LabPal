@@ -1,0 +1,99 @@
+import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { cleanName, resolveSafe, toRel } from './jail';
+import { FileOpError } from './ops';
+
+export const CHUNK_SIZE = 4 * 1024 * 1024;
+export const MAX_UPLOAD = 50 * 1024 * 1024 * 1024; // 50 GiB
+
+type Meta = { id: string; dirRel: string; name: string; size: number; createdAt: number };
+
+/**
+ * Chunked upload: init → sequential PUT chunks at explicit offsets → complete.
+ * Temp data lives in `<tmpDir>/<id>.part` (outside STORAGE_ROOT) until complete.
+ */
+export class Uploads {
+  constructor(private root: string, private tmpDir: string) {}
+
+  private metaPath(id: string) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new FileOpError('Unknown upload', 404);
+    return path.join(this.tmpDir, `${id}.json`);
+  }
+  private partPath(id: string) {
+    return path.join(this.tmpDir, `${id}.part`);
+  }
+
+  private async meta(id: string): Promise<Meta> {
+    try {
+      return JSON.parse(await fs.readFile(this.metaPath(id), 'utf8')) as Meta;
+    } catch {
+      throw new FileOpError('Unknown upload', 404);
+    }
+  }
+
+  async init(dirRel: string, name: string, size: number, overwrite = false) {
+    const clean = cleanName(name);
+    if (!Number.isInteger(size) || size < 0 || size > MAX_UPLOAD) throw new FileOpError('Invalid size');
+    const dir = resolveSafe(this.root, dirRel);
+    const st = await fs.stat(dir).catch(() => null);
+    if (!st?.isDirectory()) throw new FileOpError('Folder not found', 404);
+    const target = resolveSafe(this.root, path.posix.join(toRel(this.root, dir), clean));
+    if (!overwrite && fsSync.existsSync(target)) throw new FileOpError('A file with that name exists', 409);
+    await fs.mkdir(this.tmpDir, { recursive: true });
+    const id = randomUUID();
+    const meta: Meta = { id, dirRel: toRel(this.root, dir), name: clean, size, createdAt: Date.now() };
+    await fs.writeFile(this.metaPath(id), JSON.stringify(meta));
+    await fs.writeFile(this.partPath(id), '');
+    return { id, chunkSize: CHUNK_SIZE };
+  }
+
+  /** Appends a chunk. Offset must equal bytes received so far (idempotent retry of the last chunk is allowed). */
+  async write(id: string, offset: number, data: Uint8Array) {
+    const meta = await this.meta(id);
+    const part = this.partPath(id);
+    const have = (await fs.stat(part)).size;
+    if (data.byteLength > CHUNK_SIZE) throw new FileOpError('Chunk too large', 413);
+    if (offset + data.byteLength > meta.size) throw new FileOpError('Chunk exceeds declared size');
+    if (offset < have && offset + data.byteLength <= have) return { received: have }; // retry of an already-written chunk
+    if (offset !== have) throw new FileOpError(`Expected offset ${have}`, 409);
+    await fs.appendFile(part, data);
+    return { received: have + data.byteLength };
+  }
+
+  async complete(id: string, overwrite = false) {
+    const meta = await this.meta(id);
+    const part = this.partPath(id);
+    const have = (await fs.stat(part)).size;
+    if (have !== meta.size) throw new FileOpError(`Incomplete upload: ${have} of ${meta.size} bytes`, 409);
+    const target = resolveSafe(this.root, path.posix.join(meta.dirRel, meta.name));
+    if (!overwrite && fsSync.existsSync(target)) throw new FileOpError('A file with that name exists', 409);
+    try {
+      await fs.rename(part, target);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+      await fs.copyFile(part, target);
+      await fs.rm(part);
+    }
+    await fs.rm(this.metaPath(id), { force: true });
+    return { path: toRel(this.root, target), size: have };
+  }
+
+  async cancel(id: string) {
+    this.metaPath(id);
+    await fs.rm(this.partPath(id), { force: true });
+    await fs.rm(this.metaPath(id), { force: true });
+  }
+
+  /** Removes uploads idle for longer than maxAgeMs. */
+  async sweep(maxAgeMs = 24 * 3600_000) {
+    const names = await fs.readdir(this.tmpDir).catch(() => [] as string[]);
+    const now = Date.now();
+    for (const n of names) {
+      const p = path.join(this.tmpDir, n);
+      const st = await fs.stat(p).catch(() => null);
+      if (st && now - st.mtimeMs > maxAgeMs) await fs.rm(p, { force: true });
+    }
+  }
+}

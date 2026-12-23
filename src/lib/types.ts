@@ -1,0 +1,99 @@
+// Shared client/server types (no server imports here).
+
+export type Archetype = 'sbc' | 'minipc' | 'nas' | 'tower' | 'rack1u' | 'rack2u' | 'rack4u' | 'switch';
+export const ARCHETYPES: { id: Archetype; label: string; rack: boolean; units: number }[] = [
+  { id: 'sbc', label: 'Single-board computer', rack: false, units: 0 },
+  { id: 'minipc', label: 'Mini PC', rack: false, units: 0 },
+  { id: 'nas', label: 'NAS', rack: false, units: 0 },
+  { id: 'tower', label: 'Tower', rack: false, units: 0 },
+  { id: 'rack1u', label: '1U server', rack: true, units: 1 },
+  { id: 'rack2u', label: '2U server', rack: true, units: 2 },
+  { id: 'rack4u', label: '4U server', rack: true, units: 4 },
+  { id: 'switch', label: 'Switch', rack: true, units: 1 },
+];
+export const archetypeInfo = (a: string) => ARCHETYPES.find((x) => x.id === a) ?? ARCHETYPES[1]!;
+
+export type HostStatus = 'up' | 'degraded' | 'down';
+export type MonitorStatus = 'pending' | 'up' | 'down' | 'maintenance';
+export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'docker';
+
+export type Telemetry = {
+  cpu: number; // %
+  memUsed: number; // bytes
+  memTotal: number;
+  temp: number | null; // °C
+  rx: number; // bytes/s
+  tx: number;
+  linkUp: boolean;
+  uptimeSec: number;
+  load: number | null;
+  disks: { mount: string; used: number; size: number }[];
+};
+
+export type HostView = {
+  id: string;
+  name: string;
+  archetype: Archetype;
+  model: string;
+  source: 'local' | 'agent' | 'demo';
+  os: string;
+  arch: string;
+  ip: string;
+  rackId: string | null;
+  rackU: number | null;
+  lastSeen: number;
+  status: HostStatus;
+  heat: number; // 0..1 thermal tint
+  telemetry: Telemetry | null;
+  witnessLatencyMs: number | null;
+  monitors: { id: number; name: string; status: MonitorStatus }[];
+  history: { ts: number; cpu: number; mem: number; temp: number | null }[];
+};
+
+export type RackView = { id: string; name: string; width: '10' | '19'; units: number };
+
+export type MonitorView = {
+  id: number;
+  name: string;
+  type: MonitorType;
+  target: string;
+  intervalSec: number;
+  retries: number;
+  enabled: boolean;
+  isPublic: boolean;
+  status: MonitorStatus;
+  failCount: number;
+  lastCheckAt: number | null;
+  lastLatencyMs: number | null;
+  lastMessage: string | null;
+  sslExpiresAt: number | null;
+  hostId: string | null;
+  uptime: { d1: number | null; d7: number | null; d30: number | null };
+  spark: (number | null)[];
+  beats: { ts: number; status: MonitorStatus; latencyMs: number | null }[];
+};
+
+export type ContainerView = {
+  id: string;
+  name: string;
+  image: string;
+  state: 'running' | 'exited' | 'paused' | 'restarting' | 'created' | 'dead' | 'removing';
+  status: string;
+  health: 'healthy' | 'unhealthy' | 'starting' | null;
+  cpu: number | null;
+  memUsed: number | null;
+  memLimit: number | null;
+  ports: string[];
+  created: number;
+};
+
+export type FileEntry = {
+  name: string;
+  path: string; // relative to STORAGE_ROOT, posix, no leading slash
+  type: 'dir' | 'file';
+  size: number;
+  mtime: number;
+  kind: FileKind;
+};
+
+export type FileKind = 'dir' | 'image' | 'video' | 'audio' | 'pdf' | 'code' | 'text' | 'archive' | 'other';

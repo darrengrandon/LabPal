@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798010688360,
+      "tag": "0000_neat_molecule_man",
+      "breakpoints": true
+    }
+  ]
+}

@@ -18,3 +18,18 @@ Format per entry: date · commit · files · decisions · verification · issues
 - Design: IBM Plex Sans + IBM Plex Mono (design-standards §3 "modern/technical"; brief asks one
   sans + one mono). Color only from status LEDs; neutral ink buttons.
 - Later briefs queued as TASKS 23–27: overnight polish pass + extra quality gates.
+
+## 2026-12-23 · M1 Server core (tasks 1–3, 7–8; 5/9/12/13/17 logic without routes)
+- Added: configs (tsconfig, next, eslint flat, vitest, drizzle), `src/app/globals.css` tokens,
+  Drizzle schema + migration `drizzle/0000_*`, settings, events, auth (scrypt + HMAC session +
+  guards), path jail + file ops + chunked uploads, checks (http/tcp/ping/dns/docker), retry state,
+  uptime math, maintenance, runner (incidents + alerts), scheduler, notify dispatch, docker
+  providers (dockerode + demo), collector, archetype detection, ingest upsert, agent loop,
+  runtime bootstrap via `src/instrumentation.ts`, demo seed + sample files (PNG/PDF writers).
+- Decisions: HTTP check on node:http(s) (one request → status, keyword, TLS cert expiry,
+  `ignoreTls`). Uptime % excludes pending + maintenance beats. Scheduler reloads monitor list each
+  1 s tick (no explicit resync), no self-overlap, concurrency cap 8. Demo alerts not sent externally.
+- systeminformation 6 is a rewrite: namespace import, `time()` async, no `Systeminformation` types.
+- Verification: vitest 82/82 pass, typecheck ok, lint ok.
+- Fixed: demo seed took >5 s (69k Drizzle inserts) → one prepared statement, now ~0.5 s.
+  Two test bugs (204 Response with body; scheduler bound off by one).

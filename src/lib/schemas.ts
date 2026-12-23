@@ -1,0 +1,151 @@
+import { z } from 'zod';
+
+/** Hostname or IP literal. Rejects leading '-' so values can never be read as CLI flags. */
+export const hostSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(253)
+  .regex(/^(?!-)[A-Za-z0-9._:%[\]-]+$/, 'Enter a hostname or IP address');
+
+const httpUrl = z
+  .string()
+  .trim()
+  .url('Enter a full URL, e.g. https://example.com')
+  .refine((u) => /^https?:\/\//i.test(u), 'URL must start with http:// or https://');
+
+export const statusRangeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{3}(-\d{3})?(,\s*\d{3}(-\d{3})?)*$/, 'Use codes or ranges, e.g. 200-299,301');
+
+export const httpConfig = z.object({
+  url: httpUrl,
+  method: z.enum(['GET', 'HEAD']).default('GET'),
+  expectedStatus: statusRangeSchema.default('200-299'),
+  keyword: z.string().max(200).optional().default(''),
+  sslExpiryDays: z.coerce.number().int().min(0).max(365).default(14),
+  ignoreTls: z.boolean().default(false),
+});
+export const tcpConfig = z.object({ host: hostSchema, port: z.coerce.number().int().min(1).max(65535) });
+export const pingConfig = z.object({ host: hostSchema });
+export const dnsConfig = z.object({
+  hostname: hostSchema,
+  recordType: z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']).default('A'),
+  server: z.union([hostSchema, z.literal('')]).optional().default(''),
+  expected: z.string().max(200).optional().default(''),
+});
+export const dockerConfig = z.object({ container: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_.-]+$/) });
+
+export const monitorInput = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('http'), config: httpConfig }),
+  z.object({ type: z.literal('tcp'), config: tcpConfig }),
+  z.object({ type: z.literal('ping'), config: pingConfig }),
+  z.object({ type: z.literal('dns'), config: dnsConfig }),
+  z.object({ type: z.literal('docker'), config: dockerConfig }),
+]).and(
+  z.object({
+    name: z.string().trim().min(1, 'Name is required').max(80),
+    intervalSec: z.coerce.number().int().min(10).max(86400).default(60),
+    timeoutMs: z.coerce.number().int().min(500).max(60000).default(10000),
+    retries: z.coerce.number().int().min(0).max(10).default(2),
+    hostId: z.string().max(64).nullable().optional().default(null),
+    isPublic: z.boolean().default(false),
+    enabled: z.boolean().default(true),
+    channelIds: z.array(z.number().int().positive()).max(50).default([]),
+  }),
+);
+export type MonitorInput = z.infer<typeof monitorInput>;
+
+export type HttpConfig = z.infer<typeof httpConfig>;
+export type TcpConfig = z.infer<typeof tcpConfig>;
+export type PingConfig = z.infer<typeof pingConfig>;
+export type DnsConfig = z.infer<typeof dnsConfig>;
+export type DockerConfig = z.infer<typeof dockerConfig>;
+
+export const channelConfigs = {
+  discord: z.object({ webhookUrl: httpUrl }),
+  slack: z.object({ webhookUrl: httpUrl }),
+  telegram: z.object({
+    botToken: z.string().trim().regex(/^\d+:[A-Za-z0-9_-]+$/, 'Bot token looks like 123456:ABC-xyz'),
+    chatId: z.string().trim().regex(/^-?\d+$|^@[A-Za-z0-9_]{4,}$/, 'Numeric chat id or @channel'),
+  }),
+  ntfy: z.object({
+    serverUrl: httpUrl.default('https://ntfy.sh'),
+    topic: z.string().trim().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Letters, digits, - and _ only'),
+    token: z.string().max(200).optional().default(''),
+  }),
+  webhook: z.object({ url: httpUrl }),
+} as const;
+export type ChannelType = keyof typeof channelConfigs;
+
+export const channelInput = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('discord'), config: channelConfigs.discord }),
+  z.object({ type: z.literal('slack'), config: channelConfigs.slack }),
+  z.object({ type: z.literal('telegram'), config: channelConfigs.telegram }),
+  z.object({ type: z.literal('ntfy'), config: channelConfigs.ntfy }),
+  z.object({ type: z.literal('webhook'), config: channelConfigs.webhook }),
+]).and(z.object({ name: z.string().trim().min(1).max(80), enabled: z.boolean().default(true) }));
+export type ChannelInput = z.infer<typeof channelInput>;
+
+export const maintenanceInput = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    startsAt: z.coerce.number().int().positive(),
+    endsAt: z.coerce.number().int().positive(),
+    monitorIds: z.array(z.number().int().positive()).max(500).default([]),
+  })
+  .refine((m) => m.endsAt > m.startsAt, { message: 'End must be after start', path: ['endsAt'] });
+
+export const telemetrySchema = z.object({
+  cpu: z.number().min(0).max(100),
+  memUsed: z.number().min(0),
+  memTotal: z.number().min(0),
+  temp: z.number().min(-50).max(150).nullable(),
+  rx: z.number().min(0),
+  tx: z.number().min(0),
+  linkUp: z.boolean(),
+  uptimeSec: z.number().min(0),
+  load: z.number().min(0).nullable(),
+  disks: z.array(z.object({ mount: z.string().max(256), used: z.number().min(0), size: z.number().min(0) })).max(32),
+});
+
+export const archetypeSchema = z.enum(['sbc', 'minipc', 'nas', 'tower', 'rack1u', 'rack2u', 'rack4u', 'switch']);
+
+export const ingestSchema = z.object({
+  hostId: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+  name: z.string().trim().min(1).max(80),
+  archetype: archetypeSchema,
+  model: z.string().max(200).default(''),
+  os: z.string().max(200).default(''),
+  arch: z.string().max(32).default(''),
+  ip: z.string().max(64).default(''),
+  telemetry: telemetrySchema,
+  witness: z.object({ serverLatencyMs: z.number().min(0).max(120000).nullable() }).optional(),
+});
+export type IngestPayload = z.infer<typeof ingestSchema>;
+
+export const hostUpdate = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  archetype: archetypeSchema.optional(),
+  rackId: z.string().max(64).nullable().optional(),
+  rackU: z.number().int().min(1).max(52).nullable().optional(),
+});
+
+export const rackInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  width: z.enum(['10', '19']),
+  units: z.coerce.number().int().min(4).max(52),
+});
+
+export const passwordSchema = z.string().min(8, 'At least 8 characters').max(200);
+
+/** Formats zod errors as { field: message } for forms. */
+export function fieldErrors(err: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of err.issues) {
+    const key = issue.path.filter((p) => p !== 'config').join('.') || '_';
+    if (!out[key]) out[key] = issue.message;
+  }
+  return out;
+}

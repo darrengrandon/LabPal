@@ -1,0 +1,48 @@
+import { eq } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import type { DB } from './index';
+import { settings } from './schema';
+
+export type SettingsMap = {
+  setupComplete: boolean;
+  passwordHash: string;
+  sessionSecret: string;
+  ingestToken: string;
+  dockerActions: boolean;
+  statusTitle: string;
+  demoSeeded: boolean;
+};
+
+const defaults: SettingsMap = {
+  setupComplete: false,
+  passwordHash: '',
+  sessionSecret: '',
+  ingestToken: '',
+  dockerActions: false,
+  statusTitle: 'Service status',
+  demoSeeded: false,
+};
+
+export function getSetting<K extends keyof SettingsMap>(db: DB, key: K): SettingsMap[K] {
+  const row = db.select().from(settings).where(eq(settings.key, key)).get();
+  if (!row) return defaults[key];
+  try {
+    return JSON.parse(row.value) as SettingsMap[K];
+  } catch {
+    return defaults[key];
+  }
+}
+
+export function setSetting<K extends keyof SettingsMap>(db: DB, key: K, value: SettingsMap[K]) {
+  const v = JSON.stringify(value);
+  db.insert(settings).values({ key, value: v }).onConflictDoUpdate({ target: settings.key, set: { value: v } }).run();
+}
+
+/** Returns a secret setting, generating and storing it on first use. */
+export function ensureSecret(db: DB, key: 'sessionSecret' | 'ingestToken'): string {
+  const cur = getSetting(db, key);
+  if (cur) return cur;
+  const next = randomBytes(24).toString('base64url');
+  setSetting(db, key, next);
+  return next;
+}

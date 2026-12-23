@@ -1,0 +1,161 @@
+import type { DB } from '../db';
+import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, racks } from '../db/schema';
+import { getSetting, setSetting, ensureSecret } from '../db/settings';
+import { upsertTelemetry } from '../hosts/ingest';
+import { applyCheck, type MonitorState } from '../monitor/state';
+import { inMaintenance } from '../monitor/maintenance';
+import { DAY } from '../monitor/uptime';
+import type { Archetype, Telemetry } from '@/lib/types';
+import { prng, simulateCheck } from './sim';
+import { writeSampleFiles } from './files';
+import { eq } from 'drizzle-orm';
+
+const GB = 1024 ** 3;
+
+type DemoHost = {
+  id: string;
+  name: string;
+  archetype: Archetype;
+  model: string;
+  os: string;
+  arch: string;
+  ip: string;
+  rackU?: number;
+  cpu: number;
+  memFrac: number;
+  memTotal: number;
+  temp: number;
+  net: number;
+  disks: { mount: string; size: number; frac: number }[];
+};
+
+export const DEMO_HOSTS: DemoHost[] = [
+  { id: 'pi-witness', name: 'pi-witness', archetype: 'sbc', model: 'Raspberry Pi 5 Model B Rev 1.0', os: 'Debian GNU/Linux 12', arch: 'arm64', ip: '10.0.0.21', cpu: 9, memFrac: 0.31, memTotal: 8 * GB, temp: 47, net: 40_000, disks: [{ mount: '/', size: 64 * GB, frac: 0.38 }] },
+  { id: 'tiny-01', name: 'tiny-01', archetype: 'minipc', model: 'Dell OptiPlex 7080 Micro', os: 'Ubuntu 24.04 LTS', arch: 'x64', ip: '10.0.0.22', cpu: 22, memFrac: 0.54, memTotal: 32 * GB, temp: 52, net: 260_000, disks: [{ mount: '/', size: 512 * GB, frac: 0.47 }] },
+  { id: 'vault', name: 'vault', archetype: 'nas', model: 'Synology DS923+ (4-bay)', os: 'DSM 7.2', arch: 'x64', ip: '10.0.0.30', cpu: 14, memFrac: 0.41, memTotal: 16 * GB, temp: 41, net: 1_800_000, disks: [{ mount: '/volume1', size: 32_000 * GB, frac: 0.63 }] },
+  { id: 'atlas', name: 'atlas', archetype: 'rack2u', model: 'Dell PowerEdge R740', os: 'Proxmox VE 8.3', arch: 'x64', ip: '10.0.0.10', rackU: 5, cpu: 81, memFrac: 0.72, memTotal: 256 * GB, temp: 76, net: 6_400_000, disks: [{ mount: '/', size: 960 * GB, frac: 0.22 }, { mount: '/srv/vm', size: 7_680 * GB, frac: 0.58 }] },
+  { id: 'edge-01', name: 'edge-01', archetype: 'rack1u', model: 'Dell PowerEdge R640', os: 'Debian GNU/Linux 12', arch: 'x64', ip: '10.0.0.11', rackU: 3, cpu: 18, memFrac: 0.36, memTotal: 64 * GB, temp: 49, net: 900_000, disks: [{ mount: '/', size: 480 * GB, frac: 0.31 }] },
+  { id: 'core-sw', name: 'core-sw', archetype: 'switch', model: 'UniFi USW-24-PoE', os: 'UniFi OS', arch: 'arm', ip: '10.0.0.2', rackU: 10, cpu: 6, memFrac: 0.48, memTotal: 1 * GB, temp: 44, net: 12_000_000, disks: [] },
+];
+
+const walk = () => {
+  const g = globalThis as unknown as { __labpalDemoWalk?: Record<string, number> };
+  return (g.__labpalDemoWalk ??= {});
+};
+
+function telemetryFor(h: DemoHost, rand: () => number, drift = 0): Telemetry {
+  const cpu = Math.min(99, Math.max(1, h.cpu + drift + (rand() - 0.5) * h.cpu * 0.3));
+  return {
+    cpu,
+    memUsed: h.memTotal * Math.min(0.98, h.memFrac + (rand() - 0.5) * 0.02),
+    memTotal: h.memTotal,
+    temp: Math.round((h.temp + drift * 0.3 + (rand() - 0.5) * 2) * 10) / 10,
+    rx: h.net * (0.6 + rand() * 0.8),
+    tx: h.net * 0.4 * (0.6 + rand() * 0.8),
+    linkUp: true,
+    uptimeSec: 86_400 * (12 + DEMO_HOSTS.indexOf(h) * 3),
+    load: Math.round(cpu / 25) / 1,
+    disks: h.disks.map((d) => ({ mount: d.mount, size: d.size, used: d.size * d.frac })),
+  };
+}
+
+/** Simulated telemetry tick for all demo hosts (random walk). */
+export function tickDemoHosts(db: DB, now = Date.now()) {
+  const w = walk();
+  for (const h of DEMO_HOSTS) {
+    w[h.id] = Math.max(-8, Math.min(12, (w[h.id] ?? 0) + (Math.random() - 0.5) * 4));
+    upsertTelemetry(db, { hostId: h.id, name: h.name, archetype: h.archetype, model: h.model, os: h.os, arch: h.arch, ip: h.ip, telemetry: telemetryFor(h, Math.random, w[h.id]) }, 'demo', now);
+  }
+}
+
+type DemoMonitor = { name: string; type: 'http' | 'tcp' | 'ping' | 'dns' | 'docker'; config: object; sim: string; hostId: string | null; isPublic: boolean; downSinceH?: number };
+
+const DEMO_MONITORS: DemoMonitor[] = [
+  { name: 'Jellyfin', type: 'http', config: { url: 'https://jellyfin.lab.home/health', method: 'GET', expectedStatus: '200-299', keyword: 'Healthy', sslExpiryDays: 14, ignoreTls: false }, sim: 'healthy:42', hostId: 'atlas', isPublic: true },
+  { name: 'Home Assistant', type: 'http', config: { url: 'http://10.0.0.22:8123/', method: 'GET', expectedStatus: '200-299', keyword: '', sslExpiryDays: 14, ignoreTls: false }, sim: 'healthy:28', hostId: 'tiny-01', isPublic: true },
+  { name: 'Pi-hole DNS', type: 'dns', config: { hostname: 'pihole.lab.home', recordType: 'A', server: '10.0.0.21', expected: '' }, sim: 'dns:6', hostId: 'pi-witness', isPublic: true },
+  { name: 'NAS SMB', type: 'tcp', config: { host: '10.0.0.30', port: 445 }, sim: 'healthy:3', hostId: 'vault', isPublic: false },
+  { name: 'Nextcloud', type: 'http', config: { url: 'https://cloud.lab.home/status.php', method: 'GET', expectedStatus: '200-299', keyword: '"installed":true', sslExpiryDays: 14, ignoreTls: false }, sim: 'slow:640', hostId: 'vault', isPublic: true },
+  { name: 'MinIO S3', type: 'tcp', config: { host: '10.0.0.31', port: 9000 }, sim: 'down:0', hostId: 'atlas', isPublic: false, downSinceH: 3 },
+  { name: 'Gateway', type: 'ping', config: { host: '10.0.0.1' }, sim: 'healthy:1.4', hostId: null, isPublic: true },
+  { name: 'Vaultwarden', type: 'docker', config: { container: 'vaultwarden' }, sim: 'healthy:4', hostId: 'tiny-01', isPublic: false },
+];
+
+/** Seeds the demo homelab once. Safe to call on every start. */
+export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
+  writeSampleFiles(storageRoot);
+  if (getSetting(db, 'demoSeeded')) return;
+  ensureSecret(db, 'sessionSecret');
+  ensureSecret(db, 'ingestToken');
+
+  db.insert(racks).values({ id: 'rack-a', name: 'Rack A', width: '19', units: 12 }).onConflictDoNothing().run();
+  const rand = prng(42);
+  for (const h of DEMO_HOSTS) {
+    db.insert(hosts)
+      .values({ id: h.id, name: h.name, archetype: h.archetype, model: h.model, source: 'demo', os: h.os, arch: h.arch, ip: h.ip, rackId: h.rackU ? 'rack-a' : null, rackU: h.rackU ?? null, createdAt: now - 40 * DAY })
+      .onConflictDoNothing()
+      .run();
+    for (let t = now - 30 * 60_000; t <= now; t += 15_000) {
+      upsertTelemetry(db, { hostId: h.id, name: h.name, archetype: h.archetype, model: h.model, os: h.os, arch: h.arch, ip: h.ip, telemetry: telemetryFor(h, rand, Math.sin(t / 300_000) * 4) }, 'demo', t);
+    }
+  }
+
+  const maintPast = { title: 'NAS firmware update', startsAt: now - 2 * DAY - 3600_000, endsAt: now - 2 * DAY, ids: [] as number[] };
+  const step = 5 * 60_000;
+
+  const insertBeat = db.$client.prepare('INSERT INTO heartbeats (monitor_id, ts, status, latency_ms, message) VALUES (?, ?, ?, ?, ?)');
+  db.transaction((tx) => {
+    const channel = tx
+      .insert(channels)
+      .values({ name: 'Phone (ntfy)', type: 'ntfy', config: JSON.stringify({ serverUrl: 'https://ntfy.sh', topic: 'labpal-demo', token: '' }), enabled: true, createdAt: now - 30 * DAY })
+      .returning()
+      .get();
+
+    for (const dm of DEMO_MONITORS) {
+      const m = tx
+        .insert(monitors)
+        .values({ name: dm.name, type: dm.type, config: JSON.stringify(dm.config), intervalSec: 60, timeoutMs: 5000, retries: 2, hostId: dm.hostId, isPublic: dm.isPublic, enabled: true, sim: dm.sim, createdAt: now - 31 * DAY })
+        .returning()
+        .get();
+      tx.insert(monitorChannels).values({ monitorId: m.id, channelId: channel.id }).run();
+      if (dm.hostId === 'vault') maintPast.ids.push(m.id);
+
+      let state: MonitorState = { status: 'pending', failCount: 0 };
+      let openIncident: number | null = null;
+      let last: { latencyMs: number | null; message: string } = { latencyMs: null, message: '' };
+      const windows = [{ startsAt: maintPast.startsAt, endsAt: maintPast.endsAt, monitorIds: dm.hostId === 'vault' ? [m.id] : [-1] }];
+      for (let ts = now - 30 * DAY; ts <= now; ts += step) {
+        const downNow = dm.downSinceH !== undefined && ts >= now - dm.downSinceH * 3600_000;
+        const profile = dm.downSinceH !== undefined && !downNow ? 'healthy:12' : dm.sim;
+        const r = simulateCheck(profile, ts, rand);
+        const res = applyCheck(state, r.ok, 2, inMaintenance(windows, m.id, ts));
+        insertBeat.run(m.id, ts, res.beat, r.latencyMs, res.beat === 'maintenance' ? 'Maintenance window' : r.message);
+        if (res.transition === 'down') {
+          openIncident = tx.insert(incidents).values({ monitorId: m.id, startedAt: ts, cause: r.message }).returning().get().id;
+        } else if (res.transition === 'up' && openIncident) {
+          tx.update(incidents).set({ resolvedAt: ts }).where(eq(incidents.id, openIncident)).run();
+          openIncident = null;
+        }
+        state = res.next;
+        last = { latencyMs: r.latencyMs, message: r.message };
+      }
+      tx.update(monitors).set({ status: state.status, failCount: state.failCount, lastCheckAt: now, lastLatencyMs: last.latencyMs, lastMessage: last.message }).where(eq(monitors.id, m.id)).run();
+    }
+
+    tx.insert(maintenance).values({ title: maintPast.title, startsAt: maintPast.startsAt, endsAt: maintPast.endsAt, monitorIds: JSON.stringify(maintPast.ids), createdAt: now - 3 * DAY }).run();
+    const tomorrow = Math.ceil(now / 3600_000) * 3600_000 + DAY;
+    tx.insert(maintenance).values({ title: 'Rack A UPS battery swap', startsAt: tomorrow, endsAt: tomorrow + 2 * 3600_000, monitorIds: '[]', createdAt: now }).run();
+
+    const ev: [number, 'info' | 'warn' | 'error', 'system' | 'docker' | 'auth' | 'files' | 'agent', string][] = [
+      [now - 6 * 3600_000, 'info', 'docker', 'Container immich-ml stopped (exit 137)'],
+      [now - 5 * 3600_000, 'warn', 'system', 'atlas CPU temperature 81 °C'],
+      [now - 4 * 3600_000, 'info', 'agent', 'pi-witness reporting from 10.0.0.21'],
+      [now - 2 * 3600_000, 'info', 'files', 'Uploaded Manuals/ups-runbook.pdf'],
+    ];
+    for (const [ts, level, source, message] of ev) tx.insert(events).values({ ts, level, source, message }).run();
+  });
+
+  setSetting(db, 'setupComplete', true);
+  setSetting(db, 'statusTitle', 'Homelab status');
+  setSetting(db, 'demoSeeded', true);
+}
