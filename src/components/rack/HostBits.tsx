@@ -1,7 +1,7 @@
 'use client';
 import type { HostView } from '@/lib/types';
 import { archetypeInfo } from '@/lib/types';
-import { bytes, pct, rate } from '@/lib/format';
+import { pct, rate } from '@/lib/format';
 import { StatusLabel } from '../ui';
 
 export function hostLine(h: HostView) {
@@ -52,10 +52,4 @@ export function CardGrid({ hosts, selectedId, onSelect }: { hosts: HostView[]; s
       ))}
     </div>
   );
-}
-
-export function memParts(h: HostView) {
-  const t = h.telemetry;
-  if (!t) return { used: ['—', ''] as [string, string], total: '—' };
-  return { used: bytes(t.memUsed), total: bytes(t.memTotal).join(' ') };
 }

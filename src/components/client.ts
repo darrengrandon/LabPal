@@ -133,3 +133,17 @@ export async function signOut() {
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
   window.location.replace('/login');
 }
+
+/** Copy to the clipboard with a status line for a Notice: "<what> copied." or how to recover. */
+export function useCopy() {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = useCallback(async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(`${what} copied.`);
+    } catch {
+      setCopied('Copy failed: select the text manually.');
+    }
+  }, []);
+  return { copied, copy };
+}

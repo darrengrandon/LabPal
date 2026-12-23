@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { MonitorView, MonitorType } from '@/lib/types';
 import { ago, duration, ms, pct } from '@/lib/format';
-import { apiFetch, useHydrated, usePoll, useNow } from '../client';
+import { apiFetch, useCopy, useHydrated, usePoll, useNow } from '../client';
 import { LocalTime } from '../LocalTime';
 import { ConfirmDialog, Empty, Notice, Stat, StatusLabel, TableWrap } from '../ui';
 import { Beats, LineChart } from '../charts';
@@ -221,20 +221,12 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
 /** Embeddable uptime / status badges for a public monitor (README, wiki, dashboard). */
 function BadgeSection({ id, name }: { id: number; name: string }) {
   const hydrated = useHydrated();
-  const [copied, setCopied] = useState<string | null>(null);
+  const { copied, copy } = useCopy();
   const origin = hydrated ? window.location.origin : '';
   const styles = [
     { key: 'uptime', label: 'Uptime, 30 days', path: `/api/badge/${id}` },
     { key: 'status', label: 'Current status', path: `/api/badge/${id}?style=status` },
   ];
-  const copy = async (text: string, what: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(`${what} copied.`);
-    } catch {
-      setCopied('Copy failed: select the text manually.');
-    }
-  };
   return (
     <section className="panel" aria-labelledby="badge-h">
       <div className="panel-head">

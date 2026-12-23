@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import { bounded } from '@/lib/timeout';
 import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
@@ -9,7 +10,7 @@ import { readStorage } from './storage';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
 type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic'>;
-const g = globalThis as unknown as { __labpalStatic?: Static; __labpalHw?: StaticHw };
+const slot = shared('hostFacts', (): { info?: Static; hw?: StaticHw } => ({}));
 
 /** Per-call budgets: a hung mount or sensor must not stall telemetry (see tests/telemetry-timeouts). */
 const SOURCE_MS = 5000;
@@ -19,7 +20,7 @@ const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /** CPU, memory and NIC facts that do not change while running; read once. */
 async function staticHardware(): Promise<StaticHw> {
-  if (g.__labpalHw) return g.__labpalHw;
+  if (slot.hw) return slot.hw;
   const [cpu, layout, ifaces] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null)]);
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const modules = layout.filter((m) => m.size > 0);
@@ -36,7 +37,7 @@ async function staticHardware(): Promise<StaticHw> {
     };
   if (modules.length) hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length };
   if (iface && 'iface' in iface) hw.nic = { iface: iface.iface.slice(0, 32), mbps: typeof iface.speed === 'number' && iface.speed > 0 ? iface.speed : null };
-  if (cpu) g.__labpalHw = hw; // a timed-out read is retried next time
+  if (cpu) slot.hw = hw; // a timed-out read is retried next time
   return hw;
 }
 
@@ -51,7 +52,7 @@ async function hardware(): Promise<HardwareTelemetry> {
 }
 
 async function staticInfo(): Promise<Static> {
-  if (g.__labpalStatic) return g.__labpalStatic;
+  if (slot.info) return slot.info;
   const [sysR, chassisR, osR, cpuR, ifaces] = await Promise.all([
     bounded(si.system(), SOURCE_MS, null),
     bounded(si.chassis(), SOURCE_MS, null),
@@ -75,7 +76,7 @@ async function staticInfo(): Promise<Static> {
     arch: os.arch || process.arch,
     ip: (iface && 'ip4' in iface ? iface.ip4 : '') || '',
   };
-  if (osR) g.__labpalStatic = info; // without the hostname, try again next time
+  if (osR) slot.info = info; // without the hostname, try again next time
   return info;
 }
 

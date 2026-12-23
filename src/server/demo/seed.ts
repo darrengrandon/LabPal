@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import type { DB } from '../db';
 import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, racks } from '../db/schema';
 import { getSetting, setSetting, ensureSecret } from '../db/settings';
@@ -45,8 +46,7 @@ export const DEMO_HOSTS: DemoHost[] = [
 ];
 
 const walk = () => {
-  const g = globalThis as unknown as { __labpalDemoWalk?: Record<string, number> };
-  return (g.__labpalDemoWalk ??= {});
+  return shared('demoWalk', (): Record<string, number> => ({}));
 };
 
 function telemetryFor(h: DemoHost, rand: () => number, drift = 0): Telemetry {

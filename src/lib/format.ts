@@ -72,7 +72,3 @@ export function toLocalInput(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-export function meterLevel(p: number): 'ok' | 'high' | 'crit' {
-  return p >= 90 ? 'crit' : p >= 75 ? 'high' : 'ok';
-}

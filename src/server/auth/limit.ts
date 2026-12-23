@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import net from 'node:net';
 import { env } from '../env';
 
@@ -117,9 +118,9 @@ export class Limiter {
 }
 
 /** Process-wide named limiters (route bundles share them through globalThis). */
-const g = globalThis as unknown as { __labpalLimiters?: Map<string, Limiter> };
+const limiters = shared('limiters', () => new Map<string, Limiter>());
 export function limiter(name: string, rule: LimitRule): Limiter {
-  const all = (g.__labpalLimiters ??= new Map());
+  const all = limiters;
   let l = all.get(name);
   if (!l) {
     l = new Limiter(rule);

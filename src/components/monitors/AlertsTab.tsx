@@ -7,14 +7,17 @@ import { IconBell, IconPlus, IconTrash } from '../icons';
 type ChannelType = 'discord' | 'slack' | 'telegram' | 'ntfy' | 'webhook';
 type Channel = { id: number; name: string; type: ChannelType; enabled: boolean; config: Record<string, string> };
 
-const TYPES: { id: ChannelType; label: string; fields: { key: string; label: string; placeholder?: string; type?: string; optional?: boolean }[] }[] = [
-  { id: 'discord', label: 'Discord', fields: [{ key: 'webhookUrl', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…' }] },
-  { id: 'slack', label: 'Slack', fields: [{ key: 'webhookUrl', label: 'Incoming webhook URL', placeholder: 'https://hooks.slack.com/services/…' }] },
-  { id: 'telegram', label: 'Telegram', fields: [{ key: 'botToken', label: 'Bot token', placeholder: '123456:ABC-xyz', type: 'password' }, { key: 'chatId', label: 'Chat id', placeholder: '-1001234567890' }] },
-  { id: 'ntfy', label: 'ntfy', fields: [{ key: 'serverUrl', label: 'Server', placeholder: 'https://ntfy.sh' }, { key: 'topic', label: 'Topic', placeholder: 'homelab-alerts' }, { key: 'token', label: 'Access token', type: 'password', optional: true }] },
-  { id: 'webhook', label: 'Webhook', fields: [{ key: 'url', label: 'URL (receives JSON POST)', placeholder: 'https://example.lan/hook' }] },
-];
-const typeLabel = (t: ChannelType) => TYPES.find((x) => x.id === t)?.label ?? t;
+type ChannelSpec = { label: string; fields: { key: string; label: string; placeholder?: string; type?: string; optional?: boolean }[] };
+/** Every channel type, in menu order. A record, so a new type must be added here. */
+const SPECS: Record<ChannelType, ChannelSpec> = {
+  discord: { label: 'Discord', fields: [{ key: 'webhookUrl', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…' }] },
+  slack: { label: 'Slack', fields: [{ key: 'webhookUrl', label: 'Incoming webhook URL', placeholder: 'https://hooks.slack.com/services/…' }] },
+  telegram: { label: 'Telegram', fields: [{ key: 'botToken', label: 'Bot token', placeholder: '123456:ABC-xyz', type: 'password' }, { key: 'chatId', label: 'Chat id', placeholder: '-1001234567890' }] },
+  ntfy: { label: 'ntfy', fields: [{ key: 'serverUrl', label: 'Server', placeholder: 'https://ntfy.sh' }, { key: 'topic', label: 'Topic', placeholder: 'homelab-alerts' }, { key: 'token', label: 'Access token', type: 'password', optional: true }] },
+  webhook: { label: 'Webhook', fields: [{ key: 'url', label: 'URL (receives JSON POST)', placeholder: 'https://example.lan/hook' }] },
+};
+const TYPES = (Object.keys(SPECS) as ChannelType[]).map((id) => ({ id, ...SPECS[id] }));
+const typeLabel = (t: ChannelType) => SPECS[t]?.label ?? t;
 
 export function AlertsTab() {
   const { data, error, loading, refresh } = usePoll<{ channels: Channel[] }>('/api/channels', 60_000);
@@ -134,7 +137,7 @@ function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClose: () 
       setFields({});
     }
   }
-  const spec = TYPES.find((t) => t.id === type)!;
+  const spec = SPECS[type];
   const payload = () => ({ type, name: name || spec.label, enabled: true, config: Object.fromEntries(Object.entries(cfg).filter(([k, val]) => val.trim() !== '' && spec.fields.some((f) => f.key === k))) });
 
   async function send(path: string, okText: string) {

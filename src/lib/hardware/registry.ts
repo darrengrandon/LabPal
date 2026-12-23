@@ -229,12 +229,6 @@ const CLASS: Record<Archetype, HardwareProfile> = {
   switch: { ...UNIFI_SERIES, id: 'switch-generic', name: 'Network switch', vendor: '', series: null, parts: SWITCH_PARTS('Web UI or CLI') },
 };
 
-/** Extra component profiles used inside assemblies when telemetry reports them. */
-export const COMPONENTS = {
-  gpu: { id: 'gpu-generic', kind: 'gpu', label: 'Graphics card', specs: [['Slot', 'PCIe ×16']] },
-  psu: psu(1, 'ATX'),
-} satisfies Record<string, PartDef>;
-
 type Rule = { test: RegExp; profile: HardwareProfile | ((a: Archetype) => HardwareProfile) };
 
 const EXACT: Rule[] = [

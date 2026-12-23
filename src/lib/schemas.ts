@@ -86,7 +86,6 @@ export const channelInput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ntfy'), config: channelConfigs.ntfy }),
   z.object({ type: z.literal('webhook'), config: channelConfigs.webhook }),
 ]).and(z.object({ name: z.string().trim().min(1).max(80), enabled: z.boolean().default(true) }));
-export type ChannelInput = z.infer<typeof channelInput>;
 
 export const maintenanceInput = z
   .object({

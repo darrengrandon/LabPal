@@ -1,7 +1,8 @@
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { toPage, type Cursor } from '@/lib/cursor';
 import type { DB } from './db';
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { channels, events, heartbeatHours, heartbeats, hostMetrics, hosts, incidents, maintenance, monitorChannels, monitors, racks, type Monitor } from './db/schema';
 
 type EventRow = typeof events.$inferSelect;
@@ -130,6 +131,11 @@ export function monitorDetail(db: DB, id: number, now = Date.now()) {
   return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, latency, incidents: inc, channelIds, now };
 }
 
+/** Keyset condition: rows after the cursor in (ts, id) descending order. */
+function olderThan(ts: SQLiteColumn, id: SQLiteColumn, c: Cursor): SQL {
+  return sql`(${ts} < ${c.ts} or (${ts} = ${c.ts} and ${id} < ${c.id}))`;
+}
+
 /** Newest-first incidents, one page at a time (see `@/lib/cursor`). */
 export function listIncidents(db: DB, opts: { limit?: number; before?: Cursor | null } = {}) {
   const limit = opts.limit ?? 100;
@@ -146,7 +152,7 @@ export function listIncidents(db: DB, opts: { limit?: number; before?: Cursor | 
     })
     .from(incidents)
     .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
-    .where(c ? or(lt(incidents.startedAt, c.ts), and(eq(incidents.startedAt, c.ts), lt(incidents.id, c.id))) : undefined)
+    .where(c ? olderThan(incidents.startedAt, incidents.id, c) : undefined)
     .orderBy(desc(incidents.startedAt), desc(incidents.id))
     .limit(limit + 1)
     .all();
@@ -160,7 +166,7 @@ export function listEvents(db: DB, opts: { source?: EventRow['source']; level?: 
   const where: SQL[] = [];
   if (opts.source) where.push(eq(events.source, opts.source));
   if (opts.level) where.push(eq(events.level, opts.level));
-  if (c) where.push(or(lt(events.ts, c.ts), and(eq(events.ts, c.ts), lt(events.id, c.id)))!);
+  if (c) where.push(olderThan(events.ts, events.id, c));
   const rows = db.select().from(events).where(where.length ? and(...where) : undefined).orderBy(desc(events.ts), desc(events.id)).limit(limit + 1).all();
   return toPage(rows, limit, (r) => ({ ts: r.ts, id: r.id }));
 }

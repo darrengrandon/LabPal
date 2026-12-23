@@ -770,3 +770,27 @@ Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
   which the test caught as a "leak", so they are out of the demo sweep.)
 - **Scans** never entering /proc, /sys, /dev and /run were already covered by `tests/scan.test.ts`
   (task 45); nothing to change.
+
+## M28 — Task 51: refactor
+
+No feature, route or schema change; behaviour is covered by the existing suites.
+- **Global singletons:** twelve `globalThis as unknown as {…}` casts became one typed
+  `shared(key, init)` in `src/server/global.ts` (runtime, DB, Docker, demo Docker, agent,
+  limiters, scans, storage, host facts, demo walk). The agent's `g.__labpalAgent!` assertion
+  went with it.
+- **Duplication:** the copy-to-clipboard handler (Settings agents, monitor badges) is now
+  `useCopy()` in `components/client.ts`; the keyset "older than (ts, id)" condition in the events
+  and incidents queries is one `olderThan()` that returns a definite `SQL` (the events copy needed
+  a `!`); the Docker client's private timeout helper uses `bounded` (task 50).
+- **Weak types:** channel specs in the alerts tab are a `Record<ChannelType, …>`, so the form's
+  `TYPES.find(…)!` is a plain lookup and a new channel type must be added there. Two casts
+  remain, each commented: Drizzle's transaction type (lacks `$client`) and Node's overloaded
+  `dns.lookup` type.
+- **Dead code:** `recentEvents`, `meterLevel`, `ChannelInput`, `COMPONENTS` and `memParts` had no
+  callers (scripted search over src, tests, e2e); removed.
+- **Long components:** `SettingsView` (429 lines) is now a 37-line page plus `HostsSection`,
+  `GeneralSection`, `AgentSection` and `PasswordSection` files and a shared `Settings` type;
+  `FilesView` (511) keeps the browser and moves its name, move and preview dialogs to
+  `files/dialogs.tsx` and the path helpers to `files/paths.ts`. Code moved verbatim.
+- Remaining `!` are index reads under `noUncheckedIndexedAccess` where the index is in range by
+  construction (loops, non-empty arrays); left as they are.

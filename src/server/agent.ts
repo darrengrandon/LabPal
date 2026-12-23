@@ -1,26 +1,26 @@
 import 'server-only';
 import { collectPayload } from './hosts/collector';
 import { env } from './env';
+import { shared } from './global';
 
 export type AgentState = { server: string; lastPushAt: number | null; lastOk: boolean | null; lastError: string | null; latencyMs: number | null };
-const g = globalThis as unknown as { __labpalAgent?: AgentState };
+const slot = shared('agent', (): { state?: AgentState } => ({}));
 
 export function agentState(): AgentState {
-  return g.__labpalAgent ?? { server: env().agentServer, lastPushAt: null, lastOk: null, lastError: null, latencyMs: null };
+  return slot.state ?? { server: env().agentServer, lastPushAt: null, lastOk: null, lastError: null, latencyMs: null };
 }
 
 /** AGENT_MODE: push local telemetry to the main instance and report round-trip latency (witness). */
 export function startAgent() {
   const e = env();
-  g.__labpalAgent = agentState();
+  const s = (slot.state = agentState());
   if (!e.agentServer || !e.agentToken) {
-    g.__labpalAgent.lastError = 'Set LABPAL_SERVER and LABPAL_TOKEN';
+    s.lastError = 'Set LABPAL_SERVER and LABPAL_TOKEN';
     console.warn('[labpal agent] LABPAL_SERVER and LABPAL_TOKEN are required');
     return;
   }
   const url = new URL('/api/ingest', e.agentServer).toString();
   const push = async () => {
-    const s = g.__labpalAgent!;
     try {
       const payload = await collectPayload();
       const start = performance.now();

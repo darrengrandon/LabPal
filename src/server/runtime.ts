@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import { eq, lt } from 'drizzle-orm';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -16,10 +17,10 @@ import { seedDemo, tickDemoHosts } from './demo/seed';
 import { DAY } from './monitor/uptime';
 
 type Runtime = { scheduler: Scheduler; started: number };
-const g = globalThis as unknown as { __labpalRuntime?: Runtime };
+const slot = shared('runtime', (): { rt?: Runtime } => ({}));
 
 export function getScheduler(): Scheduler | null {
-  return g.__labpalRuntime?.scheduler ?? null;
+  return slot.rt?.scheduler ?? null;
 }
 
 export function uploads() {
@@ -29,11 +30,11 @@ export function uploads() {
 }
 
 export async function startBackground() {
-  if (g.__labpalRuntime) return;
+  if (slot.rt) return;
   const e = env();
   if (e.agent) {
     startAgent();
-    g.__labpalRuntime = { scheduler: new Scheduler({ load: () => [], run: async () => {} }), started: Date.now() };
+    slot.rt = { scheduler: new Scheduler({ load: () => [], run: async () => {} }), started: Date.now() };
     return;
   }
   const db = getDb();
@@ -48,7 +49,7 @@ export async function startBackground() {
     },
     onError: (id, err) => logEvent(db, 'error', 'monitor', `Check ${id} crashed: ${(err as Error).message}`),
   });
-  g.__labpalRuntime = { scheduler, started: Date.now() };
+  slot.rt = { scheduler, started: Date.now() };
   scheduler.start();
   logEvent(db, 'info', 'system', `LabPal started${e.demo ? ' in demo mode' : ''}`);
 

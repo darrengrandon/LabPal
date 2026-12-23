@@ -123,7 +123,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 50. Storage hardening: drive serials masked in UI and absent from public routes (test);
       folder scans never enter /proc, /sys, /dev, /run (test); per-call timeouts around
       systeminformation/df/lsblk/smartctl so a hung NFS/SMB mount cannot stall telemetry.
-- [ ] 51. Refactor: dead code and unused exports, duplication, long components, weak types
+- [x] 51. Refactor: dead code and unused exports, duplication, long components, weak types
       (`any`, `as unknown as`, needless `!`); no feature, route or schema changes; tokens test
       green.
 - [ ] 52. Edge cases: 0 devices / monitors / drives, empty STORAGE_ROOT, no Docker socket, no

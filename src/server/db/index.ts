@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -9,7 +10,7 @@ import { env } from '../env';
 
 export type DB = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
-const g = globalThis as unknown as { __labpalDb?: { db: DB; sqlite: Database.Database; file: string } };
+const slot = shared('db', (): { open?: { db: DB; sqlite: Database.Database; file: string } } => ({}));
 
 export function migrationsFolder() {
   const candidates = [path.join(process.cwd(), 'drizzle'), path.join(__dirname, '../../../drizzle')];
@@ -33,10 +34,10 @@ export function openDb(file: string): { db: DB; sqlite: Database.Database } {
 /** Process-wide database handle shared across Next bundles via globalThis. */
 export function getDb(): DB {
   const file = path.join(env().dataDir, 'labpal.db');
-  if (!g.__labpalDb || g.__labpalDb.file !== file) {
-    g.__labpalDb = { ...openDb(file), file };
+  if (!slot.open || slot.open.file !== file) {
+    slot.open = { ...openDb(file), file };
   }
-  return g.__labpalDb.db;
+  return slot.open.db;
 }
 
 export { schema };

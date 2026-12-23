@@ -132,6 +132,7 @@ export function importConfig(db: DB, raw: unknown, opts: { dryRun?: boolean; sou
   };
   try {
     db.transaction((tx) => {
+      // Drizzle's transaction type lacks `$client`; the query API the helpers use is the same.
       const t = tx as unknown as DB;
       // Channels: ref → id (new or existing with the same name and type).
       const chanIds = new Map<string, number>();

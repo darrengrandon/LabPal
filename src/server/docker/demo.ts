@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import type { ContainerView } from '@/lib/types';
 import type { ContainerAction, DockerProvider } from './types';
 
@@ -26,11 +27,12 @@ const logTemplates = [
   'connection from 10.0.0.42 accepted',
 ];
 
+const slot = shared('demoDocker', (): { containers?: DemoContainer[] } => ({}));
+
 function state() {
-  const g = globalThis as unknown as { __labpalDemoDocker?: DemoContainer[] };
-  if (!g.__labpalDemoDocker) {
+  if (!slot.containers) {
     const now = Date.now();
-    g.__labpalDemoDocker = seed.map(([name, image, cpu, mem, ports, health], i) => {
+    slot.containers = seed.map(([name, image, cpu, mem, ports, health], i) => {
       const running = name !== 'immich-ml';
       return {
         id: (0xabc000 + i * 4099).toString(16).padStart(12, '0'),
@@ -49,7 +51,7 @@ function state() {
       };
     });
   }
-  return g.__labpalDemoDocker;
+  return slot.containers;
 }
 
 export class DemoDocker implements DockerProvider {
@@ -88,8 +90,7 @@ export class DemoDocker implements DockerProvider {
   async prune() {
     const s = state();
     const stopped = s.filter((c) => c.state === 'exited');
-    const g = globalThis as unknown as { __labpalDemoDocker?: DemoContainer[] };
-    g.__labpalDemoDocker = s.filter((c) => c.state !== 'exited');
+    slot.containers = s.filter((c) => c.state !== 'exited');
     return { deleted: stopped.length, reclaimed: stopped.length * 312 * MB };
   }
   async logs(id: string, tail: number, onLine: (l: string, s: 'out' | 'err') => void, signal: AbortSignal) {

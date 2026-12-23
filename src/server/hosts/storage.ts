@@ -1,4 +1,5 @@
 import 'server-only';
+import { shared } from '@/server/global';
 import { bounded } from '@/lib/timeout';
 import { readFile } from 'node:fs/promises';
 import * as si from 'systeminformation';
@@ -8,7 +9,7 @@ import { env } from '../env';
 import { latestScans } from './scan';
 
 const TTL = 5 * 60_000;
-const g = globalThis as unknown as { __labpalStorage?: { at: number; report: StorageReport }; __labpalStorageRefresh?: Promise<StorageReport> };
+const slot = shared('storage', (): { cached?: { at: number; report: StorageReport }; refresh?: Promise<StorageReport> } => ({}));
 
 const clip = <T,>(xs: T[], n: number) => xs.slice(0, n);
 
@@ -51,15 +52,15 @@ export async function readStorage(now = Date.now()): Promise<StorageReport> {
 }
 
 async function layout(now: number): Promise<StorageReport> {
-  const c = g.__labpalStorage;
+  const c = slot.cached;
   if (c && now - c.at < TTL) return c.report;
-  g.__labpalStorageRefresh ??= collect()
+  slot.refresh ??= collect()
     .then((report) => {
-      g.__labpalStorage = { at: Date.now(), report };
+      slot.cached = { at: Date.now(), report };
       return report;
     })
     .finally(() => {
-      g.__labpalStorageRefresh = undefined;
+      slot.refresh = undefined;
     });
-  return c ? c.report : g.__labpalStorageRefresh;
+  return c ? c.report : slot.refresh;
 }
