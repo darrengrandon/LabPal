@@ -687,3 +687,30 @@ Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
   never renewed); `tests/boundaries.test.ts` gains a scan for `==`/`!=` on anything named
   token / secret / hash / mac / password / signature in server code and API routes (none); E2E
   checks the real Set-Cookie attributes.
+
+## M25 — Task 48: file hub at the route level
+
+- `tests/files-routes.test.ts` calls every files handler (raw, list, search, op, upload
+  init / chunk / complete) as Next does, in demo mode against a temp root, with 29 hostile paths
+  (plain, backslash, single and double percent-encoded `../`, NUL, escaping / dangling / looping
+  symlinks, absolute paths, unicode, over-long names and paths) in every position (path, name,
+  dest, upload dir and name). Everything outside the root is hashed before and after: unchanged,
+  and nothing created where the dangling links point. Reads never return the outside secret.
+  The task 32 jail held everywhere: no new escape.
+- **Bug: an upload completing across filesystems wrote through a symlink.** With the temp dir
+  on another filesystem (EXDEV), `copyFile` onto an existing in-root symlink overwrote the file
+  the link pointed to (test first: `original.txt` changed). **Also:** completion checked for
+  the name, then renamed: a file appearing in between was clobbered. Now: no-clobber completion
+  is `link()` (atomic, EEXIST → 409), overwrite is `rename()` (replaces the entry itself), and
+  the EXDEV fallback removes the entry and copies with `COPYFILE_EXCL`. A folder at the name is a
+  409. Tests: EXDEV through a link, a name appearing after init on both paths, racing uploads.
+- **Serving policy** (`servePolicy` / `isScriptCapable` in `lib/filekind.ts`): HTML, SVG, JS, XML,
+  XSL, MHTML, WASM and similar always go out as `attachment`, even for previews, with
+  `sandbox; default-src 'none'`; unknown types too. Inline stays for images, media, PDF and
+  plain text (text sandboxed). SVG keeps `image/svg+xml` so `<img>` previews work (no script runs
+  in an image); opened directly it downloads.
+- **Reads open the real file with `O_NOFOLLOW`** (`openInside` in the jail) and check the opened
+  file is still what the real path names (device + inode); the route streams from that handle.
+  A symlink swapped in after the check fails instead of being followed. Swapping a parent
+  folder between check and open stays possible for someone with shell access to the storage
+  folder (Node has no `openat2`/`RESOLVE_BENEATH`); noted in SECURITY.md.

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cleanName, cleanRel, resolveSafe } from '@/server/files/jail';
+import { cleanName, cleanRel, openInside, resolveSafe } from '@/server/files/jail';
 import { listDir, move, remove, rename, mkdir, search } from '@/server/files/ops';
 import { Uploads } from '@/server/files/uploads';
 
@@ -99,6 +99,14 @@ describe('path jail', () => {
       expect(real === realRoot || real.startsWith(realRoot + path.sep), p).toBe(true);
     }
     expect(accepted).toBeGreaterThan(300); // the fuzz really exercises accepted paths too
+  });
+
+  it('openInside opens the real file and refuses escapes, dangling links and folders-as-links', async () => {
+    const o = await openInside(root, 'inside-link/b/file.txt');
+    expect(o.real).toBe(path.join(fs.realpathSync(root), 'a/b/file.txt'));
+    expect((await o.handle.readFile()).toString()).toBe('hi');
+    await o.handle.close();
+    for (const p of ['escape-link', 'escape-dir/secret.txt', 'dangle', 'loop-a', '../secret.txt']) await expect(openInside(root, p), p).rejects.toThrow();
   });
 
   it('allows symlinks that stay inside', () => {

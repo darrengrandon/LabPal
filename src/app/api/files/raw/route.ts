@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { api, HttpError } from '@/server/api';
-import { resolveSafe } from '@/server/files/jail';
+import { JailError, openInside, resolveSafe } from '@/server/files/jail';
 import { storageRoot } from '@/server/files/root';
-import { fileKind, mimeFor } from '@/lib/filekind';
+import { fileKind, isScriptCapable, mimeFor, servePolicy } from '@/lib/filekind';
 
 function disposition(type: 'inline' | 'attachment', name: string) {
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
@@ -15,11 +14,18 @@ function disposition(type: 'inline' | 'attachment', name: string) {
 export const GET = api(async (req) => {
   const sp = new URL(req.url).searchParams;
   const abs = resolveSafe(storageRoot(), sp.get('path') ?? '');
-  const st = await fs.promises.stat(abs).catch(() => null);
-  if (!st || !st.isFile()) throw new HttpError(404, 'File not found');
+  const opened = await openInside(storageRoot(), sp.get('path') ?? '').catch((e: unknown) => {
+    if (e instanceof JailError) throw e;
+    return null;
+  });
+  if (!opened || !opened.stat.isFile()) {
+    await opened?.handle.close();
+    throw new HttpError(404, 'File not found');
+  }
+  const { handle, stat: st } = opened;
   const name = path.basename(abs);
   const kind = fileKind(name);
-  const download = sp.get('download') === '1';
+  const download = sp.get('download') === '1' || servePolicy(name) === 'attachment';
   const mime = mimeFor(name);
   const headers: Record<string, string> = {
     'content-type': mime,
@@ -28,8 +34,9 @@ export const GET = api(async (req) => {
     'x-content-type-options': 'nosniff',
     'content-disposition': disposition(download ? 'attachment' : 'inline', name),
   };
-  // Script-capable formats (svg) may only run in a sandbox; pdf/media keep their native viewers.
-  if (!download && !['pdf', 'video', 'audio'].includes(kind)) headers['content-security-policy'] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+  // Everything but pdf/media (which keep their native viewers) is sandboxed: no script, no
+  // same-origin access, even if a browser ignored the attachment.
+  if (!['pdf', 'video', 'audio'].includes(kind) || isScriptCapable(name)) headers['content-security-policy'] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
 
   let start = 0;
   let end = st.size - 1;
@@ -37,19 +44,28 @@ export const GET = api(async (req) => {
   const range = req.headers.get('range');
   if (range && st.size > 0) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(range);
-    if (!m || (m[1] === '' && m[2] === '')) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${st.size}` } });
+    if (!m || (m[1] === '' && m[2] === '')) {
+      await handle.close();
+      return new Response(null, { status: 416, headers: { 'content-range': `bytes */${st.size}` } });
+    }
     if (m[1] === '') start = Math.max(0, st.size - Number(m[2]));
     else {
       start = Number(m[1]);
       end = m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
     }
-    if (start > end || start >= st.size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${st.size}` } });
+    if (start > end || start >= st.size) {
+      await handle.close();
+      return new Response(null, { status: 416, headers: { 'content-range': `bytes */${st.size}` } });
+    }
     status = 206;
     headers['content-range'] = `bytes ${start}-${end}/${st.size}`;
   }
   headers['content-length'] = String(st.size === 0 ? 0 : end - start + 1);
-  if (st.size === 0) return new Response(null, { status: 200, headers });
-  const stream = fs.createReadStream(abs, { start, end });
+  if (st.size === 0) {
+    await handle.close();
+    return new Response(null, { status: 200, headers });
+  }
+  const stream = handle.createReadStream({ start, end }); // closes the handle when done
   req.signal.addEventListener('abort', () => stream.destroy(), { once: true });
   return new Response(Readable.toWeb(stream) as ReadableStream, { status, headers });
 });

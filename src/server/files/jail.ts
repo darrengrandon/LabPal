@@ -77,6 +77,27 @@ export function resolveSafe(root: string, rel: string): string {
   return abs;
 }
 
+/**
+ * Opens a file inside the root for reading. The real path is opened with O_NOFOLLOW, and the
+ * opened file must still be what that path names afterwards (same device and inode), so a
+ * symlink swapped in after the check is refused rather than followed.
+ */
+export async function openInside(root: string, rel: string): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string }> {
+  const realRoot = fs.realpathSync(root);
+  const real = fs.realpathSync(resolveSafe(root, rel));
+  if (!isInside(realRoot, real)) throw new JailError('Path escapes storage root');
+  const handle = await fs.promises.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try {
+    const stat = await handle.stat();
+    const named = fs.statSync(real, { throwIfNoEntry: false });
+    if (!named || named.dev !== stat.dev || named.ino !== stat.ino || fs.realpathSync(real) !== real) throw new JailError('File changed while opening');
+    return { handle, stat, real };
+  } catch (e) {
+    await handle.close();
+    throw e;
+  }
+}
+
 /** Absolute path → relative posix path for the client. */
 export function toRel(root: string, abs: string): string {
   return path.relative(fs.realpathSync(root), abs).split(path.sep).join('/');

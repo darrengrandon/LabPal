@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fsp from 'node:fs/promises';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHUNK_SIZE, Uploads } from '@/server/files/uploads';
 
 let base: string;
@@ -69,5 +70,49 @@ describe('chunked upload', () => {
   it('handles empty files', async () => {
     const { id } = await up.init('in', 'empty.txt', 0);
     expect(await up.complete(id)).toEqual({ path: 'in/empty.txt', size: 0 });
+  });
+
+  it('across filesystems (EXDEV) an overwrite replaces a symlink at the target, never writes through it', async () => {
+    fs.writeFileSync(path.join(root, 'in/original.txt'), 'keep me');
+    fs.symlinkSync(path.join(root, 'in/original.txt'), path.join(root, 'in/link.txt'));
+    const { id } = await up.init('in', 'link.txt', 3, true);
+    await up.write(id, 0, Buffer.from('new'));
+    const rename = vi.spyOn(fsp, 'rename').mockRejectedValueOnce(Object.assign(new Error('cross-device'), { code: 'EXDEV' }));
+    try {
+      await up.complete(id, true);
+    } finally {
+      rename.mockRestore();
+    }
+    expect(fs.readFileSync(path.join(root, 'in/original.txt'), 'utf8')).toBe('keep me');
+    expect(fs.lstatSync(path.join(root, 'in/link.txt')).isSymbolicLink()).toBe(false);
+    expect(fs.readFileSync(path.join(root, 'in/link.txt'), 'utf8')).toBe('new');
+  });
+
+  it('a name that appears between the check and the move is not clobbered (EXDEV path too)', async () => {
+    for (const exdev of [false, true]) {
+      const name = `late-${exdev}.txt`;
+      const { id } = await up.init('in', name, 3);
+      await up.write(id, 0, Buffer.from('new'));
+      fs.writeFileSync(path.join(root, 'in', name), 'theirs'); // appears after init
+      const spies = exdev ? [vi.spyOn(fsp, 'link').mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'EXDEV' }))] : [];
+      // Skip the up-front check so the atomic step itself must refuse.
+      const lstat = vi.spyOn(fs, 'lstatSync').mockReturnValueOnce(undefined);
+      try {
+        await expect(up.complete(id)).rejects.toThrow(/exists/);
+      } finally {
+        lstat.mockRestore();
+        spies.forEach((s) => s.mockRestore());
+      }
+      expect(fs.readFileSync(path.join(root, 'in', name), 'utf8')).toBe('theirs');
+    }
+  });
+
+  it('two uploads racing for one name: one wins, the other is refused, no torn file', async () => {
+    const a = await up.init('in', 'race.txt', 4);
+    const b = await up.init('in', 'race.txt', 4);
+    await Promise.all([up.write(a.id, 0, Buffer.from('AAAA')), up.write(b.id, 0, Buffer.from('BBBB'))]);
+    const results = await Promise.allSettled([up.complete(a.id), up.complete(b.id)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(['AAAA', 'BBBB']).toContain(fs.readFileSync(path.join(root, 'in/race.txt'), 'utf8'));
   });
 });

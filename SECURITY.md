@@ -24,8 +24,12 @@ Please do not open a public issue. Include steps to reproduce and the affected v
 - **File hub** is confined to `STORAGE_ROOT`. Paths are resolved and checked, including symlinks
   that point outside and dangling or looping symlinks (refused: writing through one would create
   its target wherever it points). Names are limited to 255 bytes and paths to 4096, as on Linux.
-  User files are served with `nosniff`; HTML, SVG and scripts are sandboxed or sent as plain
-  text so they cannot run in LabPal's origin.
+  User files are served with `nosniff`; HTML, SVG, JavaScript, XML and other script-capable
+  types always download (`attachment`) under `sandbox; default-src 'none'`, so they cannot run
+  in LabPal's origin. Files are opened by their real path without following a final symlink,
+  and uploads complete atomically without overwriting through links. Limit: someone with shell
+  access to the storage folder could still swap a parent folder for a link between the check
+  and the open; LabPal itself never creates links.
 - **Checks** run `ping` without a shell after strict host validation. HTTP checks can reach any
   address the server can, by design: only admins can create monitors.
 - **Public surface:** `/status`, its RSS feed `/status/rss.xml` and the SVG badges

@@ -110,7 +110,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 47. Sessions: cookie flags test (HttpOnly, SameSite=Lax, Secure over HTTPS, Path, Max-Age);
       sliding renewal (re-issued after a day of use) with an absolute sign-in age cap; old tokens
       accepted until they expire; constant-time compare everywhere a secret is checked (test).
-- [ ] 48. File hub at the route level: every files endpoint fuzzed through its handler (encoded,
+- [x] 48. File hub at the route level: every files endpoint fuzzed through its handler (encoded,
       double-encoded `../`, NUL, backslash, dangling/looping/escaping symlinks, unicode); HTML,
       SVG, JS, XML and other script-capable types always sent as attachment with a strict CSP;
       the final path component opened without following symlinks.

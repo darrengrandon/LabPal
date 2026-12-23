@@ -69,12 +69,30 @@ export class Uploads {
     const have = (await fs.stat(part)).size;
     if (have !== meta.size) throw new FileOpError(`Incomplete upload: ${have} of ${meta.size} bytes`, 409);
     const target = resolveSafe(this.root, path.posix.join(meta.dirRel, meta.name));
-    if (!overwrite && fsSync.existsSync(target)) throw new FileOpError('A file with that name exists', 409);
+    const existing = fsSync.lstatSync(target, { throwIfNoEntry: false });
+    if (existing?.isDirectory()) throw new FileOpError('A folder with that name exists', 409);
+    if (!overwrite && existing) throw new FileOpError('A file with that name exists', 409);
+    const exists = () => new FileOpError('A file with that name exists', 409);
+    const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
     try {
-      await fs.rename(part, target);
+      // No-clobber is atomic: link() fails if the name appeared meanwhile; rename() replaces
+      // the entry itself (a symlink there is replaced, never written through).
+      if (overwrite) await fs.rename(part, target);
+      else {
+        await fs.link(part, target);
+        await fs.rm(part);
+      }
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-      await fs.copyFile(part, target);
+      if (code(e) === 'EEXIST') throw exists();
+      if (code(e) !== 'EXDEV') throw e;
+      // Temp dir on another filesystem: copy, never through an existing entry.
+      if (overwrite) await fs.rm(target, { force: true });
+      try {
+        await fs.copyFile(part, target, fsSync.constants.COPYFILE_EXCL);
+      } catch (e2) {
+        if (code(e2) === 'EEXIST') throw exists();
+        throw e2;
+      }
       await fs.rm(part);
     }
     await fs.rm(this.metaPath(id), { force: true });

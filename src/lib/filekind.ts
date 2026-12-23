@@ -34,3 +34,17 @@ export function mimeFor(name: string): string {
   if (k === 'code' || k === 'text') return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
+
+/** Types a browser could run as a page or script if it rendered them in LabPal's origin. */
+const SCRIPT_CAPABLE = new Set(['html', 'htm', 'xhtml', 'xht', 'shtml', 'mht', 'mhtml', 'hta', 'svg', 'svgz', 'xml', 'xsl', 'xslt', 'rdf', 'js', 'mjs', 'cjs', 'jsx', 'wasm', 'swf']);
+export const isScriptCapable = (name: string) => SCRIPT_CAPABLE.has(ext(name));
+
+/**
+ * How the file route sends a file. Inline only where the browser shows it safely: images
+ * (not SVG), media, PDF and plain text. Script-capable and unknown types always download.
+ */
+export function servePolicy(name: string): 'inline' | 'attachment' {
+  if (isScriptCapable(name)) return 'attachment';
+  const k = fileKind(name);
+  return k === 'image' || k === 'video' || k === 'audio' || k === 'pdf' || k === 'text' || k === 'code' ? 'inline' : 'attachment';
+}
