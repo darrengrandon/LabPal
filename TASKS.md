@@ -155,7 +155,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       feed at `/api/status/feed`.
 - [x] 57. Data retention setting (7 / 30 / 90 / 365 days) with an in-process prune job.
 - [x] 58. Notification audit log (time, monitor, channel, HTTP status / error) with Test Alert.
-- [ ] 59. Alert quiet hours (global and per monitor) and a re-notification interval.
+- [x] 59. Alert quiet hours (global and per monitor) and a re-notification interval.
 - [ ] 60. System Self-Check panel in Settings: SQLite write access, smartmontools, Docker socket,
       last scheduler tick, opt-in non-blocking update check against GitHub releases.
 - [ ] 61. Bare-metal `install.sh` + `labpal.service` (systemd) for Linux / Raspberry Pi.

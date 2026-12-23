@@ -9,18 +9,23 @@ export type AlertMessage = {
   target: string;
   detail: string;
   time: number;
+  /** A repeat while the monitor stays down (re-notification interval). */
+  reminder?: boolean;
+  /** Sent after quiet hours ended; the state changed while alerts were held. */
+  held?: boolean;
 };
 
 export type ChannelLike = { type: ChannelType; config: unknown; name: string };
 
 export function alertText(m: AlertMessage): { title: string; body: string } {
   const label = m.kind === 'down' ? 'DOWN' : m.kind === 'up' ? 'UP' : 'TEST';
-  const title = m.kind === 'test' ? 'LabPal test alert' : `[${label}] ${m.monitorName}`;
+  const still = m.kind === 'down' && m.reminder;
+  const title = m.kind === 'test' ? 'LabPal test alert' : `[${still ? 'STILL DOWN' : label}] ${m.monitorName}`;
   const when = new Date(m.time).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   const body =
     m.kind === 'test'
       ? `This is a test alert from LabPal. Channel is configured correctly. ${when}`
-      : `${m.monitorName} is ${label}. ${m.target ? `Target: ${m.target}. ` : ''}${m.detail ? `${m.detail}. ` : ''}${when}`;
+      : `${m.monitorName} is ${still ? 'still ' : ''}${label}. ${m.target ? `Target: ${m.target}. ` : ''}${m.detail ? `${m.detail}. ` : ''}${m.held ? 'Held during quiet hours. ' : ''}${when}`;
   return { title, body };
 }
 
@@ -68,6 +73,8 @@ export function buildRequest(ch: ChannelLike, m: AlertMessage): { url: string; i
         time: new Date(m.time).toISOString(),
         title,
         text: body,
+        ...(m.reminder ? { reminder: true } : {}),
+        ...(m.held ? { held: true } : {}),
       });
     }
   }

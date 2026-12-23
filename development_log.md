@@ -1062,3 +1062,46 @@ updating the machine is the owner's call.
 
   E2E `e2e/notifications.spec.ts`: Test alert, then the channel line, then the log row, with axe
   and overflow on both viewports; the outcome filter and API paging.
+
+## M36 — Task 59: alert quiet hours and re-notification
+
+- **`src/lib/alerting.ts`** (pure, shared):
+  - `inWindow` handles windows that wrap past midnight in an IANA zone (DST through `Intl`); the
+    start is inside, the end is not, and equal bounds make an empty window.
+  - `isQuiet` combines the global hours with each monitor's rule: inherit, `off` (always alert),
+    or `custom` hours in the global zone.
+  - `alertDecision` works from the last state actually alerted (`monitors.alerted_state`,
+    `last_alert_at`, migration `0004`):
+    - In quiet hours a down transition, or an up after a down that went out, is recorded as
+      `suppressed`, not sent.
+    - After quiet hours, a held change goes out late, flagged as `held`. Quiet hours delay
+      alerts; they never lose them.
+    - An outage that starts and ends inside quiet hours is recorded, never announced.
+    - While a monitor stays down, a reminder goes out every `renotify_min` minutes (counted from
+      the last alert, never in quiet hours).
+- **Upgrade safety:** migration `0004` backfills `alerted_state` from the current status, so
+  monitors that were already down are not announced again. The demo seed does the same.
+- **Runner:** `runMonitor` asks `alertDecision` after each check. A send updates
+  `alerted_state` / `last_alert_at` even when a monitor has no channels, so a held alert is never
+  retried every check. `deliver(…, { suppressed })` records `suppressed` and sends nothing.
+- **Alert text:** reminders are titled `[STILL DOWN]`; held alerts say "Held during quiet hours."
+  The webhook payload gains `reminder` / `held` only when set, so existing payloads are unchanged.
+- **UI:**
+  - Settings → "Alert quiet hours": on/off, from/until (`type=time`), time zone (the browser's
+    suggested first; a datalist of IANA zones), and whether quiet hours are on right now.
+  - A refused value shows the field reason ("Unknown time zone"), not "Invalid input".
+  - The monitor form gains "Repeat while down" (off, 15 min … 24 h) and "Quiet hours" (global,
+    never, own: from/until).
+- **Config and import:** the global quiet hours and each monitor's rule and reminder interval are
+  exported and imported. Kuma's `resendInterval` (heartbeats) becomes minutes, from JSON and CSV.
+- **Tests:** `tests/alerting.test.ts` (13):
+  - zones, DST, wrap and bounds; validation
+  - every decision branch
+  - alert text
+  - the runner end to end: a night outage is held and sent at 07:00, then the recovery; an
+    outage inside quiet hours is never announced; opt-out plus reminders
+  - config round trip; the Kuma mapping
+
+  E2E `e2e/quiet-hours.spec.ts`: global save and off with axe, an unknown zone refused with its
+  reason, and a monitor's own hours and reminder persisting across edits. Tests that change the
+  setting run on desktop only, in serial.

@@ -7,6 +7,7 @@ import { BackupSection } from './BackupSection';
 import { GeneralSection } from './GeneralSection';
 import { HostsSection } from './HostsSection';
 import { PasswordSection } from './PasswordSection';
+import { QuietSection } from './QuietSection';
 import type { Settings } from './types';
 
 export function SettingsView() {
@@ -22,6 +23,7 @@ export function SettingsView() {
       {s.data ? (
         <>
           <GeneralSection s={s.data} refresh={s.refresh} />
+          <QuietSection s={s.data} refresh={s.refresh} />
           <BackupSection demo={s.data.demo} />
           <AgentSection s={s.data} refresh={s.refresh} />
           {!s.data.demo ? <PasswordSection /> : null}

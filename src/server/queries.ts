@@ -1,4 +1,6 @@
 import 'server-only';
+import { monitorQuiet } from '@/lib/schemas';
+import type { MonitorQuiet } from '@/lib/alerting';
 import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { toPage, type Cursor } from '@/lib/cursor';
 import type { DB } from './db';
@@ -128,7 +130,13 @@ export function monitorDetail(db: DB, id: number, now = Date.now()) {
   const latency = series.filter((_, i) => i % step === 0);
   const inc = db.select().from(incidents).where(eq(incidents.monitorId, id)).orderBy(desc(incidents.startedAt)).limit(50).all();
   const channelIds = db.select({ id: monitorChannels.channelId }).from(monitorChannels).where(eq(monitorChannels.monitorId, id)).all().map((r) => r.id);
-  return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, latency, incidents: inc, channelIds, now };
+  return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, quiet: monitorQuietOf(m), renotifyMin: m.renotifyMin, latency, incidents: inc, channelIds, now };
+}
+
+/** A monitor's stored quiet hours rule; anything unreadable means "inherit". */
+export function monitorQuietOf(m: Pick<Monitor, 'quiet'>): MonitorQuiet {
+  const r = monitorQuiet.safeParse(parseJson<unknown>(m.quiet ?? 'null', null));
+  return r.success ? r.data : { mode: 'inherit' };
 }
 
 /** Keyset condition: rows after the cursor in (ts, id) descending order. */

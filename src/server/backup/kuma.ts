@@ -29,6 +29,8 @@ const kumaMonitor = z
     port: z.union([z.number(), z.string()]).nullable().optional(),
     interval: z.number().nullable().optional(),
     maxretries: z.number().nullable().optional(),
+    // Heartbeats between repeat notifications while down; 0 = never.
+    resendInterval: z.number().nullable().optional(),
     timeout: z.number().nullable().optional(),
     keyword: z.string().nullable().optional(),
     invertKeyword: z.union([z.boolean(), z.number()]).nullable().optional(),
@@ -118,6 +120,8 @@ export function kumaToConfig(raw: unknown): { config: ConfigFile; skipped: Impor
       timeoutMs: m.timeout && m.timeout > 0 ? clamp(Math.round(m.timeout * 1000), 500, 60000) : 10000,
       enabled: m.active === undefined || m.active === null ? true : truthy(m.active),
       isPublic: false,
+      // Kuma counts heartbeats; LabPal counts minutes (at most a week).
+      renotifyMin: m.resendInterval && m.resendInterval > 0 ? Math.min(10080, Math.max(1, Math.ceil((m.resendInterval * interval) / 60))) : 0,
       channels: Object.entries(m.notificationIDList ?? {})
         .filter(([, on]) => truthy(on))
         .map(([id]) => `kuma-${id}`)
@@ -209,6 +213,7 @@ const CSV_COLUMNS: Record<string, keyof z.infer<typeof kumaMonitor>> = {
   heartbeatinterval: 'interval',
   maxretries: 'maxretries',
   retries: 'maxretries',
+  resendinterval: 'resendInterval',
   timeout: 'timeout',
   requesttimeout: 'timeout',
   keyword: 'keyword',
@@ -222,7 +227,7 @@ const CSV_COLUMNS: Record<string, keyof z.infer<typeof kumaMonitor>> = {
   active: 'active',
   enabled: 'active',
 };
-const NUMERIC = new Set(['interval', 'maxretries', 'timeout']);
+const NUMERIC = new Set(['interval', 'maxretries', 'timeout', 'resendInterval']);
 const BOOLEAN = new Set(['invertKeyword', 'ignoreTls', 'active']);
 
 /**

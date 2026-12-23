@@ -1,6 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import type { MonitorType } from '@/lib/types';
+import { RENOTIFY_CHOICES, type MonitorQuiet } from '@/lib/alerting';
 import { apiFetch, ApiError } from '../client';
 import { Dialog, Field, Notice } from '../ui';
 
@@ -15,7 +16,12 @@ export type MonitorFormValue = {
   isPublic: boolean;
   enabled: boolean;
   channelIds: number[];
+  quiet: MonitorQuiet;
+  renotifyMin: number;
 };
+
+/** "every 2 h" style labels for the reminder choices. */
+const every = (min: number) => (min === 0 ? 'Off' : min < 60 ? `Every ${min} min` : `Every ${min / 60} h`);
 
 const TYPES: { id: MonitorType; label: string }[] = [
   { id: 'http', label: 'HTTP(S)' },
@@ -34,7 +40,7 @@ const DEFAULTS: Record<MonitorType, Record<string, unknown>> = {
 };
 
 export function emptyMonitor(): MonitorFormValue {
-  return { name: '', type: 'http', config: { ...DEFAULTS.http }, intervalSec: 60, timeoutMs: 10000, retries: 2, hostId: null, isPublic: false, enabled: true, channelIds: [] };
+  return { name: '', type: 'http', config: { ...DEFAULTS.http }, intervalSec: 60, timeoutMs: 10000, retries: 2, hostId: null, isPublic: false, enabled: true, channelIds: [], quiet: { mode: 'inherit' }, renotifyMin: 0 };
 }
 
 type Opt = { id: string | number; name: string };
@@ -247,6 +253,42 @@ export function MonitorDialog({
             <span className="hint">No alert channels yet. Add one in the Alerts tab.</span>
           )}
         </fieldset>
+        <div className="grid-2">
+          <Field label="Repeat while down" htmlFor="m-renotify" hint="Sends a reminder until the monitor is back up">
+            <select id="m-renotify" className="select" value={v.renotifyMin} onChange={(e) => set({ renotifyMin: Number(e.target.value) })}>
+              {(RENOTIFY_CHOICES.includes(v.renotifyMin as (typeof RENOTIFY_CHOICES)[number]) ? RENOTIFY_CHOICES : [...RENOTIFY_CHOICES, v.renotifyMin]).map((m) => (
+                <option key={m} value={m}>
+                  {every(m)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Quiet hours" htmlFor="m-quiet" hint="Alerts are held, then sent when quiet hours end">
+            <select
+              id="m-quiet"
+              className="select"
+              value={v.quiet.mode}
+              onChange={(e) => {
+                const mode = e.target.value as MonitorQuiet['mode'];
+                set({ quiet: mode === 'custom' ? { mode, start: '22:00', end: '07:00' } : { mode } });
+              }}
+            >
+              <option value="inherit">Use the global quiet hours</option>
+              <option value="off">Never quiet: always alert</option>
+              <option value="custom">Own quiet hours</option>
+            </select>
+          </Field>
+          {v.quiet.mode === 'custom' ? (
+            <>
+              <Field label="Quiet from" htmlFor="m-quiet-start" error={err('start')}>
+                <input id="m-quiet-start" className="input mono" type="time" required value={v.quiet.start} onChange={(e) => v.quiet.mode === 'custom' && set({ quiet: { ...v.quiet, start: e.target.value } })} {...inv('start')} />
+              </Field>
+              <Field label="Quiet until" htmlFor="m-quiet-end" error={err('end')} hint="In the time zone set in Settings">
+                <input id="m-quiet-end" className="input mono" type="time" required value={v.quiet.end} onChange={(e) => v.quiet.mode === 'custom' && set({ quiet: { ...v.quiet, end: e.target.value } })} {...inv('end')} />
+              </Field>
+            </>
+          ) : null}
+        </div>
         <div className="row-wrap">
           <label className="check">
             <input type="checkbox" checked={v.isPublic} onChange={(e) => set({ isPublic: e.target.checked })} />

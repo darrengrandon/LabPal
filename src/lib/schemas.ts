@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HHMM, isTimeZone } from './alerting';
 
 /** Hostname or IP literal. Rejects leading '-' so values can never be read as CLI flags. */
 export const hostSchema = z
@@ -37,6 +38,21 @@ export const dnsConfig = z.object({
 });
 export const dockerConfig = z.object({ container: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_.-]+$/) });
 
+/** A monitor's quiet hours rule (see `alerting.ts`); "inherit" uses the global quiet hours. */
+export const monitorQuiet = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('inherit') }),
+  z.object({ mode: z.literal('off') }),
+  z.object({ mode: z.literal('custom'), start: z.string().regex(HHMM, 'Use HH:MM'), end: z.string().regex(HHMM, 'Use HH:MM') }),
+]);
+
+/** Global quiet hours (Settings). */
+export const quietHoursInput = z.object({
+  enabled: z.boolean(),
+  start: z.string().regex(HHMM, 'Use HH:MM'),
+  end: z.string().regex(HHMM, 'Use HH:MM'),
+  timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone'),
+});
+
 export const monitorInput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('http'), config: httpConfig }),
   z.object({ type: z.literal('tcp'), config: tcpConfig }),
@@ -53,6 +69,9 @@ export const monitorInput = z.discriminatedUnion('type', [
     isPublic: z.boolean().default(false),
     enabled: z.boolean().default(true),
     channelIds: z.array(z.number().int().positive()).max(50).default([]),
+    quiet: monitorQuiet.default({ mode: 'inherit' }),
+    /** Minutes between reminders while down; 0 = none; at most a week. */
+    renotifyMin: z.coerce.number().int().min(0).max(10080).default(0),
   }),
 );
 export type MonitorInput = z.infer<typeof monitorInput>;

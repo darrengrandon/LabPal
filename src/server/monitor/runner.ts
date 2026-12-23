@@ -11,6 +11,8 @@ import { describeTarget, runCheck, type CheckResult } from './checks';
 import { inMaintenance, parseIds } from './maintenance';
 import { applyCheck } from './state';
 import { simulateCheck } from '@/server/demo/sim';
+import { alertDecision, isQuiet } from '@/lib/alerting';
+import { monitorQuietOf } from '@/server/queries';
 
 export type RunDeps = {
   check?: (m: Monitor) => Promise<CheckResult>;
@@ -26,14 +28,14 @@ function parseConfig(m: Monitor): Record<string, unknown> {
   }
 }
 
-export async function notifyMonitor(db: DB, monitorId: number, msg: AlertMessage, fetchImpl?: typeof fetch) {
+export async function notifyMonitor(db: DB, monitorId: number, msg: AlertMessage, fetchImpl?: typeof fetch, opts: { suppressed?: boolean } = {}) {
   const rows = db
     .select({ c: channels })
     .from(monitorChannels)
     .innerJoin(channels, eq(channels.id, monitorChannels.channelId))
     .where(and(eq(monitorChannels.monitorId, monitorId), eq(channels.enabled, true)))
     .all();
-  await Promise.all(rows.map(({ c }) => deliver(db, { id: c.id, type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, { ...msg, monitorId }, { ...(fetchImpl ? { fetchImpl } : {}) })));
+  await Promise.all(rows.map(({ c }) => deliver(db, { id: c.id, type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, { ...msg, monitorId }, { ...(fetchImpl ? { fetchImpl } : {}), suppressed: !!opts.suppressed })));
 }
 
 /** Runs one check for a monitor and persists the result. */
@@ -81,14 +83,19 @@ export async function runMonitor(db: DB, m: Monitor, deps: RunDeps = {}) {
     }
   });
 
-  if (transition) {
-    logEvent(db, transition === 'down' ? 'error' : 'info', 'monitor', `${m.name} is ${transition.toUpperCase()}: ${result.message}`, ts);
-    await notifyMonitor(
-      db,
-      m.id,
-      { kind: transition, monitorName: m.name, target: describeTarget(m.type, cfg), detail: result.message, time: ts },
-      deps.fetchImpl,
-    );
+  if (transition) logEvent(db, transition === 'down' ? 'error' : 'info', 'monitor', `${m.name} is ${transition.toUpperCase()}: ${result.message}`, ts);
+
+  // Alerts: quiet hours hold them (recorded as such), a held change goes out once they end,
+  // and a monitor that stays down is re-announced at its interval (`alerting.ts`).
+  const quiet = isQuiet(ts, getSetting(db, 'quietHours'), monitorQuietOf(cur));
+  const d = alertDecision({ status: next.status, transition, alerted: cur.alertedState, lastAlertAt: cur.lastAlertAt, renotifyMin: cur.renotifyMin, quiet, now: ts });
+  const out = d.send ?? d.suppress;
+  if (out) {
+    const kind = out === 'reminder' ? 'down' : out;
+    const held = !!d.send && out !== 'reminder' && transition !== out;
+    if (held) logEvent(db, 'info', 'alert', `${m.name}: sending the ${kind} alert held during quiet hours`, ts);
+    await notifyMonitor(db, m.id, { kind, monitorName: m.name, target: describeTarget(m.type, cfg), detail: result.message, time: ts, ...(out === 'reminder' ? { reminder: true } : {}), ...(held ? { held: true } : {}) }, deps.fetchImpl, { suppressed: !!d.suppress });
+    if (d.send) db.update(monitors).set({ alertedState: kind, lastAlertAt: ts }).where(eq(monitors.id, m.id)).run();
   }
   return { result, next, beat, transition };
 }

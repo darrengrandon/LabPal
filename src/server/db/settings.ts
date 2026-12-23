@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import type { DB } from './index';
 import { settings } from './schema';
+import { QUIET_DEFAULT, type QuietHours } from '@/lib/alerting';
 
 export type SettingsMap = {
   setupComplete: boolean;
@@ -14,6 +15,8 @@ export type SettingsMap = {
   statusDescription: string;
   /** Notice at the top of the status page (planned work, a known problem); empty for none. */
   statusNotes: string;
+  /** Global quiet hours: alerts are held (and recorded as such) inside the window. */
+  quietHours: QuietHours;
   /** Days of history kept (check results, events, resolved incidents): 7, 30, 90 or 365. */
   retentionDays: number;
   /** Let checks and alerts reach link-local addresses (cloud metadata). Off by default. */
@@ -31,6 +34,7 @@ const defaults: SettingsMap = {
   statusDescription: '',
   statusNotes: '',
   retentionDays: 30,
+  quietHours: QUIET_DEFAULT,
   allowLinkLocal: false,
   demoSeeded: false,
 };

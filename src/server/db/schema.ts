@@ -63,6 +63,13 @@ export const monitors = sqliteTable('monitors', {
   sslExpiresAt: integer('ssl_expires_at'),
   sim: text('sim'),
   createdAt: integer('created_at').notNull(),
+  /** Quiet hours rule as JSON (`MonitorQuiet`); null inherits the global quiet hours. */
+  quiet: text('quiet'),
+  /** Minutes between reminders while down; 0 = none. */
+  renotifyMin: integer('renotify_min').notNull().default(0),
+  /** The last state an alert went out for, and when (alerts held in quiet hours do not count). */
+  alertedState: text('alerted_state', { enum: ['up', 'down'] }),
+  lastAlertAt: integer('last_alert_at'),
 });
 
 export const heartbeats = sqliteTable(

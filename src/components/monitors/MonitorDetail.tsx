@@ -10,6 +10,7 @@ import { ConfirmDialog, Empty, Notice, Stat, StatusLabel, TableWrap } from '../u
 import { Beats, LineChart } from '../charts';
 import { IconChevron, IconCopy, IconEdit, IconPause, IconPlay, IconRefresh, IconTrash } from '../icons';
 import { MonitorDialog } from './MonitorForm';
+import type { MonitorQuiet } from '@/lib/alerting';
 import { monitorStatus } from './MonitorsView';
 
 type Detail = {
@@ -19,6 +20,8 @@ type Detail = {
   latency: { ts: number; latencyMs: number | null; status: string }[];
   incidents: { id: number; startedAt: number; resolvedAt: number | null; cause: string }[];
   channelIds: number[];
+  quiet: MonitorQuiet;
+  renotifyMin: number;
   /** Server time when this payload was built (keeps relative times hydration-safe). */
   now: number;
 };
@@ -194,6 +197,8 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
           isPublic: m.isPublic,
           enabled: m.enabled,
           channelIds: d.channelIds,
+          quiet: d.quiet,
+          renotifyMin: d.renotifyMin,
         }}
         hosts={options.hosts}
         channels={options.channels}

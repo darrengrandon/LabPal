@@ -4,6 +4,7 @@ import { getDb } from '@/server/db';
 import { ensureSecret, getSetting, setSetting } from '@/server/db/settings';
 import { env } from '@/server/env';
 import { logEvent } from '@/server/events';
+import { quietHoursInput } from '@/lib/schemas';
 import { RETENTION_DAYS, isRetentionDays, runRetention } from '@/server/retention';
 
 export const GET = api(async () => {
@@ -16,6 +17,7 @@ export const GET = api(async () => {
     statusNotes: getSetting(db, 'statusNotes'),
     allowLinkLocal: getSetting(db, 'allowLinkLocal'),
     retentionDays: getSetting(db, 'retentionDays'),
+    quietHours: getSetting(db, 'quietHours'),
     ingestToken: ensureSecret(db, 'ingestToken'),
     storageRoot: e.storageRoot,
     dataDir: e.dataDir,
@@ -24,7 +26,7 @@ export const GET = api(async () => {
 });
 
 export const PATCH = api(async (req) => {
-  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), allowLinkLocal: z.boolean().optional() }));
+  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), allowLinkLocal: z.boolean().optional() }));
   const db = getDb();
   if (p.dockerActions !== undefined) {
     setSetting(db, 'dockerActions', p.dockerActions);
@@ -44,6 +46,11 @@ export const PATCH = api(async (req) => {
         console.error('[labpal] retention failed', err);
       }
     }, 0);
+  }
+  if (p.quietHours !== undefined) {
+    setSetting(db, 'quietHours', p.quietHours);
+    const q = p.quietHours;
+    logEvent(db, 'info', 'alert', q.enabled ? `Quiet hours set: ${q.start} to ${q.end} (${q.timeZone})` : 'Quiet hours turned off');
   }
   if (p.allowLinkLocal !== undefined) {
     setSetting(db, 'allowLinkLocal', p.allowLinkLocal);

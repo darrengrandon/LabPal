@@ -15,6 +15,8 @@ export function saveMonitor(db: DB, input: MonitorInput, id?: number) {
     hostId: input.hostId || null,
     isPublic: input.isPublic,
     enabled: input.enabled,
+    quiet: input.quiet.mode === 'inherit' ? null : JSON.stringify(input.quiet),
+    renotifyMin: input.renotifyMin,
   };
   return db.transaction((tx) => {
     let monitorId = id;

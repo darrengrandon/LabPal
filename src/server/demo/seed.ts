@@ -166,7 +166,9 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
         state = res.next;
         last = { latencyMs: r.latencyMs, message: r.message };
       }
-      tx.update(monitors).set({ status: state.status, failCount: state.failCount, lastCheckAt: now, lastLatencyMs: last.latencyMs, lastMessage: last.message }).where(eq(monitors.id, m.id)).run();
+      // The seeded history's alerts count as sent: a restart announces nothing new.
+      const alerted = state.status === 'up' || state.status === 'down' ? state.status : null;
+      tx.update(monitors).set({ status: state.status, failCount: state.failCount, lastCheckAt: now, lastLatencyMs: last.latencyMs, lastMessage: last.message, alertedState: alerted, lastAlertAt: alerted ? now : null }).where(eq(monitors.id, m.id)).run();
     }
 
     // The latest resolved incident on a public monitor carries a public note, as an admin would write.

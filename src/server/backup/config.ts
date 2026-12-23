@@ -7,8 +7,8 @@ import { getSetting, setSetting } from '../db/settings';
 import { isRetentionDays } from '../retention';
 import { saveMonitor } from '../monitor/crud';
 import { parseIds } from '../monitor/maintenance';
-import { parseJson } from '../queries';
-import { archetypeSchema, channelInput, maintenanceInput, monitorInput, rackInput } from '@/lib/schemas';
+import { monitorQuietOf, parseJson } from '../queries';
+import { archetypeSchema, channelInput, maintenanceInput, monitorInput, quietHoursInput, rackInput } from '@/lib/schemas';
 
 /**
  * Configuration file: everything a person set up, none of the history (heartbeats, incidents,
@@ -23,7 +23,7 @@ const configFile = z.object({
   format: z.literal(CONFIG_FORMAT),
   version: z.literal(CONFIG_VERSION),
   exportedAt: z.string().optional(),
-  settings: z.object({ statusTitle: z.string().optional(), statusDescription: z.string().optional(), statusNotes: z.string().optional(), retentionDays: z.number().optional() }).default({}),
+  settings: z.object({ statusTitle: z.string().optional(), statusDescription: z.string().optional(), statusNotes: z.string().optional(), retentionDays: z.number().optional(), quietHours: z.unknown().optional() }).default({}),
   channels: z
     .array(z.object({ ref, name: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()), enabled: z.boolean().default(true) }))
     .max(500)
@@ -41,6 +41,8 @@ const configFile = z.object({
         isPublic: z.boolean().optional(),
         enabled: z.boolean().optional(),
         channels: z.array(ref).max(50).default([]),
+        quiet: z.unknown().optional(),
+        renotifyMin: z.number().optional(),
       }),
     )
     .max(5000)
@@ -78,7 +80,7 @@ export function exportConfig(db: DB, now = Date.now()) {
     format: CONFIG_FORMAT,
     version: CONFIG_VERSION,
     exportedAt: new Date(now).toISOString(),
-    settings: { statusTitle: getSetting(db, 'statusTitle'), statusDescription: getSetting(db, 'statusDescription'), statusNotes: getSetting(db, 'statusNotes'), retentionDays: getSetting(db, 'retentionDays') },
+    settings: { statusTitle: getSetting(db, 'statusTitle'), statusDescription: getSetting(db, 'statusDescription'), statusNotes: getSetting(db, 'statusNotes'), retentionDays: getSetting(db, 'retentionDays'), quietHours: getSetting(db, 'quietHours') },
     channels: chans.map((c) => ({ ref: `c${c.id}`, name: c.name, type: c.type, config: parseJson<Record<string, unknown>>(c.config, {}), enabled: c.enabled })),
     monitors: mons.map((m) => ({
       name: m.name,
@@ -91,6 +93,8 @@ export function exportConfig(db: DB, now = Date.now()) {
       isPublic: m.isPublic,
       enabled: m.enabled,
       channels: links.filter((l) => l.monitorId === m.id).map((l) => `c${l.channelId}`),
+      quiet: monitorQuietOf(m),
+      renotifyMin: m.renotifyMin,
     })),
     racks: db.select().from(racks).orderBy(asc(racks.name)).all(),
     hosts: db.select({ id: hosts.id, name: hosts.name, archetype: hosts.archetype, rackId: hosts.rackId, rackU: hosts.rackU }).from(hosts).orderBy(asc(hosts.name)).all(),
@@ -197,6 +201,8 @@ export function importConfig(db: DB, raw: unknown, opts: { dryRun?: boolean; sou
           isPublic: m.isPublic,
           enabled: m.enabled,
           channelIds: m.channels.map((r) => chanIds.get(r)).filter((id): id is number => id !== undefined),
+          quiet: m.quiet,
+          renotifyMin: m.renotifyMin,
         });
         if (!parsed.success) {
           summary.skipped.push({ kind: 'monitor', name: m.name || '(unnamed)', reason: firstIssue(parsed.error) });
@@ -245,6 +251,11 @@ export function importConfig(db: DB, raw: unknown, opts: { dryRun?: boolean; sou
       const keep = file.settings.retentionDays;
       if (isRetentionDays(keep) && keep !== getSetting(t, 'retentionDays')) {
         setSetting(t, 'retentionDays', keep);
+        summary.updated.settings++;
+      }
+      const quiet = quietHoursInput.safeParse(file.settings.quietHours);
+      if (quiet.success && JSON.stringify(quiet.data) !== JSON.stringify(getSetting(t, 'quietHours'))) {
+        setSetting(t, 'quietHours', quiet.data);
         summary.updated.settings++;
       }
       const notes = file.settings.statusNotes?.trim();

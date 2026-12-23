@@ -18,12 +18,17 @@ const KIND_TEXT: Record<AlertMessage['kind'], string> = { down: 'down', up: 'up'
 export async function deliver(
   db: DB,
   ch: ChannelLike & { id: number | null },
-  msg: AlertMessage & { monitorId: number | null; reminder?: boolean },
-  deps: { fetchImpl?: typeof fetch; now?: () => number } = {},
+  msg: AlertMessage & { monitorId: number | null },
+  deps: { fetchImpl?: typeof fetch; now?: () => number; suppressed?: boolean } = {},
 ): Promise<Delivery> {
   const now = deps.now ?? Date.now;
   const started = now();
   const simulated = env().demo;
+  // Held for quiet hours: recorded, not sent.
+  if (deps.suppressed) {
+    const entry = recordNotification(db, { ts: started, kind: msg.reminder ? 'reminder' : msg.kind, monitorId: msg.monitorId, monitorName: msg.monitorName, channel: { id: ch.id, name: ch.name, type: ch.type }, outcome: 'suppressed' });
+    return { ok: true, status: null, entry };
+  }
   const r: SendResult = simulated ? { ok: true, status: null } : await sendAlert(ch, msg, deps.fetchImpl, undefined, { allowLinkLocal: getSetting(db, 'allowLinkLocal') });
   const kind = msg.reminder ? 'reminder' : msg.kind;
   const entry = recordNotification(db, {
