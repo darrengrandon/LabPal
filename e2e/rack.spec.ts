@@ -35,6 +35,8 @@ test('3D scene renders non-blank pixels and a device opens the drawer', async ({
   const drawer = page.getByRole('dialog', { name: /atlas/ }).or(page.getByRole('complementary', { name: /atlas/ }));
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText('CPU', { exact: true })).toBeVisible();
+  // Audit the settled drawer: mid-transition opacity blends colours and skews contrast.
+  await expect.poll(() => drawer.evaluate((e) => e.getAnimations().length)).toBe(0);
   await expectAccessible(page, 'drawer metrics');
 
   for (const tab of ['Monitors', 'Files', 'Metrics']) {
@@ -72,6 +74,10 @@ test('2D mode shows a card per device and the choice persists', async ({ page })
   const stage = page.getByTestId('stage');
   await expect(stage).toHaveAttribute('data-mode', '2d');
   await expect(stage.getByRole('button', { name: /vault/ })).toBeVisible();
+  // Leaving 3D disposes the WebGL context; that must not read as "no WebGL".
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/3D needs WebGL/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '3D', exact: true })).toBeEnabled();
   await page.reload();
   await expect(page.getByTestId('stage')).toHaveAttribute('data-mode', '2d');
   await page.getByTestId('stage').getByRole('button', { name: /vault/ }).click();

@@ -185,7 +185,9 @@ function CameraRig({ layout, focus, reduced, fitToken }: { layout: SceneLayout; 
     const aspect = size.width / Math.max(1, size.height);
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-    const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 0.95;
+    // Portrait stages need extra room: the camera looks in from the side, so the near rack corner
+    // projects wider than the bounding sphere suggests.
+    const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * (aspect < 1 ? 1.12 : 0.95);
     const dir = new THREE.Vector3(0.38, 0.42, 1).normalize();
     return { target: center, pos: center.clone().add(dir.multiplyScalar(dist)) };
   }, [layout.min, layout.max, size.width, size.height, camera.fov]);
@@ -388,6 +390,13 @@ export default function Scene({
   onError: () => void;
 }) {
   const layout = useMemo(() => layoutScene(hosts, racks), [hosts, racks]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   return (
     <Canvas
       frameloop="demand"
@@ -398,7 +407,8 @@ export default function Scene({
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
-          onError();
+          // Unmounting (e.g. switching to 2D) disposes the context on purpose: not a failure.
+          if (mounted.current) onError();
         });
       }}
       aria-hidden="true"

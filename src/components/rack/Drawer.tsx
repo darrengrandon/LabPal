@@ -52,7 +52,7 @@ export function HostDrawer({ host, open, onClose, now }: { host: HostView | null
           </button>
         ))}
       </div>
-      <div className="drawer-scroll" role="tabpanel" id={`dpanel-${tab}`} aria-labelledby={`dtab-${tab}`}>
+      <div className="drawer-scroll" role="tabpanel" id={`dpanel-${tab}`} aria-labelledby={`dtab-${tab}`} tabIndex={0}>
         {host ? tab === 'metrics' ? <Metrics h={host} now={now} /> : tab === 'monitors' ? <Monitors h={host} /> : <Files h={host} /> : null}
       </div>
     </aside>

@@ -875,9 +875,15 @@ a.list-row:hover {
 .drawer-scroll {
   overflow-y: auto;
   padding: var(--s-4);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--s-4);
-  align-content: start;
+  min-height: 0;
+}
+
+/* Children keep their content height; the panel scrolls instead of squeezing them. */
+.drawer-scroll > * {
+  flex: none;
 }
 
 @media (max-width: 767px) {
@@ -1266,11 +1272,42 @@ a.list-row:hover {
   background: var(--maint);
 }
 
+.chart-wrap {
+  padding-left: var(--s-10);
+  color: var(--text);
+}
+
+.chart-plot {
+  position: relative;
+}
+
 .chart {
   width: 100%;
   height: 160px;
   display: block;
-  color: var(--text);
+  overflow: visible;
+}
+
+.chart-y {
+  position: absolute;
+  right: calc(100% + var(--s-2));
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chart-x {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--s-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .mon-row {

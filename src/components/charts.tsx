@@ -56,14 +56,13 @@ export function LineChart({
 }) {
   const W = 600;
   const H = height;
-  const pad = { l: 40, r: 8, t: 8, b: 20 };
   const vals = points.map((p) => p.v).filter((v): v is number => v !== null);
   if (vals.length < 2) return <p className="small muted">Not enough data yet.</p>;
-  const max = fixedMax ?? Math.max(...vals) * 1.1;
+  const max = fixedMax ?? niceCeil(Math.max(...vals) * 1.05);
   const t0 = points[0]!.ts;
   const t1 = points[points.length - 1]!.ts;
-  const x = (ts: number) => pad.l + ((ts - t0) / Math.max(1, t1 - t0)) * (W - pad.l - pad.r);
-  const y = (v: number) => pad.t + (1 - v / (max || 1)) * (H - pad.t - pad.b);
+  const x = (ts: number) => ((ts - t0) / Math.max(1, t1 - t0)) * W;
+  const y = (v: number) => (1 - v / (max || 1)) * H;
   let d = '';
   let pen = false;
   for (const p of points) {
@@ -76,23 +75,41 @@ export function LineChart({
   }
   const ticks = [0, 0.5, 1].map((f) => f * max);
   const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  // Long ranges cross midnight: show the date on the left edge so the axis reads left to right.
+  const left = t1 - t0 > 12 * 3600_000 ? dateTime(t0).slice(5) : dateTime(t0).slice(11);
+  // The SVG stretches to the container (preserveAspectRatio="none"); labels are HTML so text never distorts.
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${label}: average ${ms(avg)} ${unit}, max ${ms(Math.max(...vals))} ${unit}`}>
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--text-muted)" fontFamily="var(--font-mono)">
-            {ms(t)}
-          </text>
-        </g>
-      ))}
-      <text x={pad.l} y={H - 4} fontSize="10" fill="var(--text-muted)" fontFamily="var(--font-mono)">
-        {dateTime(t0).slice(11)}
-      </text>
-      <text x={W - pad.r} y={H - 4} fontSize="10" textAnchor="end" fill="var(--text-muted)" fontFamily="var(--font-mono)">
-        {dateTime(t1).slice(11)}
-      </text>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className="chart-wrap" role="img" aria-label={`${label}: average ${ms(avg)} ${unit}, max ${ms(Math.max(...vals))} ${unit}`}>
+      <div className="chart-plot" style={{ height: H }}>
+        <svg className="chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" style={{ height: H }}>
+          {ticks.map((t) => (
+            <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
+          <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {ticks.map((t) => (
+          <span key={t} className="chart-y" style={{ top: `${(y(t) / H) * 100}%` }} aria-hidden="true">
+            {tickLabel(t)}
+          </span>
+        ))}
+      </div>
+      <div className="chart-x" aria-hidden="true">
+        <span>{left}</span>
+        <span>{dateTime(t1).slice(11)}</span>
+      </div>
+    </div>
   );
+}
+
+/** Rounds up to 1, 2, 2.5 or 5 times a power of ten, so axis ticks are round numbers. */
+function niceCeil(v: number) {
+  if (!(v > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+function tickLabel(t: number) {
+  if (t === 0) return '0';
+  return Number.isInteger(t) ? String(t) : t < 10 ? t.toFixed(1) : String(Math.round(t));
 }
