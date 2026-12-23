@@ -99,7 +99,7 @@ export function DockerView() {
           <Empty title="Nothing matches" action={<button type="button" className="btn" onClick={() => setFilter('all')}>Show all</button>}>No container matches this filter.</Empty>
         ) : (
           <TableWrap label="Container table">
-            <table className="table">
+            <table className="table table-stack">
               <thead>
                 <tr>
                   <th scope="col">Container</th>
@@ -116,7 +116,7 @@ export function DockerView() {
                   const isRunning = c.state === 'running';
                   return (
                     <tr key={c.id}>
-                      <td style={{ maxWidth: 280 }}>
+                      <td className="c-name">
                         <div className="stack-sm" style={{ gap: 0 }}>
                           <span style={{ fontWeight: 500 }} className="truncate">{c.name}</span>
                           <span className="xsmall muted mono truncate">{c.image}</span>
@@ -128,10 +128,10 @@ export function DockerView() {
                           <span className="xsmall muted truncate" style={{ maxWidth: 200 }}>{c.status}</span>
                         </div>
                       </td>
-                      <td className="r num">{c.cpu !== null ? `${pct(c.cpu)}%` : '—'}</td>
-                      <td className="r num" style={{ whiteSpace: 'nowrap' }}>{c.memUsed !== null ? bytesStr(c.memUsed) : '—'}</td>
-                      <td className="mono xsmall">{c.ports.length ? c.ports.join(', ') : <span className="muted">—</span>}</td>
-                      <td className="r">
+                      <td className="r num" data-label="CPU">{c.cpu !== null ? `${pct(c.cpu)}%` : '—'}</td>
+                      <td className="r num nowrap" data-label="Memory">{c.memUsed !== null ? bytesStr(c.memUsed) : '—'}</td>
+                      <td className="mono xsmall cell-full" data-label="Ports">{c.ports.length ? c.ports.join(', ') : <span className="muted">—</span>}</td>
+                      <td className="r cell-end">
                         <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
                           <button type="button" className="btn btn-ghost btn-icon" aria-label={`Logs for ${c.name}`} title="Logs" onClick={() => setLogsFor(c)}>
                             <IconList />

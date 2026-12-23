@@ -57,7 +57,7 @@ export function LogsView() {
                 <Empty title="No events">{source || level ? 'Nothing matches these filters.' : 'Checks, alerts, Docker actions, file changes and sign-ins are logged here.'}</Empty>
               ) : (
                 <TableWrap label="Event table">
-                  <table className="table">
+                  <table className="table table-stack">
                     <thead>
                       <tr>
                         <th scope="col">Time</th>
@@ -69,10 +69,10 @@ export function LogsView() {
                     <tbody>
                       {ev.data.events.map((e) => (
                         <tr key={e.id}>
-                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{dateTime(e.ts)}</td>
+                          <td className="num xsmall nowrap">{dateTime(e.ts)}</td>
                           <td><span className="lvl" data-l={e.level}>{e.level === 'warn' ? 'Warning' : e.level === 'error' ? 'Error' : 'Info'}</span></td>
-                          <td className="xsmall muted">{e.source}</td>
-                          <td className="small break" style={{ minWidth: 200 }}>{e.message}</td>
+                          <td className="xsmall muted cell-full">{e.source}</td>
+                          <td className="small break c-wide-text cell-full">{e.message}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -91,7 +91,7 @@ export function LogsView() {
                 <Empty title="No incidents">A monitor that fails past its retry threshold opens an incident here.</Empty>
               ) : (
                 <TableWrap label="Incident table">
-                  <table className="table">
+                  <table className="table table-stack">
                     <thead>
                       <tr>
                         <th scope="col">Monitor</th>
@@ -104,9 +104,9 @@ export function LogsView() {
                       {inc.data.incidents.map((i) => (
                         <tr key={i.id}>
                           <td><Link href={`/monitors/${i.monitorId}`}>{i.monitorName}</Link></td>
-                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{dateTime(i.startedAt)}</td>
-                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}</td>
-                          <td className="mono xsmall break" style={{ minWidth: 160 }}>{i.cause}</td>
+                          <td className="num xsmall nowrap">{dateTime(i.startedAt)}</td>
+                          <td className="num xsmall nowrap cell-full" data-label="Duration">{i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}</td>
+                          <td className="mono xsmall break c-wide-text cell-full">{i.cause}</td>
                         </tr>
                       ))}
                     </tbody>

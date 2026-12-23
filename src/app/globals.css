@@ -688,6 +688,83 @@ fieldset.field > legend {
   vertical-align: middle;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
+.c-wide-text {
+  min-width: 200px;
+}
+
+.c-name {
+  max-width: 280px;
+}
+
+/*
+ * .table-stack: on phones each row becomes a two-column card instead of a sideways scroll.
+ * Cells carry data-label; .cell-full spans the card, .cell-end aligns right.
+ */
+@media (max-width: 767px) {
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table-stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-1) var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--hair);
+  }
+
+  .table-stack tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table-stack td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    max-width: none;
+    text-align: left;
+  }
+
+  .table-stack td:nth-child(even) {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .table-stack td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+  }
+
+  .table-stack td.cell-full {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    text-align: left;
+  }
+
+  .table-stack td.cell-end {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .table-stack .c-wide-text,
+  .table-stack .c-name {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
 .table tr:last-child td {
   border-bottom: 0;
 }
