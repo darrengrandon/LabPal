@@ -83,7 +83,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
       source, optimise, lazy-load with skeleton + procedural fallback, `public/models/LICENSES.md`.
       Where none qualifies, record that and keep the procedural model. Outcome: none qualified
       (see `public/models/LICENSES.md`); all Inspector models are procedural.
-- [ ] 41. Inspector verification: screenshots in `/tmp/labpal-review/` (Pi 5 zoomed in, CPU part
+- [x] 41. Inspector verification: screenshots in `/tmp/labpal-review/` (Pi 5 zoomed in, CPU part
       clicked; desktop + mobile), idle frameloop check, full `./check.sh`.
 
 ## Phase 2 — Storage Inspector

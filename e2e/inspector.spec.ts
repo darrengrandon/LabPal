@@ -121,3 +121,35 @@ test('Raspberry Pi 5: hovering names a part, clicking the SoC selects it', async
   await page.mouse.click(box.x + 8, box.y + box.height - 60);
   await expect(parts.getByText('Select a part')).toBeVisible();
 });
+
+test('the inspector renders on demand: no frames while idle', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'one viewport is enough for a render-loop check');
+  // Count frames: three.js clears the canvas once per render.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frames: number };
+    w.__frames = 0;
+    for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      const clear = proto.clear;
+      proto.clear = function (this: WebGLRenderingContext, mask: number) {
+        w.__frames++;
+        return clear.call(this, mask);
+      };
+    }
+  });
+  await openInspector(page, 'pi-witness');
+  await expect(page.getByTestId('stage').locator('canvas')).toBeVisible();
+  const frames = () => page.evaluate(() => (window as unknown as { __frames: number }).__frames);
+  // Let the camera ease-in finish, then measure.
+  await expect.poll(async () => {
+    const a = await frames();
+    await page.waitForTimeout(400);
+    return (await frames()) - a;
+  }, { timeout: 15_000 }).toBe(0);
+  const start = await frames();
+  await page.waitForTimeout(3000);
+  // A telemetry poll (every 5 s) may legitimately redraw once or twice; a running loop is ~180.
+  expect((await frames()) - start).toBeLessThanOrEqual(4);
+  // Interaction still renders.
+  await partsDrawer(page, 'pi-witness').getByRole('button', { name: /BCM2712 SoC/ }).click();
+  await expect.poll(frames).toBeGreaterThan(start + 4);
+});

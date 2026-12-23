@@ -383,3 +383,16 @@ Notes / limits:
 - Recorded in `public/models/LICENSES.md` with the qualification rules and what to record when
   an asset is added. No loader was added: with no asset it would be untested dead code. All
   Inspector models stay procedural (MIT, this repo).
+
+## 2026-12-23 · M14 Inspector verification (task 41)
+- Idle check (E2E): frames are counted through `clear()` (three.js clears once per render).
+  After the camera settles the Inspector draws 0 frames in a 400 ms window and at most 4 in 3 s
+  (a telemetry poll may redraw); selecting a part renders again. A continuous loop would never
+  reach the zero window, so the test fails on a regression.
+- Review screenshots in `/tmp/labpal-review/` (new `pi5-*` files; the older v1.0 shots there were
+  left as they were): `pi5-inspector-{desktop,mobile}.png` (Pi 5 zoomed in),
+  `pi5-cpu-selected-{desktop,mobile}.png` (SoC clicked / tapped in the 3D view: camera zoom +
+  matte outline, live CPU rows on desktop), `pi5-cpu-details-mobile.png` (the phone parts sheet
+  with the SoC's live readings and specs). Captured against a fresh demo with no console errors
+  or warnings; the SoC was found by its hover caption and then clicked, as in the E2E.
+- Verification: lint ok, typecheck ok, vitest 200/200, build ok, Playwright 102 passed / 8 skipped.
