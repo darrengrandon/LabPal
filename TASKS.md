@@ -71,7 +71,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
 - [x] 36. Inspector shell: "Inspect hardware" in the device drawer; own on-demand canvas with a
       smooth camera move in, free orbit/pan/zoom, "Back to rack" + Esc; drawer Parts list (2D,
       keyboard + screen reader) and part details. E2E + axe, no mobile overflow.
-- [ ] 37. Raspberry Pi 5 procedural board: PCB with canvas silkscreen, BCM2712 + heatspreader (thermal
+- [x] 37. Raspberry Pi 5 procedural board: PCB with canvas silkscreen, BCM2712 + heatspreader (thermal
       tint), RP1, LPDDR4X, DA9091 PMIC, 40-pin GPIO (instanced), USB 3.0 ×2 / 2.0 ×2, GbE,
       2× micro-HDMI, PCIe FFC, fan header, mounting holes. Hover/click part picking, matte outline.
 - [ ] 38. Procedural assemblies for the other classes: 1U/2U server (lid off: CPUs + heatsinks,

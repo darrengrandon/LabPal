@@ -1,5 +1,6 @@
 import type { HardwareProfile, PartDef, PartKind } from './registry';
 import { Builder, box, type AssemblyModel, type Mat } from './shapes';
+import { rpi5Assembly } from './rpi5';
 
 /**
  * Procedural assemblies per profile. Each dedicated builder draws every part of its profile;
@@ -17,6 +18,7 @@ const KIND_MAT: Record<PartKind, Mat> = {
   expansion: 'plasticLight',
   gpu: 'chassis',
   management: 'package',
+  mechanical: 'metalDark',
 };
 
 export function genericAssembly(parts: PartDef[]): AssemblyModel {
@@ -39,7 +41,9 @@ export function genericAssembly(parts: PartDef[]): AssemblyModel {
 type Build = (profile: HardwareProfile) => AssemblyModel;
 
 /** Dedicated builders by assembly kind; anything missing uses the generic layout. */
-const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {};
+const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {
+  rpi5: rpi5Assembly,
+};
 
 export function buildAssembly(profile: HardwareProfile): AssemblyModel {
   const build = BUILDERS[profile.assembly];

@@ -303,3 +303,21 @@ Notes / limits:
   (a missing token would leave `readSceneColors` null and the 3D view waiting forever).
 - Verification: lint ok, typecheck ok, vitest 172/172 (24 new), build ok, Playwright 100 passed /
   6 skipped; inspector spec 15/15 on repeat-each=3.
+
+## 2026-12-23 · M10 Raspberry Pi 5 board (task 37)
+- `src/lib/hardware/rpi5.ts`: the board from the published mechanical drawing (85 × 56 × 1.6 mm,
+  M2.5 holes on 58 × 49 mm from (3.5, 3.5), header centred at x = 32.5 along the top edge).
+  Parts: BCM2712 on its substrate with a nickel heatspreader, LPDDR4X, RP1, DA9091 PMIC with
+  inductors, CYW43455 can, RJ45 with the BCM54213 PHY, USB 3.0 (blue inserts) and USB 2.0
+  stacks, USB-C, 2× micro-HDMI, 2× MIPI FPC, PCIe FFC, 4-pin fan header, 40 gold pins at 2.54 mm,
+  microSD under the board, plated holes on brass standoffs, power/activity and RJ45 LEDs.
+  Structure: decoupling capacitors, UART JST, and canvas-drawn silkscreen ("Raspberry Pi 5",
+  "© Raspberry Pi Ltd 2023", HDMI0/1, CAM/DISP 0/1, PCIe, FAN, UART, "RP1" on the chip).
+- Profile gained the parts the request names that it lacked: USB-C input, wireless module,
+  mounting holes (new `mechanical` kind).
+- New shape `text`: a plane with a `CanvasTexture`, coloured from `--scene-hw-silk`. Font
+  readiness is an external store (`document.fonts` `loadingdone`), so the texture is recreated
+  with IBM Plex once loaded instead of being mutated (the immutability lint rule).
+- Picking E2E: the pointer sweeps (hover never moves the camera) until the caption names
+  "BCM2712 SoC", then clicks; a click on empty space clears the selection.
+- Verification: lint ok, typecheck ok, vitest 172/172, build ok, Playwright 101 passed / 7 skipped.

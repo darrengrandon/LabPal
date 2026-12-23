@@ -15,6 +15,7 @@ const KIND_LABEL: Record<PartKind, string> = {
   expansion: 'Expansion',
   gpu: 'Graphics',
   management: 'Management',
+  mechanical: 'Mechanical',
 };
 
 export const kindLabel = (k: PartKind) => KIND_LABEL[k];

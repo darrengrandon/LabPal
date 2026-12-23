@@ -89,3 +89,27 @@ test('deep link opens the inspector; 2D mode lists parts as cards', async ({ pag
   await expect(page).toHaveURL(/\?device=vault$/);
   await page.getByRole('button', { name: '3D', exact: true }).click();
 });
+
+test('Raspberry Pi 5: hovering names a part, clicking the SoC selects it', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'pointer hover on the large desktop canvas');
+  await openInspector(page, 'pi-witness');
+  const canvas = page.getByTestId('stage').locator('canvas');
+  await page.waitForTimeout(1800); // camera eases in
+  const caption = page.locator('.stage-caption');
+  const box = (await canvas.boundingBox())!;
+  // Hover does not move the camera, so sweep the pointer until the caption names the SoC.
+  let spot: { x: number; y: number } | null = null;
+  for (let y = 0.3; y <= 0.75 && !spot; y += 0.025)
+    for (let x = 0.15; x <= 0.85 && !spot; x += 0.025) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      if ((await caption.textContent()) === 'BCM2712 SoC') spot = { x: box.x + box.width * x, y: box.y + box.height * y };
+    }
+  expect(spot, 'the pointer found the SoC').not.toBeNull();
+  await page.mouse.click(spot!.x, spot!.y);
+  const parts = partsDrawer(page, 'pi-witness');
+  await expect(parts.getByRole('button', { name: /BCM2712 SoC/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(parts.getByRole('heading', { name: 'BCM2712 SoC' })).toBeVisible();
+  // A click on empty space clears the selection.
+  await page.mouse.click(box.x + 8, box.y + box.height - 60);
+  await expect(parts.getByText('Select a part')).toBeVisible();
+});

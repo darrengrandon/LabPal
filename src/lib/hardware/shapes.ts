@@ -29,7 +29,9 @@ export type Mat = keyof typeof MAT_TOKENS;
 export type Shape =
   | { t: 'box'; p: V3; s: V3; m: Mat }
   /** Cylinder of radius r and length h along `axis` (default y). */
-  | { t: 'cyl'; p: V3; r: number; h: number; m: Mat; axis?: 'x' | 'y' | 'z' };
+  | { t: 'cyl'; p: V3; r: number; h: number; m: Mat; axis?: 'x' | 'y' | 'z' }
+  /** Flat printed text (silkscreen, labels) lying on a horizontal surface; w × d is its area. */
+  | { t: 'text'; p: V3; w: number; d: number; text: string; size: number; m: Mat; rot?: 0 | 90 };
 
 export type AssemblyPart = { id: string | null; shapes: Shape[] };
 
@@ -42,6 +44,10 @@ export type AssemblyModel = {
 export type Bounds = { min: V3; max: V3 };
 
 export function shapeBounds(s: Shape): Bounds {
+  if (s.t === 'text') {
+    const [w, d] = s.rot === 90 ? [s.d, s.w] : [s.w, s.d];
+    return { min: [s.p[0] - w / 2, s.p[1], s.p[2] - d / 2], max: [s.p[0] + w / 2, s.p[1] + 0.01, s.p[2] + d / 2] };
+  }
   if (s.t === 'box') {
     const [x, y, z] = s.p;
     const [w, h, d] = s.s;
@@ -96,6 +102,7 @@ export class Builder {
 }
 
 export const box = (p: V3, s: V3, m: Mat): Shape => ({ t: 'box', p, s, m });
+export const text = (p: V3, w: number, d: number, value: string, size: number, m: Mat = 'silk', rot: 0 | 90 = 0): Shape => ({ t: 'text', p, w, d, text: value, size, m, rot });
 export const cyl = (p: V3, r: number, h: number, m: Mat, axis: 'x' | 'y' | 'z' = 'y'): Shape => ({ t: 'cyl', p, r, h, m, axis });
 
 /** Repeat a shape on a grid: n along x with pitch dx, rows along z with pitch dz. */

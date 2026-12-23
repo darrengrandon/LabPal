@@ -1,6 +1,6 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape } from '@/lib/hardware/shapes';
@@ -36,7 +36,7 @@ function ShapeInstances({ shapes, color, mat, partId, tint, onPick, onHover }: {
       if (s.t === 'box') {
         tmpObj.quaternion.identity();
         tmpObj.scale.set(...s.s);
-      } else {
+      } else if (s.t === 'cyl') {
         tmpObj.quaternion.copy(AXIS_ROT[s.axis ?? 'y']);
         tmpObj.scale.set(s.r, s.h, s.r);
       }
@@ -206,17 +206,59 @@ function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focu
 }
 
 type Group = { key: string; partId: string | null; mat: Mat; shapes: Shape[] };
+type TextShape = Extract<Shape, { t: 'text' }>;
 
 function groupShapes(model: AssemblyModel): Group[] {
   const map = new Map<string, Group>();
   for (const part of model.parts)
     for (const s of part.shapes) {
+      if (s.t === 'text') continue;
       const key = `${part.id ?? '-'}|${s.m}|${s.t}`;
       const g = map.get(key) ?? { key, partId: part.id, mat: s.m, shapes: [] };
       g.shapes.push(s);
       map.set(key, g);
     }
   return [...map.values()];
+}
+
+const PX_PER_MM = 24;
+
+function subscribeFonts(cb: () => void) {
+  document.fonts?.addEventListener('loadingdone', cb);
+  return () => document.fonts?.removeEventListener('loadingdone', cb);
+}
+/** True once webfonts have loaded, so canvas text uses IBM Plex instead of a fallback. */
+function useFontsReady() {
+  return useSyncExternalStore(subscribeFonts, () => document.fonts?.status === 'loaded', () => false);
+}
+
+/** Printed text as a canvas texture on a plane (silkscreen); redrawn once webfonts load. */
+function PrintedText({ s, color }: { s: TextShape; color: string }) {
+  const family = useFontsReady() ? '"IBM Plex Sans", sans-serif' : 'sans-serif';
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(8, Math.round(s.w * PX_PER_MM));
+    canvas.height = Math.max(8, Math.round(s.d * PX_PER_MM));
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = color;
+      ctx.font = `600 ${Math.round(s.size * PX_PER_MM)}px ${family}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.text, canvas.width / 2, canvas.height / 2, canvas.width);
+    }
+    const t = new THREE.CanvasTexture(canvas);
+    t.anisotropy = 4;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [s.w, s.d, s.size, s.text, color, family]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh position={s.p} rotation={[-Math.PI / 2, 0, s.rot === 90 ? Math.PI / 2 : 0]} raycast={() => null}>
+      <planeGeometry args={[s.w, s.d]} />
+      <meshStandardMaterial map={texture} transparent alphaTest={0.2} roughness={0.9} metalness={0} depthWrite={false} />
+    </mesh>
+  );
 }
 
 export type LedState = 'on' | 'off' | 'warn' | 'down';
@@ -252,6 +294,7 @@ export type InspectorProps = {
 
 function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, tints, ledState, fitToken, reduced }: InspectorProps) {
   const groups = useMemo(() => groupShapes(model), [model]);
+  const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text')), [model]);
   const bounds = useMemo(() => modelBounds(model), [model]);
   const pBounds = useMemo(() => partBounds(model), [model]);
   const setHover = useCallback(
@@ -276,6 +319,9 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
       <directionalLight position={[-bounds.max[0] * 3 - 60, 60, -bounds.max[2] * 2 - 40]} intensity={0.4} />
       {groups.map((g) => (
         <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.partId ? tints?.[g.partId] : undefined} onPick={pick} onHover={setHover} />
+      ))}
+      {texts.map((s, i) => (
+        <PrintedText key={i} s={s} color={colors[matToken(s.m)]} />
       ))}
       <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} />
       {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}

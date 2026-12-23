@@ -9,7 +9,7 @@ import type { Archetype } from '../types';
  * temperatures) comes from telemetry at render time, not from here.
  */
 
-export type PartKind = 'cpu' | 'ram' | 'storage' | 'nic' | 'power' | 'cooling' | 'expansion' | 'gpu' | 'management';
+export type PartKind = 'cpu' | 'ram' | 'storage' | 'nic' | 'power' | 'cooling' | 'expansion' | 'gpu' | 'management' | 'mechanical';
 
 export type PartDef = {
   /** Stable id used for picking, the parts list and deep links, e.g. "soc". */
@@ -55,7 +55,9 @@ const RPI5: HardwareProfile = {
     { id: 'ram', kind: 'ram', label: 'LPDDR4X SDRAM', specs: [['Type', 'LPDDR4X-4267'], ['Options', '2, 4, 8 or 16 GB']] },
     { id: 'rp1', kind: 'expansion', label: 'RP1 I/O controller', specs: [['Role', 'Southbridge: USB, Ethernet MAC, GPIO, MIPI'], ['Link', 'PCIe 2.0 ×4 to the SoC']] },
     { id: 'pmic', kind: 'power', label: 'DA9091 PMIC', specs: [['Vendor', 'Renesas'], ['Role', 'Power management, RTC'], ['Input', 'USB-C, 5 V up to 5 A (USB PD)']] },
-    { id: 'eth', kind: 'nic', label: 'Gigabit Ethernet', specs: [['Speed', '1 Gbit/s'], ['PoE', 'PoE+ with a separate HAT']] },
+    { id: 'usbc', kind: 'power', label: 'USB-C power input', specs: [['Input', '5 V, 5 A with USB PD'], ['At 3 A', 'USB ports limited to 600 mA total']] },
+    { id: 'eth', kind: 'nic', label: 'Gigabit Ethernet', specs: [['Speed', '1 Gbit/s'], ['PHY', 'Broadcom BCM54213'], ['PoE', 'PoE+ with a separate HAT']] },
+    { id: 'wifi', kind: 'nic', label: 'Wireless module', specs: [['Chip', 'Infineon CYW43455'], ['Wi-Fi', '802.11ac, 2.4 / 5 GHz'], ['Bluetooth', '5.0, BLE']] },
     { id: 'usb3', kind: 'expansion', label: 'USB 3.0 ports', count: 2, specs: [['Ports', '2'], ['Speed', '5 Gbit/s each, simultaneous']] },
     { id: 'usb2', kind: 'expansion', label: 'USB 2.0 ports', count: 2, specs: [['Ports', '2'], ['Speed', '480 Mbit/s']] },
     { id: 'hdmi', kind: 'expansion', label: 'Micro-HDMI', count: 2, specs: [['Ports', '2'], ['Output', '4Kp60 each, HDR']] },
@@ -64,6 +66,7 @@ const RPI5: HardwareProfile = {
     { id: 'fan', kind: 'cooling', label: 'Fan header', specs: [['Connector', '4-pin JST, PWM'], ['Use', 'Active Cooler or case fan']] },
     { id: 'sd', kind: 'storage', label: 'microSD slot', specs: [['Mode', 'SDR104 (UHS-I)']] },
     { id: 'mipi', kind: 'expansion', label: 'MIPI camera / display', count: 2, specs: [['Connectors', '2 × 4-lane, camera or display']] },
+    { id: 'holes', kind: 'mechanical', label: 'Mounting holes', count: 4, specs: [['Holes', '4 × M2.5'], ['Pattern', '58 × 49 mm'], ['Board', '85 × 56 mm']] },
   ],
 };
 
