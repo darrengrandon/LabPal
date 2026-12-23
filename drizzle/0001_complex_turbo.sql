@@ -1,0 +1,1 @@
+ALTER TABLE `incidents` ADD `note` text DEFAULT '' NOT NULL;

@@ -9,7 +9,7 @@ import { BackupSection } from './BackupSection';
 import { RackSlots } from './RackEditor';
 import { IconCopy, IconLogout, IconPlus, IconRack, IconRefresh, IconTrash } from '../icons';
 
-type Settings = { dockerActions: boolean; statusTitle: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
+type Settings = { dockerActions: boolean; statusTitle: string; statusDescription: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
 
 export function SettingsView() {
   const s = usePoll<Settings>('/api/settings', 60_000);
@@ -222,6 +222,7 @@ function RackForm({ onDone }: { onDone: () => void }) {
 
 function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
   const [title, setTitle] = useState(s.statusTitle);
+  const [description, setDescription] = useState(s.statusDescription);
   const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
   // Optimistic checkbox state while the PATCH is in flight.
   const [actions, setActions] = useState<boolean | null>(null);
@@ -273,6 +274,20 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
           </div>
           <button type="submit" className="btn">Save title</button>
           <a className="btn btn-ghost" href="/status" target="_blank" rel="noopener">Open /status</a>
+        </form>
+        <form
+          className="row-wrap items-end-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save({ statusDescription: description }, description.trim() ? 'Status page description saved.' : 'Status page description removed.');
+          }}
+        >
+          <div style={{ flex: '1 1 240px' }}>
+            <Field label="Status page description" htmlFor="st-desc" hint="Shown under the title, e.g. what is monitored and where to report a problem. Up to 280 characters; leave empty for none.">
+              <textarea id="st-desc" className="input" aria-describedby="st-desc-hint" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} />
+            </Field>
+          </div>
+          <button type="submit" className="btn">Save description</button>
         </form>
         <dl className="small dl-grid">
           <dt className="muted">Storage root</dt>

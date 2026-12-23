@@ -59,7 +59,7 @@ export function exportTable(db: DB, kind: ExportKind, now = Date.now()): { colum
   }
   if (kind === 'incidents') {
     const rows = db
-      .select({ id: incidents.id, monitorId: incidents.monitorId, monitor: monitors.name, startedAt: incidents.startedAt, resolvedAt: incidents.resolvedAt, cause: incidents.cause })
+      .select({ id: incidents.id, monitorId: incidents.monitorId, monitor: monitors.name, startedAt: incidents.startedAt, resolvedAt: incidents.resolvedAt, cause: incidents.cause, note: incidents.note })
       .from(incidents)
       .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
       .orderBy(desc(incidents.startedAt), desc(incidents.id))
@@ -73,8 +73,9 @@ export function exportTable(db: DB, kind: ExportKind, now = Date.now()): { colum
         resolved: iso(i.resolvedAt),
         duration_sec: i.resolvedAt ? Math.round((i.resolvedAt - i.startedAt) / 1000) : null,
         cause: i.cause,
+        note: i.note,
       }));
-    return { columns: asCols(['id', 'monitor_id', 'monitor', 'started', 'resolved', 'duration_sec', 'cause']), rows };
+    return { columns: asCols(['id', 'monitor_id', 'monitor', 'started', 'resolved', 'duration_sec', 'cause', 'note']), rows };
   }
   const rows = db
     .select()

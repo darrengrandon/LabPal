@@ -46,7 +46,7 @@ dev-log entry, local commit. No new dependencies.
 - [x] 30. Rack layout: server-side slot validation (fits the rack, no overlap); rack editor in
       Settings (slot map, assign, move up/down, unassign for 1U/2U/4U); 10″/19″ toggle per rack;
       3D camera presets Front / Rear / Iso. Tests + E2E.
-- [ ] 31. Public /status: custom title + description; incident notes (admin-edited, shown publicly);
+- [x] 31. Public /status: custom title + description; incident notes (admin-edited, shown publicly);
       RSS feed `/status/rss.xml`; SVG uptime badge `/api/badge/[monitorId]` (public monitors only,
       status and uptime styles). Tests + E2E.
 - [ ] 32. Security audit: jail fuzz (dangling and looping symlinks, encoded `../`, null bytes,

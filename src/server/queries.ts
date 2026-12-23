@@ -12,7 +12,7 @@ import type { ChannelType } from '@/lib/schemas';
 /** In demo mode the file hub is shown as running on the mini PC. */
 const DEMO_HUB_HOST = 'tiny-01';
 
-function countsSince(db: DB, since: number, ids?: number[]) {
+export function countsSince(db: DB, since: number, ids?: number[]) {
   const rows = db
     .select({ id: heartbeats.monitorId, status: heartbeats.status, n: sql<number>`count(*)` })
     .from(heartbeats)
@@ -108,6 +108,7 @@ export function listIncidents(db: DB, limit = 100) {
       startedAt: incidents.startedAt,
       resolvedAt: incidents.resolvedAt,
       cause: incidents.cause,
+      note: incidents.note,
     })
     .from(incidents)
     .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
@@ -204,7 +205,7 @@ export function statusPageData(db: DB, now = Date.now()) {
   });
   const inc = ids.length
     ? db
-        .select({ id: incidents.id, monitorName: monitors.name, startedAt: incidents.startedAt, resolvedAt: incidents.resolvedAt })
+        .select({ id: incidents.id, monitorName: monitors.name, startedAt: incidents.startedAt, resolvedAt: incidents.resolvedAt, note: incidents.note })
         .from(incidents)
         .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
         .where(and(inArray(incidents.monitorId, ids), gte(incidents.startedAt, now - 14 * DAY)))

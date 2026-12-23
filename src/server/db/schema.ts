@@ -86,6 +86,8 @@ export const incidents = sqliteTable(
     startedAt: integer('started_at').notNull(),
     resolvedAt: integer('resolved_at'),
     cause: text('cause').notNull().default(''),
+    /** Admin-written explanation, shown on the public status page and in its feed. */
+    note: text('note').notNull().default(''),
   },
   (t) => [index('incidents_monitor').on(t.monitorId, t.startedAt)],
 );

@@ -4,11 +4,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { MonitorView, MonitorType } from '@/lib/types';
 import { ago, duration, ms, pct } from '@/lib/format';
-import { apiFetch, usePoll, useNow } from '../client';
+import { apiFetch, useHydrated, usePoll, useNow } from '../client';
 import { LocalTime } from '../LocalTime';
 import { ConfirmDialog, Empty, Notice, Stat, StatusLabel, TableWrap } from '../ui';
 import { Beats, LineChart } from '../charts';
-import { IconChevron, IconEdit, IconPause, IconPlay, IconRefresh, IconTrash } from '../icons';
+import { IconChevron, IconCopy, IconEdit, IconPause, IconPlay, IconRefresh, IconTrash } from '../icons';
 import { MonitorDialog } from './MonitorForm';
 import { monitorStatus } from './MonitorsView';
 
@@ -173,6 +173,8 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
         )}
       </section>
 
+      {m.isPublic ? <BadgeSection id={m.id} name={m.name} /> : null}
+
       <MonitorDialog
         open={editing}
         onClose={() => setEditing(false)}
@@ -213,5 +215,51 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
         }}
       />
     </div>
+  );
+}
+
+/** Embeddable uptime / status badges for a public monitor (README, wiki, dashboard). */
+function BadgeSection({ id, name }: { id: number; name: string }) {
+  const hydrated = useHydrated();
+  const [copied, setCopied] = useState<string | null>(null);
+  const origin = hydrated ? window.location.origin : '';
+  const styles = [
+    { key: 'uptime', label: 'Uptime, 30 days', path: `/api/badge/${id}` },
+    { key: 'status', label: 'Current status', path: `/api/badge/${id}?style=status` },
+  ];
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(`${what} copied.`);
+    } catch {
+      setCopied('Copy failed: select the text manually.');
+    }
+  };
+  return (
+    <section className="panel" aria-labelledby="badge-h">
+      <div className="panel-head">
+        <h2 id="badge-h">Badges</h2>
+      </div>
+      <div className="panel-body stack">
+        <p className="small muted">This monitor is public, so these images can be embedded anywhere. The RSS feed of public incidents is at <a href="/status/rss.xml">/status/rss.xml</a>.</p>
+        {copied ? <Notice>{copied}</Notice> : null}
+        {styles.map((b) => {
+          const md = `![${name.replace(/[[\]]/g, '')}](${origin}${b.path})`;
+          return (
+            <div key={b.key} className="stack-sm">
+              <span className="label">{b.label}</span>
+              <div className="row-wrap">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a dynamic SVG from this server; next/image adds nothing */}
+                <img src={b.path} alt={`${name} ${b.label.toLowerCase()} badge`} height={20} />
+                <code className="xsmall break grow">{md}</code>
+                <button type="button" className="btn btn-icon" aria-label={`Copy ${b.label.toLowerCase()} badge Markdown`} onClick={() => copy(md, 'Badge Markdown')}>
+                  <IconCopy />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

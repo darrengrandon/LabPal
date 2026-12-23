@@ -1711,6 +1711,7 @@ a.mon-row:hover {
 .wrap { flex-wrap: wrap; }
 .w-auto { width: auto; }
 .w-full { width: 100%; }
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
 .w-medium { font-weight: 500; }
 .m-0 { margin: 0; }
 .ml-auto { margin-left: auto; }

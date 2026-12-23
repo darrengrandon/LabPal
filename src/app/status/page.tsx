@@ -7,7 +7,7 @@ import { BrandMark, IconDown, IconUp, IconWarn, IconWrench, IconClock } from '@/
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Status' };
+export const metadata = { title: 'Status', alternates: { types: { 'application/rss+xml': [{ url: '/status/rss.xml', title: 'Incidents feed' }] } } };
 
 const LABEL = { up: 'Operational', down: 'Down', pending: 'Degraded', maintenance: 'Maintenance' } as const;
 const ICON = { up: IconUp, down: IconDown, pending: IconWarn, maintenance: IconWrench } as const;
@@ -16,6 +16,7 @@ const S = { up: 'up', down: 'down', pending: 'degraded', maintenance: 'maintenan
 export default function StatusPage() {
   const db = getDb();
   const title = getSetting(db, 'statusTitle');
+  const description = getSetting(db, 'statusDescription');
   const { monitors, incidents } = statusPageData(db);
   const anyDown = monitors.some((m) => m.status === 'down');
   const anyDegraded = monitors.some((m) => m.status === 'pending');
@@ -29,6 +30,7 @@ export default function StatusPage() {
         <span className="spacer" />
         <ThemeToggle />
       </header>
+      {description ? <p className="muted pre-line">{description}</p> : null}
 
       {overall ? (
         <section className="panel panel-body row" aria-label="Overall status">
@@ -98,12 +100,17 @@ export default function StatusPage() {
                 ) : (
                   <span className="status" data-s="down"><IconClock />Ongoing</span>
                 )}
+                {i.note ? <p className="small pre-line w-full">{i.note}</p> : null}
               </li>
             ))}
           </ul>
         )}
       </section>
-      <footer className="xsmall muted">Powered by LabPal</footer>
+      <footer className="row xsmall muted">
+        <span>Powered by LabPal</span>
+        <span className="spacer" />
+        <a href="/status/rss.xml">Incidents feed (RSS)</a>
+      </footer>
     </main>
   );
 }

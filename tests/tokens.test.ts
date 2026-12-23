@@ -23,6 +23,11 @@ describe('design tokens are single-source', () => {
     expect(THEME_META.lightSurface).toBe(token('surface', 'light'));
   });
 
+  it('badge colours mirror the light theme tokens', async () => {
+    const { BADGE_COLORS } = await import('@/lib/theme-meta');
+    expect(BADGE_COLORS).toEqual({ up: token('up', 'light'), degraded: token('degraded', 'light'), down: token('down', 'light'), maintenance: token('maint', 'light'), none: token('text-muted', 'light'), label: token('text', 'light'), text: token('surface', 'light') });
+  });
+
   it('components and pages contain no hard-coded colours', () => {
     const files = walk(path.join(root, 'src')).filter((f) => /\.(tsx|ts)$/.test(f) && !f.endsWith('theme-meta.ts') && !f.includes(`${path.sep}server${path.sep}`));
     const offenders: string[] = [];

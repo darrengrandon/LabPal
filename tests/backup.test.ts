@@ -219,7 +219,10 @@ describe('SQLite snapshot and restore', () => {
     await seedDemo(a.db, path.join(dir, 'files'));
     const snap = path.join(dir, 'snap.db');
     await snapshot(a.sqlite, snap);
-    expect(validateBackup(snap, migrationsFolder()).migrations).toBe(1);
+    // Every migration this build ships has been applied to the snapshot.
+    const shipped = (JSON.parse(fs.readFileSync(path.join(migrationsFolder(), 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] }).entries.length;
+    expect(shipped).toBeGreaterThanOrEqual(2);
+    expect(validateBackup(snap, migrationsFolder()).migrations).toBe(shipped);
   });
 
   it('rejects non-SQLite, foreign SQLite, and newer-schema files', async () => {

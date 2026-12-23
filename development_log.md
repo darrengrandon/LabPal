@@ -501,3 +501,30 @@ Notes / limits:
 - Verification: lint ok, typecheck ok, vitest 252/252, build ok, Playwright 110 passed / 10
   skipped. (One earlier "failure" of the deep-link test was a stale e2e log: `check.sh` stops at
   the first failing step, and that run had stopped at vitest.)
+
+## M19 — Task 31: public /status title, description, RSS, badges, incident notes
+
+- `/status` shows an optional description (Settings, ≤ 280 chars, own form so the existing
+  "Save title" flow is unchanged), each public incident's admin-written note, an RSS
+  `<link rel="alternate">` and a footer link to `/status/rss.xml`.
+- `/status/rss.xml`: RSS 2.0 of public incidents (title, start/resolve, duration, note), built
+  by the pure `src/lib/rss.ts` (escaping tested). Private monitors never appear.
+- `/api/badge/[monitorId]`: public SVG badge, `?style=status` or 30-day uptime (default).
+  Public + enabled monitors only; private, unknown and malformed ids all get the same 404
+  badge, so it is no oracle for private monitor ids. Headers: `image/svg+xml`, `nosniff`,
+  `default-src 'none'` CSP, 60 s cache. Colours mirror the light-theme tokens through
+  `BADGE_COLORS` in `theme-meta.ts`, with a tokens test that keeps them in step.
+- Incident notes: `incidents.note` column (migration `0001_complex_turbo.sql`, default ''),
+  `PATCH /api/incidents/[id]` (admin, same-origin, ≤ 1000 chars, logged); Logs → Incidents has
+  a "Public note" column with in-place edit; included in the CSV/JSON incident export. The
+  demo seeds one note on the latest resolved public incident.
+- Monitor detail shows a "Badges" panel for public monitors with copyable Markdown.
+- Tests: `tests/badge.test.ts` (4), `tests/rss.test.ts` (2), tokens badge test;
+  `e2e/status.spec.ts` (6 × 2 viewports; mutating ones desktop only): page + axe + overflow,
+  feed contents and privacy, badge headers and the uniform 404, note round trip from Logs to
+  /status, description round trip, monitor badges panel.
+- Test updates caused by the schema change, not loosened: the backup test now expects the number
+  of migrations in `drizzle/meta/_journal.json` instead of a hard-coded 1; the export E2E
+  expects the new `note` column in the incident CSV header.
+- Found on the way: an axe `label-content-name-mismatch` on the note buttons (visible "Add note",
+  name "Add public note: …"); the accessible name now starts with the visible text.

@@ -9,7 +9,7 @@ import type { Archetype, HardwareTelemetry, Telemetry } from '@/lib/types';
 import { prng, simulateCheck } from './sim';
 import { writeSampleFiles } from './files';
 import { demoStorage } from './storage';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 const GB = 1024 ** 3;
 
@@ -163,6 +163,17 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
       }
       tx.update(monitors).set({ status: state.status, failCount: state.failCount, lastCheckAt: now, lastLatencyMs: last.latencyMs, lastMessage: last.message }).where(eq(monitors.id, m.id)).run();
     }
+
+    // The latest resolved incident on a public monitor carries a public note, as an admin would write.
+    const noted = tx
+      .select({ id: incidents.id })
+      .from(incidents)
+      .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
+      .where(and(eq(monitors.isPublic, true), isNotNull(incidents.resolvedAt)))
+      .orderBy(desc(incidents.startedAt))
+      .limit(1)
+      .get();
+    if (noted) tx.update(incidents).set({ note: 'The upstream provider had a routing fault. Service recovered on its own; no data was lost.' }).where(eq(incidents.id, noted.id)).run();
 
     tx.insert(maintenance).values({ title: maintPast.title, startsAt: maintPast.startsAt, endsAt: maintPast.endsAt, monitorIds: JSON.stringify(maintPast.ids), createdAt: now - 3 * DAY }).run();
     const tomorrow = Math.ceil(now / 3600_000) * 3600_000 + DAY;

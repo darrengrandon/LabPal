@@ -32,7 +32,7 @@ test('downloads a database snapshot, the config and every data export', async ({
 
   const inc = await download(page, 'Incidents as CSV');
   expect(inc.name).toMatch(/^labpal-incidents-.*\.csv$/);
-  expect(inc.body.toString('utf8').split('\r\n')[0]).toBe('id,monitor_id,monitor,started,resolved,duration_sec,cause');
+  expect(inc.body.toString('utf8').split('\r\n')[0]).toBe('id,monitor_id,monitor,started,resolved,duration_sec,cause,note');
   const mon = await download(page, 'Monitors as JSON');
   expect(JSON.parse(mon.body.toString('utf8')).length).toBeGreaterThan(0);
   const ev = await download(page, 'Events as CSV');
