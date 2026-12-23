@@ -321,3 +321,27 @@ Notes / limits:
 - Picking E2E: the pointer sweeps (hover never moves the camera) until the caption names
   "BCM2712 SoC", then clicks; a click on empty space clears the selection.
 - Verification: lint ok, typecheck ok, vitest 172/172, build ok, Playwright 101 passed / 7 skipped.
+
+## 2026-12-23 · M11 Procedural assemblies for every class (task 38)
+- `kit.ts`: shared geometry (axial fan, finned heatsink, DIMM, SO-DIMM, M.2 2280, 3.5″ / 2.5″
+  drive in a carrier, RJ45, SFP cage).
+- `server.ts` (1U/2U/4U by archetype, lid off): front drive cage + backplane (1U: 2 × 5 flat
+  2.5″; 2U: 2 × 4 flat 3.5″; 4U: 3 × 4; the bay openings were checked against the chassis
+  heights), fan wall, two CPUs with heatsinks between DIMM banks (count from the profile), PSUs
+  (side by side in 1U, stacked when there is room), PCIe risers, 4-port NIC, iDRAC chip + port.
+- `devices.ts`: switch (24 RJ45 in 2 rows of 6-column groups, SFP, ASIC heatsink, PoE PSU,
+  management display, port LEDs); mini PC (cold plate, L-shaped heat pipe to a rear fin stack,
+  blower, SO-DIMMs, M.2, RJ45, barrel jack); NAS (vertical 3.5″ trays, backplane, board with
+  CPU/RAM/PCIe behind it, 2 × 92 mm fans); ATX tower (board on the left wall, tower cooler,
+  DIMMs, GPU, PSU under a shroud, front drive bays, fans); generic SBC on the Pi 4 layout (also
+  serves the Pi 4 and the Raspberry Pi series profiles).
+- Parts are drawn only when the profile lists them, so exact, series and class profiles of the
+  same assembly all pass "draws every part and only known parts".
+- New layout test: shapes of different parts must not interpenetrate. It found two collisions
+  that looked fine at a glance (server NIC card into the iDRAC port, NAS CPU heatsink into the
+  rear RJ45 jacks); both fixed in the geometry.
+- Mainboards use a new dark `board` material so green modules (DIMMs, M.2) stand out; SBCs keep
+  the green PCB. Assemblies may declare a default view direction: the tower and NAS look in
+  through their open side instead of at a solid front panel.
+- Verification: lint ok, typecheck ok, vitest 187/187 (15 new), build ok, Playwright 101 passed /
+  7 skipped. Screens checked for every class (desktop dark, mobile light).

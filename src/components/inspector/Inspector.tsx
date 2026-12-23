@@ -113,7 +113,7 @@ function fitFor(b: Bounds, camera: THREE.PerspectiveCamera, aspect: number, marg
   return { center, radius, dist };
 }
 
-function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focus: Bounds | null; fitToken: number; reduced: boolean }) {
+function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds; view?: [number, number, number]; focus: Bounds | null; fitToken: number; reduced: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
@@ -121,14 +121,14 @@ function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focu
   const controlsRef = useRef<OrbitControls | null>(null);
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const aspect = size.width / Math.max(1, size.height);
-  const fit = useMemo(() => fitFor(bounds, camera, aspect), [bounds, camera, aspect]);
+  const fit = useMemo(() => ({ ...fitFor(bounds, camera, aspect), dir: view ? new THREE.Vector3(...view).normalize() : ISO }), [bounds, camera, aspect, view]);
   const fitRef = useRef(fit);
   useEffect(() => {
     fitRef.current = fit;
   }, [fit]);
 
   useEffect(() => {
-    const { center, radius, dist } = fitRef.current;
+    const { center, radius, dist, dir } = fitRef.current;
     const controls = new OrbitControls(camera, gl.domElement);
     controls.enableDamping = !reduced;
     controls.dampingFactor = 0.12;
@@ -139,9 +139,9 @@ function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focu
     controls.maxDistance = radius * 10;
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     controls.target.copy(center);
-    const final = center.clone().add(ISO.clone().multiplyScalar(dist));
+    const final = center.clone().add(dir.clone().multiplyScalar(dist));
     // Zoom in from a distance (the rack view); reduced motion starts at the final framing.
-    camera.position.copy(reduced ? final : center.clone().add(ISO.clone().multiplyScalar(dist * 3.2)));
+    camera.position.copy(reduced ? final : center.clone().add(dir.clone().multiplyScalar(dist * 3.2)));
     goal.current = reduced ? null : { pos: final, target: center.clone() };
     controls.update();
     const onChange = () => invalidate();
@@ -165,8 +165,8 @@ function InspectRig({ bounds, focus, fitToken, reduced }: { bounds: Bounds; focu
       first.current = false;
       return;
     }
-    const { center, dist } = fitRef.current;
-    goal.current = { pos: center.clone().add(ISO.clone().multiplyScalar(dist)), target: center.clone() };
+    const { center, dist, dir } = fitRef.current;
+    goal.current = { pos: center.clone().add(dir.clone().multiplyScalar(dist)), target: center.clone() };
     invalidate();
   }, [fitToken, invalidate]);
 
@@ -326,7 +326,7 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
       <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} />
       {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}
       {hovB ? <PartOutline b={hovB} color={colors['scene-select']} opacity={0.45} /> : null}
-      <InspectRig bounds={bounds} focus={focus} fitToken={fitToken} reduced={reduced} />
+      <InspectRig bounds={bounds} view={model.view} focus={focus} fitToken={fitToken} reduced={reduced} />
     </>
   );
 }

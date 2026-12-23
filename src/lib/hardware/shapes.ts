@@ -9,6 +9,7 @@ export type V3 = [number, number, number];
 /** Material key → CSS token (globals.css) holding its colour. */
 export const MAT_TOKENS = {
   pcb: 'scene-hw-pcb',
+  board: 'scene-hw-board',
   silk: 'scene-hw-silk',
   gold: 'scene-hw-gold',
   package: 'scene-hw-package',
@@ -39,6 +40,8 @@ export type AssemblyModel = {
   parts: AssemblyPart[];
   /** Status LEDs drawn unlit: position and which part's state they show. */
   leds: { p: V3; part: string; role: 'power' | 'activity' | 'link' | 'status' }[];
+  /** Direction from the model towards the default camera; defaults to a front-right three-quarter view. */
+  view?: V3;
 };
 
 export type Bounds = { min: V3; max: V3 };
@@ -96,8 +99,14 @@ export class Builder {
     this.leds.push({ p, part, role });
     return this;
   }
+  view?: V3;
+  /** Look in from this direction by default (e.g. through an open side panel). */
+  viewFrom(v: V3) {
+    this.view = v;
+    return this;
+  }
   build(): AssemblyModel {
-    return { parts: this.parts, leds: this.leds };
+    return { parts: this.parts, leds: this.leds, ...(this.view ? { view: this.view } : {}) };
   }
 }
 

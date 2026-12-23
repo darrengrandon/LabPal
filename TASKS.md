@@ -74,7 +74,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
 - [x] 37. Raspberry Pi 5 procedural board: PCB with canvas silkscreen, BCM2712 + heatspreader (thermal
       tint), RP1, LPDDR4X, DA9091 PMIC, 40-pin GPIO (instanced), USB 3.0 ×2 / 2.0 ×2, GbE,
       2× micro-HDMI, PCIe FFC, fan header, mounting holes. Hover/click part picking, matte outline.
-- [ ] 38. Procedural assemblies for the other classes: 1U/2U server (lid off: CPUs + heatsinks,
+- [x] 38. Procedural assemblies for the other classes: 1U/2U server (lid off: CPUs + heatsinks,
       DIMMs, fans, PSUs, bays), switch (RJ45 + SFP, PoE), mini-PC, NAS (bays), tower (GPU, PSU, drives).
 - [ ] 39. Live telemetry per part: CPU (model, cores, clock, load, temperature + tint), RAM (type,
       speed, used/free), NIC (link speed, IP, RX/TX, port LEDs), power/cooling when available,

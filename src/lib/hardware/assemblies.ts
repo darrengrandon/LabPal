@@ -1,6 +1,8 @@
 import type { HardwareProfile, PartDef, PartKind } from './registry';
 import { Builder, box, type AssemblyModel, type Mat } from './shapes';
 import { rpi5Assembly } from './rpi5';
+import { serverAssembly } from './server';
+import { boardAssembly, miniPcAssembly, nasAssembly, switchAssembly, towerAssembly } from './devices';
 
 /**
  * Procedural assemblies per profile. Each dedicated builder draws every part of its profile;
@@ -43,6 +45,13 @@ type Build = (profile: HardwareProfile) => AssemblyModel;
 /** Dedicated builders by assembly kind; anything missing uses the generic layout. */
 const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {
   rpi5: rpi5Assembly,
+  rpi4: boardAssembly,
+  board: boardAssembly,
+  server: serverAssembly,
+  switch: switchAssembly,
+  minipc: miniPcAssembly,
+  nas: nasAssembly,
+  tower: towerAssembly,
 };
 
 export function buildAssembly(profile: HardwareProfile): AssemblyModel {

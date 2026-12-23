@@ -46,3 +46,32 @@ describe('assemblies', () => {
       }
   });
 });
+
+describe('assembly layout', () => {
+  // Shapes of different parts must not interpenetrate (touching faces and thin overlays are fine).
+  const overlap = (a: ReturnType<typeof shapeBounds>, b: ReturnType<typeof shapeBounds>) => {
+    let v = 1;
+    for (let i = 0; i < 3; i++) v *= Math.max(0, Math.min(a.max[i]!, b.max[i]!) - Math.max(a.min[i]!, b.min[i]!));
+    return v;
+  };
+  const seen = new Set<string>();
+  for (const profile of ALL_PROFILES) {
+    const key = `${profile.assembly}:${profile.archetype}:${profile.parts.map((p) => p.id).join(',')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    it(`${profile.id}: parts do not collide`, () => {
+      const model = buildAssembly(profile);
+      const shapes = model.parts.filter((p) => p.id).flatMap((p) => p.shapes.filter((s) => s.t !== 'text').map((s) => ({ id: p.id!, b: shapeBounds(s) })));
+      const hits: string[] = [];
+      for (let i = 0; i < shapes.length; i++)
+        for (let j = i + 1; j < shapes.length; j++) {
+          const a = shapes[i]!;
+          const c = shapes[j]!;
+          if (a.id === c.id) continue;
+          const v = overlap(a.b, c.b);
+          if (v > 2) hits.push(`${a.id} × ${c.id}: ${v.toFixed(0)} mm³`);
+        }
+      expect([...new Set(hits)]).toEqual([]);
+    });
+  }
+});
