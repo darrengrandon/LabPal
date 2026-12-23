@@ -100,3 +100,35 @@ Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs 
       Inspector; clickable bays + Parts list entries; Storage panel (model, brand, interface,
       serial masked with reveal, capacity, temp/health, used/free bar, mounts, breakdown, "Open
       in Files" when under STORAGE_ROOT). E2E + axe desktop + mobile.
+
+## Phase 3 — Security Hardening, Refactor & Edge-Case Audit
+Commit after each passing milestone; dev log entry each; final "Security & Refactor Summary".
+- [ ] 46. Dependencies and build: `pnpm audit --prod` clean (record), `next` at latest stable,
+      Docker base image pinned by version and digest (latest Node 22 security release), CI on the
+      same Node; `import 'server-only'` in server modules (no new dependency: Next resolves it;
+      type declaration + Vitest alias) with a test that enforces it; no `NEXT_PUBLIC_` secrets.
+- [ ] 47. Sessions: cookie flags test (HttpOnly, SameSite=Lax, Secure over HTTPS, Path, Max-Age);
+      sliding renewal (re-issued after a day of use) with an absolute sign-in age cap; old tokens
+      accepted until they expire; constant-time compare everywhere a secret is checked (test).
+- [ ] 48. File hub at the route level: every files endpoint fuzzed through its handler (encoded,
+      double-encoded `../`, NUL, backslash, dangling/looping/escaping symlinks, unicode); HTML,
+      SVG, JS, XML and other script-capable types always sent as attachment with a strict CSP;
+      the final path component opened without following symlinks.
+- [ ] 49. SSRF guardrails for monitor and alert-channel URLs: link-local / cloud metadata
+      (169.254.0.0/16, fe80::/10, fd00:ec2::254) refused unless Settings opts in, checked on the
+      resolved address at connect time (DNS rebinding); security headers in next.config.ts
+      (nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy, nonce-based CSP);
+      Dockerfile/compose hardening (non-root, `cap_drop: [ALL]`, `no-new-privileges`, read-only
+      root, pinned images, optional docker-socket-proxy profile); SECURITY.md.
+- [ ] 50. Storage hardening: drive serials masked in UI and absent from public routes (test);
+      folder scans never enter /proc, /sys, /dev, /run (test); per-call timeouts around
+      systeminformation/df/lsblk/smartctl so a hung NFS/SMB mount cannot stall telemetry.
+- [ ] 51. Refactor: dead code and unused exports, duplication, long components, weak types
+      (`any`, `as unknown as`, needless `!`); no feature, route or schema changes; tokens test
+      green.
+- [ ] 52. Edge cases: 0 devices / monitors / drives, empty STORAGE_ROOT, no Docker socket, no
+      smartmontools; malformed / oversized payloads, invalid ids, concurrent and interrupted
+      chunked uploads, unicode filenames; rapid 3D/2D toggling, WebGL context loss,
+      desktop↔mobile resize, slow / failing ingest. A test for every bug found.
+- [ ] 53. Final: full `./check.sh`; "Security & Refactor Summary" in development_log.md
+      (vulnerabilities fixed, refactors, edge cases, commit hashes, verification).
