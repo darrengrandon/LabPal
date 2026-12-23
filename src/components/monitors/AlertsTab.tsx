@@ -3,9 +3,19 @@ import { useState, type FormEvent } from 'react';
 import { apiFetch, ApiError, usePoll } from '../client';
 import { ConfirmDialog, Dialog, Empty, Field, Notice, Skeleton } from '../ui';
 import { IconBell, IconPlus, IconTrash } from '../icons';
+import Link from 'next/link';
+import { dateTime } from '@/lib/format';
 
 type ChannelType = 'discord' | 'slack' | 'telegram' | 'ntfy' | 'webhook';
-type Channel = { id: number; name: string; type: ChannelType; enabled: boolean; config: Record<string, string> };
+type LastDelivery = { ts: number; kind: string; outcome: 'sent' | 'failed' | 'simulated' | 'suppressed'; httpStatus: number | null; error: string | null };
+type Channel = { id: number; name: string; type: ChannelType; enabled: boolean; config: Record<string, string>; last: LastDelivery | null };
+
+const OUTCOME_TEXT: Record<LastDelivery['outcome'], string> = { sent: 'sent', failed: 'failed', simulated: 'simulated', suppressed: 'held for quiet hours' };
+/** "Last alert: failed, HTTP 404, 23 Dec 14:02" — the channel's latest entry in the notification log. */
+function lastLine(l: LastDelivery) {
+  const detail = l.httpStatus !== null ? `HTTP ${l.httpStatus}` : l.outcome === 'failed' ? (l.error ?? '') : '';
+  return `Last ${l.kind === 'test' ? 'test' : 'alert'}: ${OUTCOME_TEXT[l.outcome]}${detail ? `, ${detail}` : ''}, ${dateTime(l.ts)}`;
+}
 
 type ChannelSpec = { label: string; fields: { key: string; label: string; placeholder?: string; type?: string; optional?: boolean }[] };
 /** Every channel type, in menu order. A record, so a new type must be added here. */
@@ -31,11 +41,12 @@ export function AlertsTab() {
   async function test(c: Channel) {
     setResult({ id: c.id, ok: true, text: 'Sending…' });
     try {
-      const r = await apiFetch<{ simulated?: boolean }>('/api/channels/test', { method: 'POST', json: { id: c.id } });
-      setResult({ id: c.id, ok: true, text: r.simulated ? 'Demo mode: test simulated, nothing sent' : 'Test alert delivered' });
+      const r = await apiFetch<{ simulated?: boolean; status: number | null }>('/api/channels/test', { method: 'POST', json: { id: c.id } });
+      setResult({ id: c.id, ok: true, text: r.simulated ? 'Demo mode: test simulated, nothing sent' : `Test alert delivered${r.status ? `, HTTP ${r.status}` : ''}` });
     } catch (e) {
       setResult({ id: c.id, ok: false, text: (e as Error).message });
     }
+    await refresh();
   }
 
   return (
@@ -65,6 +76,8 @@ export function AlertsTab() {
                   </span>
                   {result?.id === c.id ? (
                     <span className={result.ok ? 'xsmall' : 'error-text'} role="status">{result.text}</span>
+                  ) : c.last ? (
+                    <span className={`xsmall ${c.last.outcome === 'failed' ? 'error-text' : 'muted'}`}>{lastLine(c.last)}</span>
                   ) : null}
                 </span>
                 <label className="check">
@@ -102,6 +115,12 @@ export function AlertsTab() {
           ))}
         </ul>
       )}
+      {channels.length ? (
+        <div className="panel-foot">
+          <span className="xsmall muted">Every alert and Test alert is recorded with its result.</span>
+          <Link className="btn btn-ghost" href="/logs?tab=notifications">Notification log</Link>
+        </div>
+      ) : null}
       <ChannelDialog open={open} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void refresh(); }} />
       <ConfirmDialog
         open={!!del}

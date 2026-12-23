@@ -132,7 +132,7 @@ export function monitorDetail(db: DB, id: number, now = Date.now()) {
 }
 
 /** Keyset condition: rows after the cursor in (ts, id) descending order. */
-function olderThan(ts: SQLiteColumn, id: SQLiteColumn, c: Cursor): SQL {
+export function olderThan(ts: SQLiteColumn, id: SQLiteColumn, c: Cursor): SQL {
   return sql`(${ts} < ${c.ts} or (${ts} = ${c.ts} and ${id} < ${c.id}))`;
 }
 

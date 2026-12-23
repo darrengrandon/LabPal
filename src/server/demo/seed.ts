@@ -1,7 +1,7 @@
 import 'server-only';
 import { shared } from '@/server/global';
 import type { DB } from '../db';
-import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, racks } from '../db/schema';
+import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, notifications, racks } from '../db/schema';
 import { getSetting, setSetting, ensureSecret } from '../db/settings';
 import { upsertTelemetry } from '../hosts/ingest';
 import { applyCheck, type MonitorState } from '../monitor/state';
@@ -13,7 +13,7 @@ import { writeSampleFiles } from './files';
 import { demoStorage } from './storage';
 import { seedStress } from './stress';
 import { env } from '../env';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull } from 'drizzle-orm';
 
 const GB = 1024 ** 3;
 
@@ -191,6 +191,16 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
       [now - 2 * 3600_000, 'info', 'files', 'Uploaded Manuals/ups-runbook.pdf'],
     ];
     for (const [ts, level, source, message] of ev) tx.insert(events).values({ ts, level, source, message }).run();
+
+    // The alerts those incidents triggered, as demo mode records them: simulated, nothing sent.
+    const names = new Map(tx.select({ id: monitors.id, name: monitors.name }).from(monitors).all().map((m) => [m.id, m.name] as const));
+    const recent = tx.select().from(incidents).where(gte(incidents.startedAt, now - 14 * DAY)).all();
+    const alerts = recent.flatMap((i) => [
+      { ts: i.startedAt, kind: 'down' as const, monitorId: i.monitorId },
+      ...(i.resolvedAt ? [{ ts: i.resolvedAt, kind: 'up' as const, monitorId: i.monitorId }] : []),
+    ]);
+    for (const a of alerts.sort((x, y) => x.ts - y.ts))
+      tx.insert(notifications).values({ ...a, monitorName: names.get(a.monitorId) ?? 'Monitor', channelId: channel.id, channelName: channel.name, channelType: channel.type, outcome: 'simulated', httpStatus: null, error: null, durationMs: 0 }).run();
   });
 
   if (env().demoStress) seedStress(db, now);

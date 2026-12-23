@@ -100,7 +100,7 @@ describe('runRetention', () => {
     expect(r.heartbeats).toBe(100 - 91);
     expect(lastPrune()).toMatchObject({ at: now, days: 90, heartbeats: 9, events: 10 });
     const log = db.select().from(events).all().find((e) => e.message.startsWith('Retention:'));
-    expect(log?.message).toBe('Retention: removed 9 check results, 10 events, 0 resolved incidents older than 90 days');
+    expect(log?.message).toBe('Retention: removed 9 check results, 10 events, 0 resolved incidents, 0 notification records older than 90 days');
     // Nothing left to remove: no log line.
     runRetention(db, now);
     expect(db.select().from(events).all().filter((e) => e.message.startsWith('Retention:'))).toHaveLength(1);

@@ -4,6 +4,7 @@ import type { DB } from './db';
 import { events, heartbeats, incidents, monitors } from './db/schema';
 import { getSetting } from './db/settings';
 import { logEvent } from './events';
+import { pruneNotifications } from './notify/log';
 import { shared } from './global';
 import { DAY } from './monitor/uptime';
 
@@ -14,9 +15,9 @@ export { RETENTION_DAYS, isRetentionDays, type RetentionDays } from '@/lib/reten
 /** Rows per DELETE: short write transactions, so checks and the UI never wait long on the lock. */
 const BATCH = 5000;
 
-export type PruneResult = { heartbeats: number; events: number; incidents: number; extra: number; before: number };
+export type PruneResult = { heartbeats: number; events: number; incidents: number; notifications: number; extra: number; before: number };
 
-/** Hooks other tables add to the prune (the notification log, task 58). */
+/** Hooks other modules can add to the prune (the notification log is built in). */
 export type Pruner = (db: DB, before: number) => number;
 const extra = shared('retentionPruners', () => new Map<string, Pruner>());
 export const registerPruner = (name: string, p: Pruner) => void extra.set(name, p);
@@ -33,7 +34,7 @@ function batched(db: DB, run: () => number): number {
 
 /**
  * Remove history older than `days`: heartbeats (the hourly rollups follow through their
- * triggers), events, resolved incidents, and whatever registered a pruner. Ongoing incidents are
+ * triggers), events, resolved incidents, the notification log, and whatever registered a pruner. Ongoing incidents are
  * always kept. Check results get one more day so the longest uptime window shown (the retention
  * period itself) is complete. Heartbeats are deleted per monitor so each batch walks the
  * (monitor, ts) index.
@@ -48,9 +49,10 @@ export function pruneHistory(db: DB, now: number, days: RetentionDays): PruneRes
   beats += db.delete(heartbeats).where(sql`${heartbeats.monitorId} NOT IN (SELECT ${monitors.id} FROM ${monitors})`).run().changes;
   const ev = batched(db, () => db.delete(events).where(sql`${events.id} IN (SELECT ${events.id} FROM ${events} WHERE ${events.ts} < ${before} LIMIT ${BATCH})`).run().changes);
   const inc = db.delete(incidents).where(and(isNotNull(incidents.resolvedAt), lt(incidents.resolvedAt, before))).run().changes;
+  const sent = pruneNotifications(db, before);
   let more = 0;
   for (const p of extra.values()) more += p(db, before);
-  return { heartbeats: beats, events: ev, incidents: inc, extra: more, before };
+  return { heartbeats: beats, events: ev, incidents: inc, notifications: sent, extra: more, before };
 }
 
 const state = shared('retention', (): { last: (PruneResult & { at: number; days: RetentionDays }) | null; running: boolean } => ({ last: null, running: false }));
@@ -66,8 +68,8 @@ export function runRetention(db: DB, now = Date.now()): PruneResult | null {
     const days = getSetting(db, 'retentionDays');
     const r = pruneHistory(db, now, isRetentionDays(days) ? days : 30);
     state.last = { ...r, at: now, days: isRetentionDays(days) ? days : 30 };
-    const n = r.heartbeats + r.events + r.incidents + r.extra;
-    if (n > 0) logEvent(db, 'info', 'system', `Retention: removed ${r.heartbeats} check results, ${r.events} events, ${r.incidents} resolved incidents${r.extra ? ` and ${r.extra} other records` : ''} older than ${state.last.days} days`);
+    const n = r.heartbeats + r.events + r.incidents + r.notifications + r.extra;
+    if (n > 0) logEvent(db, 'info', 'system', `Retention: removed ${r.heartbeats} check results, ${r.events} events, ${r.incidents} resolved incidents, ${r.notifications} notification records${r.extra ? ` and ${r.extra} other records` : ''} older than ${state.last.days} days`);
     return r;
   } finally {
     state.running = false;

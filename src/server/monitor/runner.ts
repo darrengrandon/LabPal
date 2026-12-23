@@ -4,7 +4,8 @@ import type { DB } from '@/server/db';
 import { channels, heartbeats, incidents, maintenance, monitorChannels, monitors, type Monitor } from '@/server/db/schema';
 import { logEvent } from '@/server/events';
 import { getSetting } from '@/server/db/settings';
-import { sendAlert, type AlertMessage } from '@/server/notify/dispatch';
+import type { AlertMessage } from '@/server/notify/dispatch';
+import { deliver } from '@/server/notify/deliver';
 import type { ChannelType } from '@/lib/schemas';
 import { describeTarget, runCheck, type CheckResult } from './checks';
 import { inMaintenance, parseIds } from './maintenance';
@@ -32,12 +33,7 @@ export async function notifyMonitor(db: DB, monitorId: number, msg: AlertMessage
     .innerJoin(channels, eq(channels.id, monitorChannels.channelId))
     .where(and(eq(monitorChannels.monitorId, monitorId), eq(channels.enabled, true)))
     .all();
-  await Promise.all(
-    rows.map(async ({ c }) => {
-      const r = await sendAlert({ type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, msg, fetchImpl, undefined, { allowLinkLocal: getSetting(db, 'allowLinkLocal') });
-      logEvent(db, r.ok ? 'info' : 'error', 'alert', r.ok ? `Alert sent to ${c.name} (${msg.kind}: ${msg.monitorName})` : `Alert to ${c.name} failed: ${r.error}`);
-    }),
-  );
+  await Promise.all(rows.map(({ c }) => deliver(db, { id: c.id, type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, { ...msg, monitorId }, { ...(fetchImpl ? { fetchImpl } : {}) })));
 }
 
 /** Runs one check for a monitor and persists the result. */

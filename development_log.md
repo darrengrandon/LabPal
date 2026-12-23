@@ -1018,3 +1018,47 @@ updating the machine is the owner's call.
   (12,345 heartbeats, 11,000 events), pruners, the setting fallback, logging and the config
   round trip. `e2e/retention.spec.ts` covers save, confirm, cancel, a refused API value, and axe
   and overflow on both viewports. Tests that change the setting run on desktop only, in serial.
+
+## M35 — Task 58: notification audit log
+
+- **Bug found and fixed first:** in demo mode a monitor transition really POSTed to the seeded
+  ntfy.sh channel. Only Test Alert was simulated, although "in demo mode nothing leaves the
+  machine". A failing test was written first (`tests/notify-log.test.ts`, "a monitor alert never
+  leaves the machine"), then fixed.
+- **`src/server/notify/deliver.ts`:** `deliver()` is now the one way an alert goes out: monitor
+  transitions, Test Alert for a saved channel, Test Alert for an unsaved form.
+  - Demo mode simulates; otherwise it calls `sendAlert` (egress guard, no redirects, timeout).
+  - It records the attempt and logs an event. `notify/test.ts` is removed.
+- **Table `notifications`** (migration `0003`):
+  - Columns: time, kind (`down | up | reminder | test`), monitor and channel, outcome
+    (`sent | failed | simulated | suppressed`), HTTP status, error, duration.
+  - Monitor and channel names are copied, and the ids are set null on delete, so the log still
+    reads after a delete.
+  - Indexed by time, monitor and channel.
+  - `reminder` and `suppressed` are there for task 59, so it needs no second migration.
+- **`notify/log.ts`:**
+  - `cleanError` cuts URLs to their origin (webhook paths carry tokens), collapses whitespace and
+    caps at 300 characters.
+  - `listNotifications` returns keyset pages with filters.
+  - `pruneNotifications` runs in batches; retention calls it and counts it in its log line.
+  - `lastPerChannel` gives each channel's latest delivery.
+- **API:** `GET /api/notifications` (admin session; `monitorId`, `channelId`, `outcome`, `limit`,
+  `before`). `GET /api/channels` now includes each channel's `last` delivery. Test Alert returns
+  the HTTP status and the log id.
+- **UI:**
+  - Logs has a third tab, "Notifications": time, alert, monitor link, channel, result as status
+    icon plus text, response (HTTP status, cleaned error, duration). It has an outcome filter and
+    "Show older".
+  - The Alerts tab shows each channel's last delivery ("Last test: simulated, …"), the Test
+    result with its HTTP status, and a link to the log.
+  - The demo seeds the alerts its past incidents would have sent, recorded as simulated.
+- **Tests:** `tests/notify-log.test.ts` (7):
+  - demo never sends
+  - sent with status and duration; failed with status or error, secrets stripped
+  - Test Alert saved and unsaved
+  - survives deletes; filters and pages
+  - pruned with retention
+  - `cleanError`
+
+  E2E `e2e/notifications.spec.ts`: Test alert, then the channel line, then the log row, with axe
+  and overflow on both viewports; the outcome filter and API paging.

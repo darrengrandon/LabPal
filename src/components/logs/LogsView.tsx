@@ -9,18 +9,36 @@ import { Empty, Notice, Skeleton, StatusLabel, TableWrap } from '../ui';
 
 type Ev = { id: number; ts: number; level: 'info' | 'warn' | 'error'; source: string; message: string };
 type Inc = { id: number; monitorId: number; monitorName: string; startedAt: number; resolvedAt: number | null; cause: string; note: string };
+type Sent = { id: number; ts: number; kind: 'down' | 'up' | 'reminder' | 'test'; monitorId: number | null; monitorName: string; channelName: string; channelType: string; outcome: 'sent' | 'failed' | 'simulated' | 'suppressed'; httpStatus: number | null; error: string | null; durationMs: number | null };
+type Tab = 'events' | 'incidents' | 'notifications';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'events', label: 'Events' },
+  { id: 'incidents', label: 'Incidents' },
+  { id: 'notifications', label: 'Notifications' },
+];
+const KIND: Record<Sent['kind'], string> = { down: 'Down', up: 'Up', reminder: 'Reminder', test: 'Test' };
+/** Outcome as status icon + text: delivered reads as up, failed as down, the rest neutral. */
+const OUTCOME: Record<Sent['outcome'], { s: 'up' | 'down' | 'maintenance' | 'degraded'; label: string }> = {
+  sent: { s: 'up', label: 'Sent' },
+  failed: { s: 'down', label: 'Failed' },
+  simulated: { s: 'maintenance', label: 'Simulated' },
+  suppressed: { s: 'degraded', label: 'Quiet hours' },
+};
 
 const SOURCES = ['monitor', 'alert', 'docker', 'files', 'auth', 'agent', 'system'] as const;
 
 export function LogsView() {
   const router = useRouter();
-  const tab = useSearchParams().get('tab') === 'incidents' ? 'incidents' : 'events';
-  const setTab = (t: 'events' | 'incidents') => router.replace(t === 'incidents' ? '/logs?tab=incidents' : '/logs', { scroll: false });
+  const q = useSearchParams().get('tab');
+  const tab: Tab = q === 'incidents' || q === 'notifications' ? q : 'events';
+  const setTab = (t: Tab) => router.replace(t === 'events' ? '/logs' : `/logs?tab=${t}`, { scroll: false });
+  const [outcome, setOutcome] = useState('');
   const [source, setSource] = useState('');
   const [level, setLevel] = useState('');
   const qs = new URLSearchParams({ ...(source ? { source } : {}), ...(level ? { level } : {}) }).toString();
   const ev = usePaged<Ev, { events: Ev[]; next: string | null }>(tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null, (d) => d.events, (e) => ({ ts: e.ts, id: e.id }), 10_000);
   const inc = usePaged<Inc, { incidents: Inc[]; next: string | null }>(tab === 'incidents' ? '/api/incidents' : null, (d) => d.incidents, (i) => ({ ts: i.startedAt, id: i.id }), 15_000);
+  const sent = usePaged<Sent, { notifications: Sent[]; next: string | null }>(tab === 'notifications' ? `/api/notifications${outcome ? `?outcome=${outcome}` : ''}` : null, (d) => d.notifications, (n) => ({ ts: n.ts, id: n.id }), 15_000);
 
   return (
     <div className="page">
@@ -28,9 +46,9 @@ export function LogsView() {
         <h1>Logs</h1>
       </div>
       <div className="tabs" role="tablist" aria-label="Log type">
-        {(['events', 'incidents'] as const).map((t) => (
-          <button key={t} type="button" role="tab" id={`ltab-${t}`} aria-controls={`lpanel-${t}`} aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
-            {t === 'events' ? 'Events' : 'Incidents'}
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" id={`ltab-${t.id}`} aria-controls={`lpanel-${t.id}`} aria-selected={tab === t.id} className="tab" onClick={() => setTab(t.id)}>
+            {t.label}
           </button>
         ))}
       </div>
@@ -84,6 +102,59 @@ export function LogsView() {
                 </TableWrap>
               )}
               {ev.rows.length ? <PageFoot what="events" shown={ev.rows.length} more={!!ev.next} loading={ev.loadingOlder} error={ev.olderError} onMore={ev.loadOlder} /> : null}
+            </section>
+          </>
+        ) : tab === 'notifications' ? (
+          <>
+            <div className="row-wrap">
+              <label htmlFor="lg-outcome" className="sr-only">Outcome</label>
+              <select id="lg-outcome" className="select w-auto" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+                <option value="">All outcomes</option>
+                {(Object.keys(OUTCOME) as Sent['outcome'][]).map((o) => (
+                  <option key={o} value={o}>{OUTCOME[o].label}</option>
+                ))}
+              </select>
+            </div>
+            {sent.error ? <Notice tone="error">{sent.error}</Notice> : null}
+            <section className="panel" aria-label="Notifications">
+              {sent.loading && !sent.loaded ? (
+                <div className="panel-body"><Skeleton rows={6} /></div>
+              ) : !sent.rows.length ? (
+                <Empty title="No notifications">{outcome ? 'Nothing matches this filter.' : 'Every alert a monitor sends, and every Test alert, is recorded here with its result.'}</Empty>
+              ) : (
+                <TableWrap label="Notification table">
+                  <table className="table table-stack">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Alert</th>
+                        <th scope="col">Monitor</th>
+                        <th scope="col">Channel</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">Response</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sent.rows.map((n) => (
+                        <tr key={n.id}>
+                          <td className="num xsmall nowrap">{dateTime(n.ts)}</td>
+                          <td className="xsmall cell-full" data-label="Alert">{KIND[n.kind]}</td>
+                          <td className="cell-full" data-label="Monitor">{n.monitorId ? <Link href={`/monitors/${n.monitorId}`}>{n.monitorName}</Link> : <span className="muted">{n.monitorName}</span>}</td>
+                          <td className="small cell-full" data-label="Channel">{n.channelName} <span className="xsmall muted">{n.channelType}</span></td>
+                          <td className="cell-full" data-label="Result"><StatusLabel s={OUTCOME[n.outcome].s} label={OUTCOME[n.outcome].label} /></td>
+                          <td className="mono xsmall break c-wide-text cell-full" data-label="Response">
+                            {n.httpStatus !== null ? `HTTP ${n.httpStatus}` : ''}
+                            {n.error && n.error !== `HTTP ${n.httpStatus}` ? `${n.httpStatus !== null ? ' · ' : ''}${n.error}` : ''}
+                            {n.durationMs ? <span className="muted"> · {n.durationMs} ms</span> : null}
+                            {n.httpStatus === null && !n.error ? <span className="muted">{n.outcome === 'simulated' ? 'Demo mode, nothing sent' : n.outcome === 'suppressed' ? 'Held during quiet hours' : '—'}</span> : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              )}
+              {sent.rows.length ? <PageFoot what="notifications" shown={sent.rows.length} more={!!sent.next} loading={sent.loadingOlder} error={sent.olderError} onMore={sent.loadOlder} /> : null}
             </section>
           </>
         ) : (

@@ -148,6 +148,31 @@ export const events = sqliteTable(
   (t) => [index('events_ts').on(t.ts)],
 );
 
+/**
+ * Notification audit log: one row per delivery attempt (monitor alerts, reminders, Test Alert),
+ * whatever happened. Names are copied so the log still reads after a monitor or channel is
+ * deleted (the ids are then set null). Pruned with the history retention.
+ */
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ts: integer('ts').notNull(),
+    kind: text('kind', { enum: ['down', 'up', 'reminder', 'test'] }).notNull(),
+    monitorId: integer('monitor_id').references(() => monitors.id, { onDelete: 'set null' }),
+    monitorName: text('monitor_name').notNull(),
+    channelId: integer('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    channelName: text('channel_name').notNull(),
+    channelType: text('channel_type').notNull(),
+    /** sent, failed, simulated (demo mode), or suppressed (quiet hours). */
+    outcome: text('outcome', { enum: ['sent', 'failed', 'simulated', 'suppressed'] }).notNull(),
+    httpStatus: integer('http_status'),
+    error: text('error'),
+    durationMs: integer('duration_ms'),
+  },
+  (t) => [index('notifications_ts').on(t.ts), index('notifications_monitor').on(t.monitorId, t.ts), index('notifications_channel').on(t.channelId, t.ts)],
+);
+
 export type Host = typeof hosts.$inferSelect;
 export type Monitor = typeof monitors.$inferSelect;
 export type Heartbeat = typeof heartbeats.$inferSelect;
