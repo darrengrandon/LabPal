@@ -18,6 +18,7 @@ export const GET = api(async () => {
     allowLinkLocal: getSetting(db, 'allowLinkLocal'),
     retentionDays: getSetting(db, 'retentionDays'),
     quietHours: getSetting(db, 'quietHours'),
+    updateCheck: getSetting(db, 'updateCheck'),
     ingestToken: ensureSecret(db, 'ingestToken'),
     storageRoot: e.storageRoot,
     dataDir: e.dataDir,
@@ -26,7 +27,7 @@ export const GET = api(async () => {
 });
 
 export const PATCH = api(async (req) => {
-  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), allowLinkLocal: z.boolean().optional() }));
+  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), updateCheck: z.boolean().optional(), allowLinkLocal: z.boolean().optional() }));
   const db = getDb();
   if (p.dockerActions !== undefined) {
     setSetting(db, 'dockerActions', p.dockerActions);
@@ -51,6 +52,10 @@ export const PATCH = api(async (req) => {
     setSetting(db, 'quietHours', p.quietHours);
     const q = p.quietHours;
     logEvent(db, 'info', 'alert', q.enabled ? `Quiet hours set: ${q.start} to ${q.end} (${q.timeZone})` : 'Quiet hours turned off');
+  }
+  if (p.updateCheck !== undefined && p.updateCheck !== getSetting(db, 'updateCheck')) {
+    setSetting(db, 'updateCheck', p.updateCheck);
+    logEvent(db, 'info', 'system', `Release check ${p.updateCheck ? 'turned on' : 'turned off'}`);
   }
   if (p.allowLinkLocal !== undefined) {
     setSetting(db, 'allowLinkLocal', p.allowLinkLocal);

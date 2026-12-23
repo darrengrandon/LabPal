@@ -20,6 +20,7 @@ export class Scheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextAt = new Map<number, number>();
   private running = new Set<number>();
+  private lastTick: number | null = null;
   private opts: Required<Omit<SchedulerOptions, 'onError'>> & Pick<SchedulerOptions, 'onError'>;
 
   constructor(opts: SchedulerOptions) {
@@ -45,6 +46,15 @@ export class Scheduler {
     return this.running.size;
   }
 
+  /** When the last tick ran (null before the first): the Self-Check's liveness signal. */
+  get lastTickAt() {
+    return this.lastTick;
+  }
+
+  get tickMs() {
+    return this.opts.tickMs;
+  }
+
   /** Schedule a monitor to run on the next tick. */
   runSoon(id: number) {
     this.nextAt.set(id, 0);
@@ -52,6 +62,7 @@ export class Scheduler {
 
   tick() {
     const now = this.opts.now();
+    this.lastTick = now;
     const list = this.opts.load();
     const live = new Set<number>();
     for (const m of list) {

@@ -15,6 +15,10 @@ export type SettingsMap = {
   statusDescription: string;
   /** Notice at the top of the status page (planned work, a known problem); empty for none. */
   statusNotes: string;
+  /** When the System Self-Check last wrote to the database (its write test). */
+  selfCheckAt: number;
+  /** Opt-in: compare this version with the latest GitHub release. Off by default. */
+  updateCheck: boolean;
   /** Global quiet hours: alerts are held (and recorded as such) inside the window. */
   quietHours: QuietHours;
   /** Days of history kept (check results, events, resolved incidents): 7, 30, 90 or 365. */
@@ -35,6 +39,8 @@ const defaults: SettingsMap = {
   statusNotes: '',
   retentionDays: 30,
   quietHours: QUIET_DEFAULT,
+  selfCheckAt: 0,
+  updateCheck: false,
   allowLinkLocal: false,
   demoSeeded: false,
 };

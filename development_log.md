@@ -1105,3 +1105,37 @@ updating the machine is the owner's call.
   E2E `e2e/quiet-hours.spec.ts`: global save and off with axe, an unknown zone refused with its
   reason, and a monitor's own hours and reminder persisting across edits. Tests that change the
   setting run on desktop only, in serial.
+
+## M37 — Task 60: System Self-Check and the opt-in release check
+
+- **Panel:** Settings → "System self-check" runs on request (`GET /api/selfcheck`; admin only, like
+  every route). Each check reports OK, Warning, Problem or Info, with an icon and text, plus a
+  summary and a fix hint. A check that throws is reported as a problem; it never fails the report.
+  - **Database:** a real write and read-back (`selfCheckAt`), the data directory writable, the
+    journal mode, and free space (a warning under 1 GB). A read-only database is a problem.
+  - **Monitor scheduler:** `Scheduler.lastTickAt` (new). A scheduler that is not running, or whose
+    last tick is older than 30 ticks (and at least 30 s), is a problem.
+  - **smartmontools:** `smartctl --version` through the existing shell-free runner, with a 5 s
+    bound. Missing means a warning, with the install hint.
+  - **Docker:** the provider's 2 s ping, naming the socket or proxy it tried, and whether container
+    actions are on.
+  - **History retention:** the last prune from task 57, and what it removed. A warning if it is
+    older than 3 h.
+  - **Demo mode:** reports the hardware checks as simulated (Info), not as missing.
+- **Release check** (`GET /api/selfcheck/update`):
+  - Off by default. The `updateCheck` setting is turned on with a checkbox that says exactly what
+    is sent. Demo mode never asks.
+  - Asks `api.github.com/repos/darrengrandon/LabPal/releases/latest` through the egress guard: 5 s
+    timeout, no redirects, only the required user agent. At most once per 6 h (`?force=1` for
+    "Check now").
+  - Runs from the browser after the page renders, so it never blocks the page or the server
+    start. Failures become a status ("no published release yet", HTTP code, DNS error).
+  - `src/lib/version.ts` compares versions (a pre-release sorts before its release). A release
+    link outside the project repository falls back to its releases page.
+- **Tests:**
+  - `tests/selfcheck.test.ts` (7): version order; every check, including low disk, a missing
+    smartctl, a read-only database and demo mode; the release check (off, demo, newer, same,
+    cached, forced, 404, a bad tag, a network error, a foreign link).
+  - E2E `e2e/selfcheck.spec.ts`: the 5 checks and their summary with axe and overflow checks.
+    Turning the release check on in demo mode makes no request to github.com, persists across a
+    reload, and is turned off again.
