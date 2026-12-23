@@ -1,5 +1,14 @@
 import { archetypeInfo, type Archetype, type RackView } from './types';
 
+/** Camera presets: direction from the scene centre towards the camera (front faces +z). */
+export type CameraPreset = 'front' | 'rear' | 'iso';
+export const CAMERA_DIRS: Record<CameraPreset, [number, number, number]> = {
+  front: [0, 0.2, 1],
+  rear: [0, 0.2, -1],
+  iso: [0.38, 0.42, 1],
+};
+export type CameraView = { preset: CameraPreset; token: number };
+
 /** Scene units: 1 = 10 cm. Fronts of all equipment sit on the z = 0 plane. */
 export const U = 0.4445;
 const RACK_BASE = 0.35; // plinth height

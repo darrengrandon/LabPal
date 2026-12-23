@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { HostView } from '@/lib/types';
-import { layoutScene, RACK_DIMS, U, type PlacedDevice, type PlacedRack, type SceneLayout } from '@/lib/layout';
+import { CAMERA_DIRS, layoutScene, RACK_DIMS, U, type CameraView, type PlacedDevice, type PlacedRack, type SceneLayout } from '@/lib/layout';
 import { detailFor, LED_SIZE, type Box, type Led } from './geometry';
 import type { SceneColors } from './colors';
 
@@ -168,7 +168,7 @@ function RackFrame({ r, colors }: { r: PlacedRack; colors: SceneColors }) {
   );
 }
 
-function CameraRig({ layout, focus, reduced, fitToken }: { layout: SceneLayout; focus: PlacedDevice | null; reduced: boolean; fitToken: number }) {
+function CameraRig({ layout, focus, reduced, view }: { layout: SceneLayout; focus: PlacedDevice | null; reduced: boolean; view: CameraView }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
@@ -188,9 +188,9 @@ function CameraRig({ layout, focus, reduced, fitToken }: { layout: SceneLayout; 
     // Portrait stages need extra room: the camera looks in from the side, so the near rack corner
     // projects wider than the bounding sphere suggests.
     const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * (aspect < 1 ? 1.12 : 0.95);
-    const dir = new THREE.Vector3(0.38, 0.42, 1).normalize();
+    const dir = new THREE.Vector3(...CAMERA_DIRS[view.preset]).normalize();
     return { target: center, pos: center.clone().add(dir.multiplyScalar(dist)) };
-  }, [layout.min, layout.max, size.width, size.height, camera.fov]);
+  }, [layout.min, layout.max, size.width, size.height, camera.fov, view.preset]);
   const fitRef = useRef(fit);
   useEffect(() => {
     fitRef.current = fit;
@@ -237,7 +237,7 @@ function CameraRig({ layout, focus, reduced, fitToken }: { layout: SceneLayout; 
     }
     goal.current = { pos: fitRef.current.pos.clone(), target: fitRef.current.target.clone() };
     invalidate();
-  }, [fitToken, invalidate]);
+  }, [view.token, view.preset, invalidate]);
 
   useEffect(() => {
     if (!focus) return;
@@ -293,7 +293,7 @@ function SceneContent({
   selectedId,
   onSelect,
   reduced,
-  fitToken,
+  view,
 }: {
   hosts: HostView[];
   layout: SceneLayout;
@@ -301,7 +301,7 @@ function SceneContent({
   selectedId: string | null;
   onSelect: (id: string) => void;
   reduced: boolean;
-  fitToken: number;
+  view: CameraView;
 }) {
   const [hovered, setHoveredState] = useState<string | null>(null);
   const setHovered = useCallback((id: string | null) => {
@@ -365,7 +365,7 @@ function SceneContent({
         ) : null;
       })}
       <LedInstances leds={leds} />
-      <CameraRig layout={layout} focus={focus} reduced={reduced} fitToken={fitToken} />
+      <CameraRig layout={layout} focus={focus} reduced={reduced} view={view} />
     </>
   );
 }
@@ -377,7 +377,7 @@ export default function Scene({
   selectedId,
   onSelect,
   reduced,
-  fitToken,
+  view,
   onError,
 }: {
   hosts: HostView[];
@@ -386,7 +386,7 @@ export default function Scene({
   selectedId: string | null;
   onSelect: (id: string) => void;
   reduced: boolean;
-  fitToken: number;
+  view: CameraView;
   onError: () => void;
 }) {
   const layout = useMemo(() => layoutScene(hosts, racks), [hosts, racks]);
@@ -413,7 +413,7 @@ export default function Scene({
       }}
       aria-hidden="true"
    >
-      <SceneContent hosts={hosts} layout={layout} colors={colors} selectedId={selectedId} onSelect={onSelect} reduced={reduced} fitToken={fitToken} />
+      <SceneContent hosts={hosts} layout={layout} colors={colors} selectedId={selectedId} onSelect={onSelect} reduced={reduced} view={view} />
     </Canvas>
   );
 }

@@ -6,7 +6,8 @@ import { ago } from '@/lib/format';
 import { apiFetch, ApiError, usePoll, useNow } from '../client';
 import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
 import { BackupSection } from './BackupSection';
-import { IconCopy, IconLogout, IconPlus, IconRefresh, IconTrash } from '../icons';
+import { RackSlots } from './RackEditor';
+import { IconCopy, IconLogout, IconPlus, IconRack, IconRefresh, IconTrash } from '../icons';
 
 type Settings = { dockerActions: boolean; statusTitle: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
 
@@ -39,15 +40,22 @@ function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; 
   const [msg, setMsg] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HostView | null>(null);
   const [rackOpen, setRackOpen] = useState(false);
-  const patch = async (id: string, body: Record<string, unknown>) => {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (url: string, body: Record<string, unknown>) => {
     setMsg(null);
+    setBusy(true);
     try {
-      await apiFetch(`/api/hosts/${encodeURIComponent(id)}`, { method: 'PATCH', json: body });
+      await apiFetch(url, { method: 'PATCH', json: body });
       await refresh();
     } catch (e) {
       setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
+  const patch = (id: string, body: Record<string, unknown>) => send(`/api/hosts/${encodeURIComponent(id)}`, body);
+  const patchRack = (id: string, body: Record<string, unknown>) => send(`/api/racks/${encodeURIComponent(id)}`, body);
   return (
     <section className="panel" aria-labelledby="hosts-h">
       <div className="panel-head">
@@ -67,14 +75,28 @@ function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; 
       ) : (
         <ul className="list">
           {data.racks.map((r) => (
-            <li key={r.id} className="list-row wrap">
-              <span style={{ flex: '1 1 200px' }}>
-                <strong>{r.name}</strong> <span className="muted small num">{r.width}″ · {r.units}U</span>
-              </span>
-              <button type="button" className="btn btn-ghost" onClick={async () => { await apiFetch(`/api/racks/${r.id}`, { method: 'DELETE' }).catch(() => {}); void refresh(); }}>
-                <IconTrash />
-                Remove rack
-              </button>
+            <li key={r.id} className="panel-body stack-sm" style={{ borderBottom: 'var(--hair)' }}>
+              <div className="row-wrap">
+                <span className="grow rack-title">
+                  <strong>{r.name}</strong> <span className="muted small num">{r.width}″ · {r.units}U</span>
+                </span>
+                <div className="seg" role="group" aria-label={`${r.name} frame`}>
+                  {(['19', '10'] as const).map((w) => (
+                    <button key={w} type="button" aria-pressed={r.width === w} disabled={busy} onClick={() => r.width !== w && patchRack(r.id, { width: w })}>
+                      {w}″
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="btn btn-ghost" aria-expanded={editing === r.id} aria-controls={`slots-${r.id}`} onClick={() => setEditing(editing === r.id ? null : r.id)}>
+                  <IconRack />
+                  Slots
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={async () => { await apiFetch(`/api/racks/${r.id}`, { method: 'DELETE' }).catch(() => {}); void refresh(); }}>
+                  <IconTrash />
+                  Remove rack
+                </button>
+              </div>
+              {editing === r.id ? <RackSlots rack={r} racks={data.racks} hosts={data.hosts} patch={patch} busy={busy} /> : null}
             </li>
           ))}
           {data.hosts.map((host) => {
@@ -114,8 +136,23 @@ function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; 
                           ))}
                         </select>
                       </Field>
-                      <Field label="Slot (U, from bottom)" htmlFor={`hu-${host.id}`}>
-                        <input id={`hu-${host.id}`} className="input mono" type="number" min={1} max={52} defaultValue={host.rackU ?? ''} placeholder="auto" onBlur={(e) => patch(host.id, { rackU: e.target.value ? Number(e.target.value) : null })} />
+                      <Field label="Slot (U, from bottom)" htmlFor={`hu-${host.id}`} hint={host.rackId ? undefined : 'Choose a rack first'}>
+                        <input
+                          key={`${host.rackId}-${host.rackU}`}
+                          id={`hu-${host.id}`}
+                          className="input mono"
+                          type="number"
+                          min={1}
+                          max={52}
+                          defaultValue={host.rackU ?? ''}
+                          placeholder="auto"
+                          disabled={!host.rackId}
+                          aria-describedby={host.rackId ? undefined : `hu-${host.id}-hint`}
+                          onBlur={(e) => {
+                            const next = e.target.value ? Number(e.target.value) : null;
+                            if (next !== host.rackU) void patch(host.id, { rackU: next });
+                          }}
+                        />
                       </Field>
                     </>
                   ) : null}

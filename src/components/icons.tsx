@@ -58,6 +58,7 @@ export const IconMore = (p: P) => (<svg {...base(p)}><circle cx="5" cy="12" r="1
 export const IconInfo = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>);
 export const IconFolderPlus = (p: P) => (<svg {...base(p)}><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" /><path d="M12 11v5M9.5 13.5h5" /></svg>);
 export const IconBroom = (p: P) => (<svg {...base(p)}><path d="M14 4 9.5 12.5M5 21l2.5-8.5h6L16 21Z" /></svg>);
+export const IconArrowDown = (p: P) => (<svg {...base(p)}><path d="M12 5v14M6 13l6 6 6-6" /></svg>);
 export const IconArrowUp = (p: P) => (<svg {...base(p)}><path d="M12 19V5M6 11l6-6 6 6" /></svg>);
 
 export function BrandMark(p: P) {

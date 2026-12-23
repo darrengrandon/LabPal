@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Component, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
+import type { CameraPreset, CameraView } from '@/lib/layout';
 import { usePoll, useNow, usePrefersReducedMotion } from '../client';
 import { useSceneColors } from './colors';
 import { CardGrid, hostLine } from './HostBits';
@@ -71,7 +72,11 @@ export function RackView({ initial }: { initial: Data }) {
   const noGl = !hasGl || glFailed;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [fitToken, setFitToken] = useState(0);
+  const [view, setView] = useState<CameraView>({ preset: 'iso', token: 0 });
+  const goView = (preset: CameraPreset) => {
+    close();
+    setView((v) => ({ preset, token: v.token + 1 }));
+  };
 
   // Deep link from the command palette: /?device=<id> selects it and opens the drawer.
   const router = useRouter();
@@ -154,14 +159,21 @@ export function RackView({ initial }: { initial: Data }) {
               <>
                 <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
                   <SceneBoundary onError={onGlError}>
-                    <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} fitToken={fitToken} onError={onGlError} />
+                    <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} view={view} onError={onGlError} />
                   </SceneBoundary>
                 </div>
                 <div className="stage-bar">
-                  <button type="button" className="btn" onClick={() => { close(); setFitToken((t) => t + 1); }}>
+                  <button type="button" className="btn" onClick={() => goView(view.preset)}>
                     <IconRefresh width={16} height={16} />
                     Fit view
                   </button>
+                  <div className="seg" role="group" aria-label="Camera">
+                    {(['front', 'rear', 'iso'] as const).map((p) => (
+                      <button key={p} type="button" aria-pressed={view.preset === p} onClick={() => goView(p)}>
+                        {p === 'front' ? 'Front' : p === 'rear' ? 'Rear' : 'Iso'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {selected ? (
                   <div className="stage-caption" aria-hidden="true">

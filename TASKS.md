@@ -43,7 +43,7 @@ dev-log entry, local commit. No new dependencies.
       export/import (monitors, channels, maintenance, racks, host placement, settings); Uptime Kuma
       backup JSON import (type mapping, skipped list with reasons); CSV/JSON export of monitors,
       incidents, events (CSV formula-injection safe). Settings "Backup" section. Tests + E2E.
-- [ ] 30. Rack layout: server-side slot validation (fits the rack, no overlap); rack editor in
+- [x] 30. Rack layout: server-side slot validation (fits the rack, no overlap); rack editor in
       Settings (slot map, assign, move up/down, unassign for 1U/2U/4U); 10″/19″ toggle per rack;
       3D camera presets Front / Rear / Iso. Tests + E2E.
 - [ ] 31. Public /status: custom title + description; incident notes (admin-edited, shown publicly);

@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { api, body, HttpError, json, type IdCtx } from '@/server/api';
 import { getDb } from '@/server/db';
-import { hosts, racks } from '@/server/db/schema';
+import { hosts } from '@/server/db/schema';
+import { resolvePlacement } from '@/server/hosts/placement';
 import { hostUpdate } from '@/lib/schemas';
 import { logEvent } from '@/server/events';
 
@@ -14,11 +15,11 @@ async function load(ctx: IdCtx) {
 }
 
 export const PATCH = api(async (req, ctx: IdCtx) => {
-  const { id, db } = await load(ctx);
+  const { id, db, h } = await load(ctx);
   const p = await body(req, hostUpdate);
-  if (p.rackId && !db.select().from(racks).where(eq(racks.id, p.rackId)).get()) throw new HttpError(400, 'Rack not found');
-  db.update(hosts).set(p).where(eq(hosts.id, id)).run();
-  return json({ ok: true });
+  const placement = p.archetype !== undefined || p.rackId !== undefined || p.rackU !== undefined ? resolvePlacement(db, h, p) : {};
+  db.update(hosts).set({ ...p, ...placement }).where(eq(hosts.id, id)).run();
+  return json({ ok: true, ...placement });
 });
 
 export const DELETE = api(async (_req, ctx: IdCtx) => {

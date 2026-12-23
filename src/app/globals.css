@@ -1927,3 +1927,56 @@ details > summary:hover {
   padding: var(--s-2) 0;
   gap: var(--s-1) var(--s-3);
 }
+
+/* ---------- rack slot editor ---------- */
+.rack-title {
+  flex: 1 1 160px;
+}
+
+.slot-map {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--hair);
+  border-radius: var(--r-1);
+  background: var(--surface-sunk);
+}
+
+.slot-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  padding: var(--s-1) var(--s-2) var(--s-1) var(--s-3);
+  border-bottom: var(--hair);
+  min-width: 0;
+}
+
+.slot-row:last-child {
+  border-bottom: 0;
+}
+
+.slot-row[data-kind='device'] {
+  background: var(--surface);
+  min-height: calc(var(--span, 1) * 48px);
+}
+
+.slot-u {
+  flex: none;
+  width: 64px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.slot-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+@media (max-width: 767px) {
+  .slot-u {
+    width: 52px;
+  }
+}

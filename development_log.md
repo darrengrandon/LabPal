@@ -228,3 +228,26 @@ Notes / limits:
 - Verification: lint ok, typecheck ok, vitest 125/125 (20 new), build ok, Playwright 91 passed /
   3 skipped (5 new on demo × 2 viewports, restore flow on the password-protected instance,
   anonymous 401 on every new endpoint).
+
+## 2026-12-23 · M7 Rack layout (task 30)
+- Added `src/lib/rack-slots.ts` (pure: `placementError`, `nudge` that jumps over neighbours so
+  "move up" reorders, `firstFree`, `slotRows`, `minRackUnits`) and
+  `src/server/hosts/placement.ts` (`resolvePlacement`, `checkRackResize`) used by
+  `PATCH /api/hosts/[id]` and `PATCH /api/racks/[id]`.
+- Rules: a slot must fit the rack and not overlap a placed device (409 with the reason); a
+  slot needs a rack (400); desk devices cannot be put in a rack; moving to another rack without a
+  slot keeps it if it fits, else takes the lowest free one, else 409 "no free nU slot"; growing a
+  device into a collision moves it to the lowest free slot; a rack cannot shrink below its top
+  device. A device switched to a desk model keeps its stored slot, so switching back restores it
+  (the existing settings E2E flips the first host to "tower" and back).
+- Settings: each rack row has a 19″/10″ toggle and a "Slots" editor: slot map top-down, multi-U
+  devices drawn with their height, move up / move down / take out per device, "Place a device"
+  per empty range (lands on the range's bottom slot). The per-host Slot field now follows
+  server-side moves (keyed remount) and is disabled until a rack is chosen.
+  The frame toggle's label is "<rack> frame": "<rack> frame width" collided with the existing
+  test's `getByLabel('Width')`, so the UI label changed, not the test.
+- 3D: camera presets Front / Rear / Iso (`CAMERA_DIRS` in layout.ts); Fit view re-frames the
+  active preset; `CameraRig` takes `{ preset, token }` instead of a bare fit token.
+- Verification: lint ok, typecheck ok, vitest 142/142 (17 new), build ok, Playwright 95 passed /
+  5 skipped (camera presets on both viewports with a front-vs-rear pixel difference; API refusals
+  and the editor flow on desktop only, since they move shared demo devices and restore them).
