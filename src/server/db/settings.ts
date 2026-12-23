@@ -10,6 +10,7 @@ export type SettingsMap = {
   ingestToken: string;
   dockerActions: boolean;
   statusTitle: string;
+  statusDescription: string;
   demoSeeded: boolean;
 };
 
@@ -20,6 +21,7 @@ const defaults: SettingsMap = {
   ingestToken: '',
   dockerActions: false,
   statusTitle: 'Service status',
+  statusDescription: '',
   demoSeeded: false,
 };
 

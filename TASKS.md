@@ -39,7 +39,7 @@ dev-log entry, local commit. No new dependencies.
       routes, devices, monitors, containers, files. Combobox a11y (listbox, active descendant,
       arrows/Enter/Esc). Pure ranker + tests. Deep links: `/?device=`, `/docker?logs=`,
       `/files?path=&open=`. E2E desktop + mobile + axe.
-- [ ] 29. Backup & export: consistent SQLite snapshot download + validated restore; config JSON
+- [x] 29. Backup & export: consistent SQLite snapshot download + validated restore; config JSON
       export/import (monitors, channels, maintenance, racks, host placement, settings); Uptime Kuma
       backup JSON import (type mapping, skipped list with reasons); CSV/JSON export of monitors,
       incidents, events (CSV formula-injection safe). Settings "Backup" section. Tests + E2E.

@@ -5,6 +5,7 @@ import { ARCHETYPES, type HostView, type RackView } from '@/lib/types';
 import { ago } from '@/lib/format';
 import { apiFetch, ApiError, usePoll, useNow } from '../client';
 import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
+import { BackupSection } from './BackupSection';
 import { IconCopy, IconLogout, IconPlus, IconRefresh, IconTrash } from '../icons';
 
 type Settings = { dockerActions: boolean; statusTitle: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
@@ -22,6 +23,7 @@ export function SettingsView() {
       {s.data ? (
         <>
           <GeneralSection s={s.data} refresh={s.refresh} />
+          <BackupSection demo={s.data.demo} />
           <AgentSection s={s.data} refresh={s.refresh} />
           {!s.data.demo ? <PasswordSection /> : null}
         </>

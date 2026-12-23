@@ -1886,3 +1886,44 @@ a.mon-row:hover {
     display: none;
   }
 }
+
+/* ---------- backup and export ---------- */
+.export-list {
+  border: var(--hair);
+  border-radius: var(--r-1);
+}
+
+.export-list .list-row {
+  min-height: 52px;
+  padding: var(--s-1) var(--s-2) var(--s-1) var(--s-3);
+}
+
+.export-actions {
+  display: flex;
+  flex: none;
+  gap: var(--s-1);
+}
+
+details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+details > summary:hover {
+  color: var(--text);
+}
+
+@media (pointer: coarse) {
+  details > summary {
+    min-height: var(--touch);
+  }
+}
+
+.skip-list .list-row {
+  min-height: 0;
+  padding: var(--s-2) 0;
+  gap: var(--s-1) var(--s-3);
+}

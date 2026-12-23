@@ -9,6 +9,9 @@ test('APIs refuse anonymous access before setup', async ({ request }) => {
   expect((await request.get('/api/monitors')).status()).toBe(401);
   expect((await request.get('/api/files/list')).status()).toBe(401);
   expect((await request.post('/api/ingest', { data: {} })).status()).toBe(401);
+  for (const url of ['/api/backup/db', '/api/backup/config', '/api/export/events', '/api/palette']) expect((await request.get(url)).status(), url).toBe(401);
+  expect((await request.post('/api/backup/db', { data: 'x' })).status()).toBe(401);
+  expect((await request.post('/api/backup/import', { data: {} })).status()).toBe(401);
   expect((await request.get('/api/health')).status()).toBe(200);
 });
 
@@ -89,6 +92,40 @@ test('sign out, wrong password, sign in, change password', async ({ page, allowH
   await expect(page.getByRole('link', { name: 'Public status page' })).toHaveAttribute('href', '/status');
   await page.goto('/monitors');
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('restore from a snapshot brings back the earlier state and keeps the session', async ({ page, allowHttp }) => {
+  allowHttp(400); // the garbage file below
+  await login(page);
+  const snap = await page.request.get('/api/backup/db');
+  expect(snap.status()).toBe(200);
+  const buffer = await snap.body();
+
+  // A monitor created after the snapshot disappears on restore.
+  const created = await page.request.post('/api/monitors', { data: { name: 'after-snapshot', type: 'tcp', config: { host: '127.0.0.1', port: 9 }, enabled: false } });
+  expect(created.status()).toBe(201);
+
+  await page.goto('/settings');
+  const section = page.getByRole('region', { name: 'Backup and export' });
+  const input = section.getByLabel('Snapshot file to restore');
+
+  await input.setInputFiles({ name: 'garbage.db', mimeType: 'application/octet-stream', buffer: Buffer.from('definitely not sqlite') });
+  await page.getByRole('dialog', { name: 'Restore from snapshot' }).getByRole('button', { name: 'Restore' }).click();
+  await expect(section.getByRole('alert')).toHaveText(/Not a SQLite database file/);
+
+  await input.setInputFiles({ name: 'labpal.db', mimeType: 'application/octet-stream', buffer });
+  const dlg = page.getByRole('dialog', { name: 'Restore from snapshot' });
+  await expect(dlg.getByText('labpal.db')).toBeVisible();
+  await expectAccessible(page, 'restore confirm');
+  await dlg.getByRole('button', { name: 'Restore' }).click();
+  await expect(section.getByText(/Restored from labpal\.db/)).toBeVisible({ timeout: 20_000 });
+  await section.getByRole('button', { name: 'Reload LabPal' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rack' })).toBeVisible();
+
+  const list = await (await page.request.get('/api/monitors')).json();
+  expect(list.monitors.map((m: { name: string }) => m.name)).not.toContain('after-snapshot');
+  const events = await (await page.request.get('/api/events?source=system')).json();
+  expect(events.events[0].message).toMatch(/Database restored from a snapshot/);
 });
 
 async function login(page: import('@playwright/test').Page) {

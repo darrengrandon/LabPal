@@ -10,7 +10,7 @@ export type DB = BetterSQLite3Database<typeof schema> & { $client: Database.Data
 
 const g = globalThis as unknown as { __labpalDb?: { db: DB; sqlite: Database.Database; file: string } };
 
-function migrationsFolder() {
+export function migrationsFolder() {
   const candidates = [path.join(process.cwd(), 'drizzle'), path.join(__dirname, '../../../drizzle')];
   const found = candidates.find((p) => fs.existsSync(path.join(p, 'meta', '_journal.json')));
   if (!found) throw new Error('drizzle migrations folder not found');

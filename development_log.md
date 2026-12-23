@@ -196,3 +196,35 @@ Notes / limits:
   3 skipped (12 new palette tests: desktop keyboard, mobile tap, axe with the palette open,
   overflow); monitor-detail and dead-link tests 32/32 on `--repeat-each=8`.
   Screenshots checked: desktop dark and mobile light, matte, hairlines, status icon + text.
+
+## 2026-12-23 · M6 Backup, import, export (task 29)
+- Added `src/server/backup/`: `sqlite.ts` (online snapshot with the SQLite backup API;
+  `validateBackup`: header, `quick_check`, LabPal tables, refuses newer schemas;
+  `restoreInPlace`; size-capped `saveBody`; keeps the 3 newest pre-restore safety copies in
+  `<DATA_DIR>/backups`), `config.ts` (config export/import, merge-only, dry run),
+  `kuma.ts` (Uptime Kuma 1.x backup → config), `tabular.ts` (CSV/JSON exports).
+- Routes: `GET/POST /api/backup/db`, `GET /api/backup/config`, `POST /api/backup/import`
+  (`?dryRun=1`; detects Kuma vs LabPal by shape; 10 MiB cap), `GET /api/export/[kind]`
+  (`monitors|incidents|events`, `?format=csv|json`). All behind the admin session; restore
+  refused in demo mode. New `readTextCapped` / `bodyCapped` helpers in `src/server/api.ts`.
+- Decisions:
+  - Restore runs on the open connection (ATTACH the migrated upload, replace every table's rows
+    in one transaction, `foreign_key_check` before commit). The scheduler, collectors and sweep
+    hold the handle from startup; closing and reopening would have stranded them. An older
+    snapshot is migrated first (on a temp copy); a newer one is refused.
+  - Import never deletes. Monitors match on name + type, channels on name + type (reused for
+    links), racks on id (updated). Host placement applies only to hosts that already exist.
+    Docker-action permission is not imported (an imported file should not turn it on).
+  - Kuma mapping: http/keyword → http, port → tcp, ping, dns (A/AAAA/CNAME/MX/TXT/NS), docker;
+    notifications discord/slack/telegram/ntfy/webhook. Skipped with a reason: other types,
+    groups, non-GET/HEAD HTTP, inverted keyword, other DNS record types, other providers.
+    Interval/retries/timeout clamped to LabPal's limits; imported as non-public.
+  - CSV: RFC 4180; text cells starting with = + - @ tab CR get a leading apostrophe; numbers are
+    written as numbers, so negative values are not mangled.
+  - Exports include alert credentials (config) or everything (snapshot); the UI says so.
+- UI: Settings → "Backup and export": snapshot download/restore (confirm dialog names file and
+  size), config export, import with a preview dialog (adds / updates / skipped with reasons),
+  CSV/JSON per data set. Mobile: export buttons stay grouped (first screenshot split them).
+- Verification: lint ok, typecheck ok, vitest 125/125 (20 new), build ok, Playwright 91 passed /
+  3 skipped (5 new on demo × 2 viewports, restore flow on the password-protected instance,
+  anonymous 401 on every new endpoint).
