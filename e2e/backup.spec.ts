@@ -101,3 +101,30 @@ test('rejects files that are not JSON or not a known format', async ({ page, all
   await input.setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":"world"}') });
   await expect(section(page).getByRole('alert')).toHaveText(/Not a LabPal configuration file or an Uptime Kuma backup/);
 });
+
+test('imports a CSV monitor list after a preview; unsupported rows are skipped with a reason', async ({ page }) => {
+  const name = uid('csv');
+  const csv = ['Friendly Name,Monitor Type,URL,Hostname,Port,Heartbeat Interval,Active', `"${name} web, main",http,https://example.com/,,,60,0`, `${name} ssh,port,,10.0.0.6,22,60,0`, `${name} push,push,,,,,0`].join('\r\n');
+  await page.goto('/settings');
+  await section(page).getByLabel('Configuration or Uptime Kuma backup to import').setInputFiles({ name: 'monitors.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const dlg = page.getByRole('dialog', { name: 'Import monitor list' });
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByText('2 monitors, 0 alert channels, 0 racks, 0 maintenance windows')).toBeVisible();
+  await dlg.getByText('1 item skipped').click();
+  await expect(dlg.getByText(/type "push" is not supported/)).toBeVisible();
+  await expectAccessible(page, 'csv import preview');
+  await dlg.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(dlg).toBeHidden();
+  await expect(section(page).getByText(/Imported 2 monitors/)).toBeVisible();
+  await page.goto('/monitors');
+  await page.getByLabel('Search monitors').fill(name);
+  await expect(page.getByRole('link', { name: new RegExp(`${name} web, main`) })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(`${name} ssh`) })).toBeVisible();
+});
+
+test('a CSV without a name and type header is refused with the reason', async ({ page, allowHttp }) => {
+  allowHttp(400);
+  await page.goto('/settings');
+  await section(page).getByLabel('Configuration or Uptime Kuma backup to import').setInputFiles({ name: 'list.csv', mimeType: 'text/csv', buffer: Buffer.from('url\r\nhttps://example.com/\r\n') });
+  await expect(section(page).getByRole('alert')).toHaveText(/needs a header row with at least the columns name and type/);
+});

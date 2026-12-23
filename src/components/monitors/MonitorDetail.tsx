@@ -233,7 +233,7 @@ function BadgeSection({ id, name }: { id: number; name: string }) {
         <h2 id="badge-h">Badges</h2>
       </div>
       <div className="panel-body stack">
-        <p className="small muted">This monitor is public, so these images can be embedded anywhere. The RSS feed of public incidents is at <a href="/status/rss.xml">/status/rss.xml</a>.</p>
+        <p className="small muted">This monitor is public, so these images can be embedded anywhere. The feed of public incidents is at <a href="/status/rss.xml">/status/rss.xml</a> (RSS) and <a href="/api/status/feed?format=atom">/api/status/feed?format=atom</a> (Atom).</p>
         {copied ? <Notice>{copied}</Notice> : null}
         {styles.map((b) => {
           const md = `![${name.replace(/[[\]]/g, '')}](${origin}${b.path})`;

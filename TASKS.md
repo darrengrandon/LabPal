@@ -150,7 +150,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       and tokens test unchanged. Lint, typecheck, build, Playwright + axe.
 
 ## Phase 4 — Adoption Essentials & Launch Polish (queued after 55)
-- [ ] 56. Audit Phase 2 features against the Phase 4 brief (palette, backup/restore, Kuma import,
+- [x] 56. Audit Phase 2 features against the Phase 4 brief (palette, backup/restore, Kuma import,
       exports, /status title/description/notes, badge) and fill gaps: Kuma CSV import, RSS/Atom
       feed at `/api/status/feed`.
 - [ ] 57. Data retention setting (7 / 30 / 90 / 365 days) with an in-process prune job.

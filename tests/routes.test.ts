@@ -19,6 +19,7 @@ const PLAIN: Record<string, string> = {
   'GET /api/health': 'container health check',
   'GET /api/badge/[monitorId]': 'embeddable badge; public monitors only',
   'GET /status/rss.xml': 'public incident feed',
+  'GET /api/status/feed': 'public incident feed, RSS or Atom; public monitors only',
 };
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];

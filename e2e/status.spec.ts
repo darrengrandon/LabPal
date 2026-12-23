@@ -27,6 +27,45 @@ test('RSS feed lists the public incidents with their notes', async ({ page }) =>
   for (const m of priv) expect(xml).not.toContain(`<title>${m.name} `);
 });
 
+test('Atom and RSS at /api/status/feed: the same public incidents; the page links the Atom form', async ({ page }) => {
+  await page.goto('/status');
+  await expect(page.locator('link[rel="alternate"][type="application/atom+xml"]')).toHaveAttribute('href', /\/api\/status\/feed\?format=atom$/);
+  await expect(page.getByRole('link', { name: 'Atom' })).toHaveAttribute('href', '/api/status/feed?format=atom');
+  const atom = await page.request.get('/api/status/feed?format=atom');
+  expect(atom.status()).toBe(200);
+  expect(atom.headers()['content-type']).toBe('application/atom+xml; charset=utf-8');
+  expect(atom.headers()['x-content-type-options']).toBe('nosniff');
+  const xml = await atom.text();
+  expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<feed xmlns="http:\/\/www.w3.org\/2005\/Atom">/);
+  expect(xml).toContain('The upstream provider had a routing fault.');
+  expect(xml).toMatch(/<link rel="self" type="application\/atom\+xml" href="http:\/\/[^"]+\/api\/status\/feed\?format=atom"\/>/);
+  for (const m of (await monitorsApi(page)).filter((x) => !x.isPublic)) expect(xml).not.toContain(`<title>${m.name} `);
+  const rss = await page.request.get('/api/status/feed');
+  expect(rss.headers()['content-type']).toBe('application/rss+xml; charset=utf-8');
+  expect(await rss.text()).toBe(await (await page.request.get('/status/rss.xml')).text());
+});
+
+test('a status page notice set in Settings shows on /status, and removing it hides it', async ({ page }) => {
+  await page.goto('/settings');
+  const notice = page.getByLabel('Status page notice');
+  await notice.fill('Planned work on the storage shelf, Saturday 09:00 to 11:00 UTC.\nExpect short outages.');
+  await page.getByRole('button', { name: 'Save notice' }).click();
+  await expect(page.getByText('Status page notice saved.')).toBeVisible();
+  try {
+    await page.goto('/status');
+    const section = page.getByRole('region', { name: 'Notice' });
+    await expect(section).toContainText('Planned work on the storage shelf');
+    await expectAccessible(page, 'status with notice');
+  } finally {
+    await page.goto('/settings');
+    await page.getByLabel('Status page notice').fill('');
+    await page.getByRole('button', { name: 'Save notice' }).click();
+    await expect(page.getByText('Status page notice removed.')).toBeVisible();
+  }
+  await page.goto('/status');
+  await expect(page.getByRole('region', { name: 'Notice' })).toHaveCount(0);
+});
+
 test('badges: public monitors only, uptime and status styles, safe headers', async ({ page }) => {
   const mons = await monitorsApi(page);
   const pub = mons.find((m) => m.isPublic)!;

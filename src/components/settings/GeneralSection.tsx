@@ -7,6 +7,7 @@ import type { Settings } from './types';
 export function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
   const [title, setTitle] = useState(s.statusTitle);
   const [description, setDescription] = useState(s.statusDescription);
+  const [notes, setNotes] = useState(s.statusNotes);
   const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
   // Optimistic checkbox state while the PATCH is in flight.
   const [actions, setActions] = useState<boolean | null>(null);
@@ -90,6 +91,20 @@ export function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Pro
             </Field>
           </div>
           <button type="submit" className="btn">Save description</button>
+        </form>
+        <form
+          className="row-wrap items-end-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save({ statusNotes: notes }, notes.trim() ? 'Status page notice saved.' : 'Status page notice removed.');
+          }}
+        >
+          <div style={{ flex: '1 1 240px' }}>
+            <Field label="Status page notice" htmlFor="st-notes" hint="Shown at the top of the status page, e.g. planned work or a known problem. Up to 1000 characters; leave empty for none.">
+              <textarea id="st-notes" className="input" aria-describedby="st-notes-hint" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+            </Field>
+          </div>
+          <button type="submit" className="btn">Save notice</button>
         </form>
         <dl className="small dl-grid">
           <dt className="muted">Storage root</dt>

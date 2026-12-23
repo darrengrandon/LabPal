@@ -7,7 +7,10 @@ import { BrandMark, IconDown, IconUp, IconWarn, IconWrench, IconClock } from '@/
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Status', alternates: { types: { 'application/rss+xml': [{ url: '/status/rss.xml', title: 'Incidents feed' }] } } };
+export const metadata = {
+  title: 'Status',
+  alternates: { types: { 'application/rss+xml': [{ url: '/status/rss.xml', title: 'Incidents feed' }], 'application/atom+xml': [{ url: '/api/status/feed?format=atom', title: 'Incidents feed (Atom)' }] } },
+};
 
 const LABEL = { up: 'Operational', down: 'Down', pending: 'Degraded', maintenance: 'Maintenance' } as const;
 const ICON = { up: IconUp, down: IconDown, pending: IconWarn, maintenance: IconWrench } as const;
@@ -17,6 +20,7 @@ export default function StatusPage() {
   const db = getDb();
   const title = getSetting(db, 'statusTitle');
   const description = getSetting(db, 'statusDescription');
+  const notes = getSetting(db, 'statusNotes');
   const { monitors, incidents } = statusPageData(db);
   const anyDown = monitors.some((m) => m.status === 'down');
   const anyDegraded = monitors.some((m) => m.status === 'pending');
@@ -31,6 +35,12 @@ export default function StatusPage() {
         <ThemeToggle />
       </header>
       {description ? <p className="muted pre-line">{description}</p> : null}
+      {notes ? (
+        <section className="panel panel-body stack-sm" aria-labelledby="notice-h">
+          <h2 id="notice-h" className="small">Notice</h2>
+          <p className="pre-line m-0">{notes}</p>
+        </section>
+      ) : null}
 
       {overall ? (
         <section className="panel panel-body row" aria-label="Overall status">
@@ -110,6 +120,7 @@ export default function StatusPage() {
         <span>Powered by LabPal</span>
         <span className="spacer" />
         <a href="/status/rss.xml">Incidents feed (RSS)</a>
+        <a href="/api/status/feed?format=atom">Atom</a>
       </footer>
     </main>
   );

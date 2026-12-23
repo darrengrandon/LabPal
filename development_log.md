@@ -950,3 +950,44 @@ updating the machine is the owner's call.
   The tower E2E checks that both brand faces are fetched from `/fonts/` and reach `loaded`, and
   that the body font is still IBM Plex Sans. `FontFace.family` comes back quoted in Chromium,
   and `document.fonts.check` is true for a family with no face, so the test reads the face list.
+
+## M33 — Task 56: Phase 4 audit and gaps (Kuma CSV, Atom feed, status notice)
+
+- **Audit of the Phase 4 brief against what shipped in Phase 2:**
+
+  | Item | State |
+  | --- | --- |
+  | Command palette (`/api/palette`, Ctrl K) | present |
+  | Database snapshot download and restore | present |
+  | Config export/import with Uptime Kuma 1.x JSON | present |
+  | CSV/JSON data exports (monitors, incidents, events) | present |
+  | /status title and description | present |
+  | SVG badges (`/api/badge/[id]`) | present |
+  | RSS at `/status/rss.xml` | present |
+  | Kuma CSV import | missing, added |
+  | Feed at `/api/status/feed` | missing, added |
+  | Status page notes | missing, added |
+
+- **CSV monitor lists:**
+  - `src/lib/csv.ts` is a pure RFC 4180 reader: quotes, doubled quotes, embedded line breaks,
+    BOM. It strips the formula-guard apostrophe that LabPal's own CSV writer adds.
+  - `kumaCsvToBackup` maps headers (any case or spacing: `Friendly Name`, `Monitor Type`,
+    `Heartbeat Interval`, or Kuma's field names) onto the Kuma monitor shape. The result goes
+    through the existing `kumaToConfig`, so types, limits and skip reasons are identical to the
+    JSON path.
+  - Refused: a file without `name` and `type` columns, broken quoting, or more than 5000 rows.
+  - The browser sends `{ format: 'kuma-csv', csv }` to the unchanged JSON import endpoint, which
+    keeps the body cap and the dry-run preview. The dialog reads "Import monitor list".
+- **Feed:** `/api/status/feed` serves RSS 2.0 by default and Atom 1.0 with `?format=atom`.
+  - Atom has tag URIs per incident state, a self link, and a feed `updated` equal to the newest
+    entry.
+  - Both feed routes use `src/server/feed.ts`. The new route is listed in the route-table audit
+    (public, read-only, public monitors only) and added to the E2E that checks no drive serial
+    reaches a public route.
+  - The status page links the Atom form; the RSS link is unchanged.
+- **Status notice:** new `statusNotes` setting, up to 1000 characters, shown as a "Notice" panel at
+  the top of /status. It is editable in Settings → General and round-trips through the config
+  export and import.
+- **Tests:** `tests/kuma-csv.test.ts` (6) and Atom cases in `tests/rss.test.ts`. E2E covers the CSV
+  import preview, skip and import, a refused CSV, both feed formats with headers and RSS
+  equality, and setting and removing the notice with axe.

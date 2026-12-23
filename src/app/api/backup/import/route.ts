@@ -3,12 +3,13 @@ import { api, bodyCapped, HttpError, json } from '@/server/api';
 import { getDb } from '@/server/db';
 import { logEvent } from '@/server/events';
 import { importConfig } from '@/server/backup/config';
-import { isKumaBackup, kumaToConfig } from '@/server/backup/kuma';
+import { CsvImportError, isKumaBackup, isKumaCsv, kumaCsvEnvelope, kumaCsvToBackup, kumaToConfig } from '@/server/backup/kuma';
 
 const MAX_IMPORT = 10 * 1024 * 1024;
 
 /**
- * Imports a LabPal config file or an Uptime Kuma 1.x backup (detected by shape).
+ * Imports a LabPal config file, an Uptime Kuma 1.x backup (detected by shape), or a CSV monitor
+ * list (`{ format: 'kuma-csv', csv }`, mapped like a Kuma backup's monitors).
  * `?dryRun=1` returns the summary without writing anything.
  */
 export const POST = api(async (req) => {
@@ -17,13 +18,17 @@ export const POST = api(async (req) => {
   const db = getDb();
   let summary;
   try {
-    if (isKumaBackup(raw)) {
+    if (isKumaCsv(raw)) {
+      const { config, skipped } = kumaToConfig(kumaCsvToBackup(kumaCsvEnvelope.parse(raw).csv));
+      summary = importConfig(db, config, { dryRun, source: 'uptime-kuma', skipped });
+    } else if (isKumaBackup(raw)) {
       const { config, skipped } = kumaToConfig(raw);
       summary = importConfig(db, config, { dryRun, source: 'uptime-kuma', skipped });
     } else {
       summary = importConfig(db, raw, { dryRun });
     }
   } catch (e) {
+    if (e instanceof CsvImportError) throw new HttpError(400, e.message);
     if (e instanceof z.ZodError) throw new HttpError(400, 'Not a LabPal configuration file or an Uptime Kuma backup');
     throw e;
   }

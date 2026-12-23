@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import type { ConfigFile, ImportSkip } from './config';
 import { CONFIG_FORMAT, CONFIG_VERSION } from './config';
+import { parseCsv } from '@/lib/csv';
 
 /**
  * Uptime Kuma 1.x backup (Settings → Backup → Export, a JSON file with `monitorList` and
@@ -178,4 +179,83 @@ export function kumaToConfig(raw: unknown): { config: ConfigFile; skipped: Impor
     }
   }
   return { config, skipped };
+}
+
+// ---- Monitor lists as CSV ----
+
+/** A CSV monitor list, as the browser sends it (the file's text, unparsed). */
+export const kumaCsvEnvelope = z.object({ format: z.literal('kuma-csv'), csv: z.string() });
+export const isKumaCsv = (raw: unknown) => kumaCsvEnvelope.safeParse(raw).success;
+
+export class CsvImportError extends Error {}
+
+export const CSV_MAX_ROWS = 5000;
+
+/**
+ * Header (any case, spaces or underscores) → Uptime Kuma monitor field. Kuma's own field names
+ * work, and so do the column titles of its monitor list and of common export scripts.
+ */
+const CSV_COLUMNS: Record<string, keyof z.infer<typeof kumaMonitor>> = {
+  name: 'name',
+  friendlyname: 'name',
+  type: 'type',
+  monitortype: 'type',
+  url: 'url',
+  method: 'method',
+  hostname: 'hostname',
+  host: 'hostname',
+  port: 'port',
+  interval: 'interval',
+  heartbeatinterval: 'interval',
+  maxretries: 'maxretries',
+  retries: 'maxretries',
+  timeout: 'timeout',
+  requesttimeout: 'timeout',
+  keyword: 'keyword',
+  invertkeyword: 'invertKeyword',
+  ignoretls: 'ignoreTls',
+  acceptedstatuscodes: 'accepted_statuscodes',
+  dnsresolvetype: 'dns_resolve_type',
+  dnsresolveserver: 'dns_resolve_server',
+  dockercontainer: 'docker_container',
+  container: 'docker_container',
+  active: 'active',
+  enabled: 'active',
+};
+const NUMERIC = new Set(['interval', 'maxretries', 'timeout']);
+const BOOLEAN = new Set(['invertKeyword', 'ignoreTls', 'active']);
+
+/**
+ * A CSV monitor list (one monitor per row, a header row first) → the shape of an Uptime Kuma
+ * backup, so it goes through the same mapping and skip rules. Pure. Unknown columns are
+ * ignored; a row without a type is skipped by the mapping like any unsupported monitor.
+ */
+export function kumaCsvToBackup(text: string): { monitorList: Record<string, unknown>[]; notificationList: [] } {
+  let rows: string[][];
+  try {
+    rows = parseCsv(text);
+  } catch (e) {
+    throw new CsvImportError(`Not a valid CSV file: ${(e as Error).message.toLowerCase()}`);
+  }
+  const [header, ...body] = rows;
+  const fields = (header ?? []).map((h) => CSV_COLUMNS[h.toLowerCase().replace(/[\s_-]+/g, '')] ?? null);
+  if (!fields.includes('type') || !fields.includes('name')) throw new CsvImportError('The CSV file needs a header row with at least the columns name and type');
+  if (body.length > CSV_MAX_ROWS) throw new CsvImportError(`The CSV file has ${body.length} monitors; at most ${CSV_MAX_ROWS} can be imported at once`);
+  const monitorList = body.map((cells) => {
+    const m: Record<string, unknown> = {};
+    fields.forEach((f, i) => {
+      const v = (cells[i] ?? '').trim();
+      if (!f || v === '') return;
+      if (NUMERIC.has(f)) {
+        const n = Number(v);
+        if (Number.isFinite(n)) m[f] = n;
+      } else if (BOOLEAN.has(f)) m[f] = /^(1|true|yes|on)$/i.test(v);
+      else if (f === 'accepted_statuscodes') m[f] = v.split(/[;|\s]+/).filter(Boolean);
+      else if (f === 'type') m[f] = v.toLowerCase();
+      else m[f] = v;
+    });
+    if (typeof m.type !== 'string') m.type = 'unknown';
+    return m;
+  });
+  return { monitorList, notificationList: [] };
 }

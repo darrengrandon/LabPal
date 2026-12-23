@@ -37,7 +37,7 @@ export function BackupSection({ demo }: { demo: boolean }) {
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [restored, setRestored] = useState(false);
-  const [preview, setPreview] = useState<{ name: string; raw: unknown; summary: Summary } | null>(null);
+  const [preview, setPreview] = useState<{ name: string; raw: unknown; csv: boolean; summary: Summary } | null>(null);
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
 
@@ -45,15 +45,17 @@ export function BackupSection({ demo }: { demo: boolean }) {
     if (!file) return;
     setMsg(null);
     let raw: unknown;
+    // A CSV monitor list is sent as text and parsed on the server, like a Kuma backup's monitors.
+    const csv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
     try {
-      raw = JSON.parse(await file.text());
+      raw = csv ? { format: 'kuma-csv', csv: await file.text() } : JSON.parse(await file.text());
     } catch {
       setMsg({ tone: 'error', text: `${file.name} is not a JSON file.` });
       return;
     }
     try {
       const summary = await apiFetch<Summary>('/api/backup/import?dryRun=1', { method: 'POST', json: raw });
-      setPreview({ name: file.name, raw, summary });
+      setPreview({ name: file.name, raw, csv, summary });
     } catch (e) {
       setMsg({ tone: 'error', text: (e as Error).message });
     }
@@ -149,7 +151,7 @@ export function BackupSection({ demo }: { demo: boolean }) {
           <h3 className="small">Configuration</h3>
           <p className="small muted">
             Monitors, alert channels, maintenance windows, racks and device placement, without history. Import merges: nothing is deleted, and monitors or channels that already exist are kept.
-            Uptime Kuma 1.x backups (Settings, Backup, Export) are accepted too.
+            Uptime Kuma 1.x backups (Settings, Backup, Export) are accepted too, and so are CSV monitor lists with a header row: name and type, plus any of url, hostname, port, interval, retries, timeout, keyword and active.
           </p>
           <div className="row-wrap">
             <a className="btn" href="/api/backup/config" download>
@@ -163,7 +165,7 @@ export function BackupSection({ demo }: { demo: boolean }) {
             <input
               ref={importInput}
               type="file"
-              accept=".json,application/json"
+              accept=".json,application/json,.csv,text/csv"
               hidden
               aria-label="Configuration or Uptime Kuma backup to import"
               onChange={(e) => {
@@ -216,7 +218,7 @@ export function BackupSection({ demo }: { demo: boolean }) {
       <Dialog
         open={!!preview}
         onClose={() => setPreview(null)}
-        title={preview?.summary.source === 'uptime-kuma' ? 'Import Uptime Kuma backup' : 'Import configuration'}
+        title={preview?.csv ? 'Import monitor list' : preview?.summary.source === 'uptime-kuma' ? 'Import Uptime Kuma backup' : 'Import configuration'}
         footer={
           <>
             <button type="button" className="btn" onClick={() => setPreview(null)}>
