@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { dateTime, duration } from '@/lib/format';
 import { usePoll } from '../client';
-import { Empty, Notice, Skeleton, StatusLabel } from '../ui';
+import { Empty, Notice, Skeleton, StatusLabel, TableWrap } from '../ui';
 
 type Ev = { id: number; ts: number; level: 'info' | 'warn' | 'error'; source: string; message: string };
 type Inc = { id: number; monitorId: number; monitorName: string; startedAt: number; resolvedAt: number | null; cause: string };
@@ -56,7 +56,7 @@ export function LogsView() {
               ) : !ev.data?.events.length ? (
                 <Empty title="No events">{source || level ? 'Nothing matches these filters.' : 'Checks, alerts, Docker actions, file changes and sign-ins are logged here.'}</Empty>
               ) : (
-                <div className="table-wrap">
+                <TableWrap label="Event table">
                   <table className="table">
                     <thead>
                       <tr>
@@ -77,7 +77,7 @@ export function LogsView() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               )}
             </section>
           </>
@@ -90,7 +90,7 @@ export function LogsView() {
               ) : !inc.data?.incidents.length ? (
                 <Empty title="No incidents">A monitor that fails past its retry threshold opens an incident here.</Empty>
               ) : (
-                <div className="table-wrap">
+                <TableWrap label="Incident table">
                   <table className="table">
                     <thead>
                       <tr>
@@ -111,7 +111,7 @@ export function LogsView() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               )}
             </section>
           </>

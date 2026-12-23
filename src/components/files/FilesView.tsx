@@ -208,6 +208,17 @@ export function FilesView() {
           searchKey ? (
             <Empty title="No matches">Nothing in this folder or below matches “{q}”.</Empty>
           ) : (
+            <>
+            {path ? (
+              <ul className="list">
+                <li>
+                  <button type="button" className="list-row" onClick={() => go(parentOf(path))}>
+                    <IconArrowUp style={{ color: 'var(--text-muted)' }} />
+                    <span className="muted">Up one level</span>
+                  </button>
+                </li>
+              </ul>
+            ) : null}
             <Empty
               title="This folder is empty"
               action={
@@ -219,6 +230,7 @@ export function FilesView() {
             >
               Drop files here or use Upload. Large files are sent in 4 MB chunks.
             </Empty>
+            </>
           )
         ) : (
           <ul className="list" aria-busy={searching}>

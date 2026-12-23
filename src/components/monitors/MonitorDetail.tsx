@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { MonitorView, MonitorType } from '@/lib/types';
 import { ago, dateTime, duration, ms, pct } from '@/lib/format';
 import { apiFetch, usePoll, useNow } from '../client';
-import { ConfirmDialog, Empty, Notice, Stat, StatusLabel } from '../ui';
+import { ConfirmDialog, Empty, Notice, Stat, StatusLabel, TableWrap } from '../ui';
 import { Beats, LineChart } from '../charts';
 import { IconChevron, IconEdit, IconPause, IconPlay, IconRefresh, IconTrash } from '../icons';
 import { MonitorDialog } from './MonitorForm';
@@ -145,7 +145,7 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
         {d.incidents.length === 0 ? (
           <Empty title="No incidents">This monitor has not gone down in the last 30 days.</Empty>
         ) : (
-          <div className="table-wrap">
+          <TableWrap label="Incident table">
             <table className="table">
               <thead>
                 <tr>
@@ -166,7 +166,7 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </section>
 

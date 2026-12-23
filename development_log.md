@@ -58,3 +58,33 @@ Format per entry: date · commit · files · decisions · verification · issues
 - Verification: lint ok, typecheck ok, vitest 87/87, build ok, standalone demo boot ok
   (health/status/hosts 200). Dev sweep: 10 routes × 2 viewports, 0 console errors, 0 overflow.
 - Next: packaging (21), Playwright + axe E2E (22), then polish phase.
+
+## 2026-12-23 · M3 Playwright E2E + axe (task 22)
+- Added: `playwright.config.ts` (standalone prod server, two instances: demo :3301 and fresh
+  install :3302; projects desktop 1280x800 dark, mobile 390x844 light/touch, setup), fixtures
+  (fail on any console error/warning/pageerror; `allowHttp(…)` must name each 4xx a test
+  provokes on purpose; axe WCAG 2.1 A/AA; overflow gate), specs: routes (every route + tab, axe,
+  overflow, both themes, internal links resolve, nav, theme persist, 404), rack (3D pixels via
+  screenshot colour count, canvas click picks a device, drawer tabs, 2D persist, Esc closes),
+  monitors (validation, every type, create/check/pause/resume/edit/delete, filters, empty
+  search, maintenance, alert channel add/test/toggle/delete), files (mkdir, 9 MiB chunked
+  upload with progress, conflict → Replace, byte-exact download, rename, move, delete,
+  previews, search, traversal refused), docker (filter, SSE logs, actions gated then
+  restart/stop/start/prune), logs, settings, setup (wizard, empty states, auth, password).
+- Bugs found by E2E, fixed in code:
+  - `RealDocker.available()` built its timeout fallback with an eager `Promise.reject` →
+    unhandled rejection on every Docker-less request. Failing vitest first (tests/docker.test.ts).
+  - Mobile /docker widened the layout viewport to 634 px: an absolute `.sr-only` header
+    escaped `.table-wrap` (not a containing block). `.table-wrap { position: relative }`.
+  - The overflow gate itself was vacuous on mobile emulation (innerWidth grows with content);
+    it now also asserts innerWidth == device width.
+  - axe: `aria-label` on role-less skeletons → `role="status"`; scrollable tables not
+    keyboard-focusable → `TableWrap` (region, tabIndex 0); `role="img"` stage contained buttons
+    → role moved to a canvas wrapper.
+  - Controlled checkboxes waited for the server before reflecting a click → optimistic state
+    with revert + error message (alert channel enabled, Docker actions).
+  - No sign-out on mobile → Account section in Settings with Sign out.
+  - Empty subfolder had no "Up one level" row.
+- Verification: lint ok, typecheck ok, vitest 89/89, build ok, Playwright 64 passed, 3 skipped
+  (desktop-only: canvas pixel picking; two tests that flip global settings), server log clean.
+- Next: packaging (21), then polish phase.

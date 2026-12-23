@@ -651,6 +651,8 @@ pre,
 .table-wrap {
   overflow-x: auto;
   min-width: 0;
+  /* Contain absolutely positioned descendants (sr-only labels) inside the scroller. */
+  position: relative;
 }
 
 .table {
@@ -1125,6 +1127,11 @@ a.list-row:hover {
   border-radius: var(--r-2);
   background: var(--scene-bg);
   overflow: hidden;
+}
+
+.stage-canvas {
+  position: absolute;
+  inset: 0;
 }
 
 .stage canvas {

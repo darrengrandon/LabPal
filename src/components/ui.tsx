@@ -69,7 +69,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | '
 
 export function Skeleton({ rows = 4, height = 20 }: { rows?: number; height?: number }) {
   return (
-    <div className="stack-sm" aria-busy="true" aria-label="Loading">
+    <div className="stack-sm" role="status" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }, (_, i) => (
         <span key={i} className="skel" style={{ height, width: `${92 - ((i * 17) % 30)}%` }} />
       ))}
@@ -193,6 +193,15 @@ export function Field({ label, error, hint, children, htmlFor }: { label: string
           {hint}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** Horizontally scrollable table container; focusable so keyboard users can scroll it. */
+export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+      {children}
     </div>
   );
 }

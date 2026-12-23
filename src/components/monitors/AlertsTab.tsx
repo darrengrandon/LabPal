@@ -21,6 +21,8 @@ export function AlertsTab() {
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState<Channel | null>(null);
   const [result, setResult] = useState<{ id: number; ok: boolean; text: string } | null>(null);
+  // Optimistic checkbox state while a PATCH is in flight.
+  const [toggling, setToggling] = useState<Record<number, boolean>>({});
   const channels = data?.channels ?? [];
 
   async function test(c: Channel) {
@@ -65,10 +67,22 @@ export function AlertsTab() {
                 <label className="check">
                   <input
                     type="checkbox"
-                    checked={c.enabled}
+                    checked={toggling[c.id] ?? c.enabled}
                     onChange={async (e) => {
-                      await apiFetch(`/api/channels/${c.id}`, { method: 'PATCH', json: { enabled: e.target.checked } }).catch(() => {});
-                      void refresh();
+                      const enabled = e.target.checked;
+                      setToggling((t) => ({ ...t, [c.id]: enabled }));
+                      try {
+                        await apiFetch(`/api/channels/${c.id}`, { method: 'PATCH', json: { enabled } });
+                        await refresh();
+                      } catch (ex) {
+                        setResult({ id: c.id, ok: false, text: (ex as Error).message });
+                      } finally {
+                        setToggling((t) => {
+                          const next = { ...t };
+                          delete next[c.id];
+                          return next;
+                        });
+                      }
                     }}
                   />
                   Enabled

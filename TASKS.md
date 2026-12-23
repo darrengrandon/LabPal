@@ -23,7 +23,7 @@
 - [x] 19. Settings: hosts/rack, alert channels, docker actions toggle, ingest token, password
 - [x] 20. PWA manifest + icons
 - [ ] 21. Packaging: Dockerfile, docker-compose (+tailscale profile), CI, LICENSE, CONTRIBUTING, SECURITY, README
-- [ ] 22. Playwright E2E desktop+mobile: 3D/no console errors, monitor create, upload/download, axe, mobile overflow, every control clicked
+- [x] 22. Playwright E2E desktop+mobile: 3D/no console errors, monitor create, upload/download, axe, mobile overflow, every control clicked
 
 ## Phase B — Overnight UI/UX polish (non-destructive; see brief in development_log.md)
 - [ ] 23. Safety commit; screenshot every route/tab desktop+mobile to /tmp/labpal-review/

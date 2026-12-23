@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ContainerView } from '@/lib/types';
 import { bytesStr, pct } from '@/lib/format';
 import { apiFetch, usePoll } from '../client';
-import { ConfirmDialog, Dialog, Empty, Notice, Skeleton, StatusLabel, type StatusKind } from '../ui';
+import { ConfirmDialog, Dialog, Empty, Notice, Skeleton, StatusLabel, type StatusKind, TableWrap } from '../ui';
 import { IconBroom, IconList, IconPlay, IconRefresh, IconStop } from '../icons';
 
 type Data = { available: boolean; kind: 'docker' | 'demo'; actions: boolean; containers: ContainerView[]; error?: string };
@@ -98,7 +98,7 @@ export function DockerView() {
         ) : shown.length === 0 ? (
           <Empty title="Nothing matches" action={<button type="button" className="btn" onClick={() => setFilter('all')}>Show all</button>}>No container matches this filter.</Empty>
         ) : (
-          <div className="table-wrap">
+          <TableWrap label="Container table">
             <table className="table">
               <thead>
                 <tr>
@@ -157,7 +157,7 @@ export function DockerView() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </section>
 

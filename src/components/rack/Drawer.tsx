@@ -163,7 +163,7 @@ function Files({ h }: { h: HostView }) {
         <section className="stack-sm" aria-label="File hub">
           <span className="label">File hub on this host</span>
           {err ? <p className="error-text">{err}</p> : null}
-          {entries === null && !err ? <span className="skel" style={{ height: 52 }} /> : null}
+          {entries === null && !err ? <span className="skel" style={{ height: 52 }} aria-hidden="true" /> : null}
           {entries && entries.length === 0 ? <p className="small muted">The storage root is empty.</p> : null}
           {entries && entries.length > 0 ? (
             <ul className="list panel">

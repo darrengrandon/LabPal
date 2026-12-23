@@ -1,0 +1,58 @@
+import { defineConfig, devices } from '@playwright/test';
+import path from 'node:path';
+
+const DEMO_PORT = 3301;
+const FRESH_PORT = 3302;
+const root = path.resolve(__dirname);
+const standalone = path.join(root, '.next/standalone');
+const dataDir = (name: string) => path.join(root, 'test-results', `data-${name}`);
+
+// WebGL in headless Chromium runs on SwiftShader.
+const launchOptions = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 2,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  outputDir: 'test-results/artifacts',
+  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure', launchOptions },
+  projects: [
+    {
+      name: 'desktop',
+      testIgnore: /setup\.spec/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'dark' },
+    },
+    {
+      name: 'mobile',
+      testIgnore: /setup\.spec/,
+      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'light' },
+    },
+    {
+      name: 'setup',
+      testMatch: /setup\.spec/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${FRESH_PORT}` },
+    },
+  ],
+  webServer: [
+    {
+      command: `rm -rf "${dataDir('demo')}" && node server.js`,
+      cwd: standalone,
+      url: `http://localhost:${DEMO_PORT}/api/health`,
+      env: { PORT: String(DEMO_PORT), HOSTNAME: '127.0.0.1', DEMO_MODE: 'true', DATA_DIR: dataDir('demo') },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `rm -rf "${dataDir('fresh')}" && node server.js`,
+      cwd: standalone,
+      url: `http://localhost:${FRESH_PORT}/api/health`,
+      env: { PORT: String(FRESH_PORT), HOSTNAME: '127.0.0.1', DATA_DIR: dataDir('fresh'), DOCKER_SOCKET: '/nonexistent/docker.sock' },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});

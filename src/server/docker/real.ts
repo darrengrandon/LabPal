@@ -29,8 +29,8 @@ export class RealDocker implements DockerProvider {
 
   async available() {
     try {
-      await withTimeout(this.d.ping(), 2000, Promise.reject(new Error('timeout')));
-      return true;
+      // The fallback is a plain value: an eagerly created rejected promise would be unhandled.
+      return await withTimeout(this.d.ping().then(() => true), 2000, false);
     } catch {
       return false;
     }

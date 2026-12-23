@@ -10,7 +10,7 @@ import { Empty, Notice, StatusLabel } from '../ui';
 import { IconCube, IconGrid, IconRefresh } from '../icons';
 import { pct } from '@/lib/format';
 
-const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
+const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
 
 type Data = { hosts: HostView[]; racks: Rack[]; now: number };
 
@@ -134,16 +134,16 @@ export function RackView({ initial }: { initial: Data }) {
         <div className="rack-layout">
           <div
             className="stage"
-            role={show3d ? 'img' : undefined}
-            aria-label={show3d ? `3D view of ${hosts.length} devices. Use the device list to select one.` : undefined}
             data-testid="stage"
             data-mode={show3d ? '3d' : '2d'}
           >
             {show3d && colors ? (
               <>
-                <SceneBoundary onError={onGlError}>
-                  <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} fitToken={fitToken} onError={onGlError} />
-                </SceneBoundary>
+                <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
+                  <SceneBoundary onError={onGlError}>
+                    <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} fitToken={fitToken} onError={onGlError} />
+                  </SceneBoundary>
+                </div>
                 <div className="stage-bar">
                   <button type="button" className="btn" onClick={() => { close(); setFitToken((t) => t + 1); }}>
                     <IconRefresh width={16} height={16} />

@@ -1,10 +1,11 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { ARCHETYPES, type HostView, type RackView } from '@/lib/types';
 import { ago } from '@/lib/format';
 import { apiFetch, ApiError, usePoll, useNow } from '../client';
 import { ConfirmDialog, Field, Notice, Skeleton, StatusLabel } from '../ui';
-import { IconCopy, IconPlus, IconRefresh, IconTrash } from '../icons';
+import { IconCopy, IconLogout, IconPlus, IconRefresh, IconTrash } from '../icons';
 
 type Settings = { dockerActions: boolean; statusTitle: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
 
@@ -180,11 +181,17 @@ function RackForm({ onDone }: { onDone: () => void }) {
 
 function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
   const [title, setTitle] = useState(s.statusTitle);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
+  // Optimistic checkbox state while the PATCH is in flight.
+  const [actions, setActions] = useState<boolean | null>(null);
   const save = async (body: Partial<Settings>, text: string) => {
-    await apiFetch('/api/settings', { method: 'PATCH', json: body });
-    setSaved(text);
-    await refresh();
+    try {
+      await apiFetch('/api/settings', { method: 'PATCH', json: body });
+      setSaved({ ok: true, text });
+      await refresh();
+    } catch (e) {
+      setSaved({ ok: false, text: (e as Error).message });
+    }
   };
   return (
     <section className="panel" aria-labelledby="gen-h">
@@ -192,9 +199,19 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
         <h2 id="gen-h">General</h2>
       </div>
       <div className="panel-body stack">
-        {saved ? <Notice>{saved}</Notice> : null}
+        {saved ? <Notice tone={saved.ok ? 'info' : 'error'}>{saved.text}</Notice> : null}
         <label className="check" style={{ alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={s.dockerActions} onChange={(e) => save({ dockerActions: e.target.checked }, e.target.checked ? 'Container actions enabled.' : 'Container actions disabled.')} style={{ marginTop: 3 }} />
+          <input
+            type="checkbox"
+            checked={actions ?? s.dockerActions}
+            onChange={async (e) => {
+              const on = e.target.checked;
+              setActions(on);
+              await save({ dockerActions: on }, on ? 'Container actions enabled.' : 'Container actions disabled.');
+              setActions(null);
+            }}
+            style={{ marginTop: 3 }}
+          />
           <span>
             Allow container start, stop, restart and prune
             <span className="hint" style={{ display: 'block' }}>Off by default. Anyone signed in to LabPal can then control containers on this host.</span>
@@ -261,7 +278,7 @@ function AgentSection({ s, refresh }: { s: Settings; refresh: () => Promise<void
             <IconCopy />
             Copy command
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setConfirm(true)} disabled={s.demo}>
+          <button type="button" className="btn btn-ghost" onClick={() => setConfirm(true)} disabled={s.demo} title={s.demo ? 'Not available in demo mode' : undefined}>
             <IconRefresh />
             Regenerate token
           </button>
@@ -286,6 +303,7 @@ function AgentSection({ s, refresh }: { s: Settings; refresh: () => Promise<void
 }
 
 function PasswordSection() {
+  const router = useRouter();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -293,7 +311,20 @@ function PasswordSection() {
   return (
     <section className="panel" aria-labelledby="pw-h">
       <div className="panel-head">
-        <h2 id="pw-h">Password</h2>
+        <h2 id="pw-h">Account</h2>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={async () => {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            router.replace('/login');
+            router.refresh();
+          }}
+        >
+          <IconLogout />
+          Sign out
+        </button>
       </div>
       <form
         className="panel-body stack"
