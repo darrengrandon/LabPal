@@ -57,7 +57,7 @@ dev-log entry, local commit. No new dependencies.
       1,200 incidents, 5,000 events seeded into a separate test instance; E2E zero overflow, zero
       axe violations, pagination walks every page; query-time budget for monitor list at 30 days
       of heartbeats.
-- [ ] 34. v1.5 wrap-up: version 1.5.0, README/SECURITY/CONTRIBUTING updates, full `./check.sh`,
+- [x] 34. v1.5 wrap-up: version 1.5.0, README/SECURITY/CONTRIBUTING updates, full `./check.sh`,
       Phase 2 summary in development_log.md.
 
 ## Phase 2 — Hardware-Aware 3D Inspector ("X-Ray Mode")

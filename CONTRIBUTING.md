@@ -14,6 +14,11 @@ Run `./check.sh`: lint, typecheck, unit tests (Vitest), production build, and Pl
 tests with axe accessibility audits at 1280x800 and 390x844. Install the browser once with
 `pnpm exec playwright install chromium`. Full output of each step lands in `/tmp/labpal-<step>.log`.
 
+Playwright starts three production servers from the build: the demo (:3301), a fresh install
+for setup and sign-in flows (:3302), and a scale instance with 60 monitors, 1,200 incidents and
+5,000 events (:3303, `DEMO_STRESS=true`). Run `node scripts/start-standalone.mjs --prepare`
+after a build before running Playwright by hand, or static assets are missing.
+
 ## Ground rules
 - TypeScript only. Validate every input with zod (`src/lib/schemas.ts`).
 - Keep logic in pure functions with unit tests; fix a bug by writing the failing test first.
@@ -21,6 +26,11 @@ tests with axe accessibility audits at 1280x800 and 390x844. Install the browser
 - File paths go through `src/server/files/jail.ts`, nothing else.
 - New dependencies need a reason in the pull request.
 - Schema changes: edit `src/server/db/schema.ts`, then `pnpm db:generate` and commit the migration.
+  `heartbeat_hours` is kept by triggers in migration `0002`; tables derived like it are listed in
+  `DERIVED` (`src/server/backup/sqlite.ts`) so a restore rebuilds them instead of copying.
+- Every route handler goes through `api()` (`src/server/api.ts`), which checks the session and
+  the origin. A public handler must be added to the allowlist in `tests/routes.test.ts`, with
+  the reason; that test fails otherwise.
 
 ## UI
 Follow `docs/design-standards.md`: neutral palette, colour only for status, 1px hairlines, IBM Plex

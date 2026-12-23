@@ -611,3 +611,37 @@ Not done here (needs a new dependency, so it waits for approval in Phase 3): `im
   status page with 32 public monitors, API walk of every page (each row once, strictly
   ordered), the UI walking all incident pages to "no older incidents", filtered events
   paging; zero overflow and zero axe violations throughout.
+
+## M22 — Task 34: v1.5.0 and Phase 2 summary
+
+- `package.json` version 1.5.0. README: inspector, drives, rack editor, palette, backups,
+  status extras; `TRUST_PROXY` in the configuration table. CONTRIBUTING: the three Playwright
+  servers, `--prepare`, derived tables, the route allowlist. SECURITY.md updated in task 32.
+
+## Phase 2 Summary (v1.0 → v1.5)
+
+| Task | What | Commit |
+| --- | --- | --- |
+| CI | Actions on node24 majors | 482c226 |
+| 28 | Command palette (Ctrl/Cmd+K, visible triggers) | 27b2e38 |
+| 29 | DB snapshot + validated restore, config JSON, Uptime Kuma import, CSV/JSON exports | 2b8b69e |
+| 30 | Rack slot editor with server-side fit/overlap checks, 10/19″, camera presets | 08b7d95 |
+| 31 | /status description, incident notes, RSS, SVG badges | 0894097 |
+| 32 | Security audit (see SECURITY.md "Audit log") | b7f0de4 |
+| 33 | Heartbeat rollup, cursor pagination, scale instance | bc51dfc |
+| 35–41 | Hardware Inspector: registry, shell, Pi 5 board, assemblies, live parts, asset search, review | b14246c, fd113c7, 1b54658, eb4855c, 70f9bd4, 887ad95, dbeba6e |
+| 42–45 | Storage Inspector: drives, folder scan, S.M.A.R.T., drive models + Storage panel | 945912a, 1da143d, 0e7ac53, c1e6c1f |
+| 34 | v1.5.0, docs | this commit |
+
+Bugs found and fixed along the way, each with a test written first (details in M-entries):
+the hydration clock (9ea0977); a phone deep link flashing the parts sheet open; content hidden
+behind the phone parts sheet; the dangling-symlink jail escape; the spoofable sign-in limiter;
+the unbounded ingest body and password-change input; Origin-less cross-site writes; the missing
+`<title>` after sign-out; status/monitor queries at 1.3 s on 30 days of data; the restore
+collision with derived tables.
+
+Numbers at v1.5: vitest 286 tests, Playwright 135 passed / 12 skipped (skips are
+viewport-specific tests: desktop-only hover, mutating tests run once) across 5 projects (demo
+desktop/mobile, fresh install, scale desktop/mobile). Known issues: none.
+
+Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
