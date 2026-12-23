@@ -1,4 +1,4 @@
-import { Builder, box, cyl, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
+import { Builder, box, cyl, lettering, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
 import { m2 } from './kit';
 
 /**
@@ -84,7 +84,7 @@ export function rpi5Assembly(): AssemblyModel {
 
   // Parts.
   b.part('holes', HOLES.flatMap(([x, y]) => [cyl(at(x, y, 0.01), 3, 0.04, 'gold'), cyl(at(x, y, 0.02), 1.35, 0.06, 'slot')]));
-  b.part('soc', part(31, 32, 19, 19, 1.0, 'pcb'), part(31, 32, 15.6, 15.6, 1.4, 'metal', 1.0));
+  b.part('soc', part(31, 32, 19, 19, 1.0, 'pcb'), part(31, 32, 15.6, 15.6, 1.4, 'metal', 1.0), lettering(at(31, 32, 2.42), 13, 5, 'BCM2712', 1.8, { font: 'mono', m: 'plastic' }));
   b.part('ram', part(14.5, 31, 11, 14, 1.0, 'package'));
   b.part('rp1', part(55, 32, 7, 7, 0.9, 'package'), label(55, 32, 6, 'RP1', 1.4));
   b.part('pmic', part(13, 15, 6.5, 6.5, 0.9, 'package'));

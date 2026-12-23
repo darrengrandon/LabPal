@@ -1,4 +1,4 @@
-import { box, cyl, type Mat, type Shape, type V3 } from './shapes';
+import { box, cyl, ink, lettering, type Mat, type Shape, type V3 } from './shapes';
 import type { GpuProfile } from './branding';
 
 /**
@@ -100,7 +100,7 @@ export const SLOT_MM = 20.32;
  * below the PCB (fans face -y). `slot` is the PCIe slot centre on the board face (x, y).
  * Returns the card's shapes, with the edge that faces the side window at x = slot x + height.
  */
-export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'>, slot: [number, number], bracketZ: number): Shape[] {
+export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'> & Partial<Pick<GpuProfile, 'brand' | 'model' | 'vram' | 'font'>>, slot: [number, number], bracketZ: number): Shape[] {
   const [sx, sy] = slot;
   const height = g.shroud === 'triple-fan' ? 128 : 112;
   const L = g.lengthMm;
@@ -115,8 +115,9 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
     box([sx + 2, sy - 1, z0 + 45], [4, 2, 85], 'gold'), // edge connector in the slot
     box([sx + 60, sy - T / 2, bracketZ + 0.8], [120, T + 8, 1.6], 'metal'), // bracket
     box([x, sy - T / 2 - 0.5, zc], [height, T - 1, L], shroud),
-    // The top edge, where the lettering goes (task 55): an accent strip along the window side.
+    // The top edge, facing the side window: an accent strip carrying the card's lettering.
     box([sx + height + 0.4, sy - T / 2, zc], [0.8, T * 0.5, L * 0.82], accent),
+    ...(g.model && g.font ? [lettering([sx + height + 0.85, sy - T / 2, zc], L * 0.62, T * 0.46, `${g.brand ?? ''} ${g.model}`.trim(), T * 0.16, { font: g.font, face: '+x', sub: g.vram, m: ink(accent) })] : []),
     box([sx + height - 14, sy + 6, z0 + L - 26], [16, 8, 22], 'plastic'), // power connector
   ];
   const bottom = sy - T - 0.6;

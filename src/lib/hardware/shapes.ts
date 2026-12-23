@@ -31,8 +31,17 @@ export type Shape =
   | { t: 'box'; p: V3; s: V3; m: Mat }
   /** Cylinder of radius r and length h along `axis` (default y). */
   | { t: 'cyl'; p: V3; r: number; h: number; m: Mat; axis?: 'x' | 'y' | 'z' }
-  /** Flat printed text (silkscreen, labels) lying on a horizontal surface; w × d is its area. */
-  | { t: 'text'; p: V3; w: number; d: number; text: string; size: number; m: Mat; rot?: 0 | 90 };
+  /**
+   * Flat printed text (silkscreen, labels, brand lettering); w × d is its area. `face` is the
+   * way it faces: up (default, lying on a horizontal surface; `rot` turns it), or out of a
+   * vertical surface towards +x, -x or +z (w runs horizontally, d vertically). `font` picks the
+   * lettering (see `textures.ts`), `sub` a smaller second line under a hairline rule.
+   */
+  | { t: 'text'; p: V3; w: number; d: number; text: string; size: number; m: Mat; rot?: 0 | 90; face?: TextFace; font?: FontRole; sub?: string };
+
+export type TextFace = 'up' | '+x' | '-x' | '+z';
+/** Lettering styles: brand (nvidia, amd, intel), the app's mono, and rackmount hairline. */
+export type FontRole = 'nvidia' | 'amd' | 'intel' | 'mono' | 'hairline';
 
 export type AssemblyPart = { id: string | null; shapes: Shape[] };
 
@@ -66,8 +75,11 @@ export type Bounds = { min: V3; max: V3 };
 
 export function shapeBounds(s: Shape): Bounds {
   if (s.t === 'text') {
+    const [x, y, z] = s.p;
+    if (s.face === '+x' || s.face === '-x') return { min: [x, y - s.d / 2, z - s.w / 2], max: [x + 0.01, y + s.d / 2, z + s.w / 2] };
+    if (s.face === '+z') return { min: [x - s.w / 2, y - s.d / 2, z], max: [x + s.w / 2, y + s.d / 2, z + 0.01] };
     const [w, d] = s.rot === 90 ? [s.d, s.w] : [s.w, s.d];
-    return { min: [s.p[0] - w / 2, s.p[1], s.p[2] - d / 2], max: [s.p[0] + w / 2, s.p[1] + 0.01, s.p[2] + d / 2] };
+    return { min: [x - w / 2, y, z - d / 2], max: [x + w / 2, y + 0.01, z + d / 2] };
   }
   if (s.t === 'box') {
     const [x, y, z] = s.p;
@@ -152,6 +164,21 @@ export class Builder {
 
 export const box = (p: V3, s: V3, m: Mat): Shape => ({ t: 'box', p, s, m });
 export const text = (p: V3, w: number, d: number, value: string, size: number, m: Mat = 'silk', rot: 0 | 90 = 0): Shape => ({ t: 'text', p, w, d, text: value, size, m, rot });
+
+/** Lettering in a given style and orientation, with an optional sublabel (see `Shape`). */
+export const lettering = (p: V3, w: number, d: number, value: string, size: number, o: { font: FontRole; face?: TextFace; sub?: string | null; m?: Mat; rot?: 0 | 90 }): Shape => ({
+  t: 'text',
+  p,
+  w,
+  d,
+  text: value,
+  size,
+  m: o.m ?? 'silk',
+  rot: o.rot ?? 0,
+  font: o.font,
+  ...(o.face && o.face !== 'up' ? { face: o.face } : {}),
+  ...(o.sub ? { sub: o.sub } : {}),
+});
 export const cyl = (p: V3, r: number, h: number, m: Mat, axis: 'x' | 'y' | 'z' = 'y'): Shape => ({ t: 'cyl', p, r, h, m, axis });
 
 /** Repeat a shape on a grid: n along x with pitch dx, rows along z with pitch dz. */
@@ -162,4 +189,7 @@ export function grid(make: (x: number, z: number, i: number, j: number) => Shape
 }
 
 /** The same shape moved up by dy. */
+/** Ink that reads on a surface: dark on the light materials, silkscreen white on the rest. */
+export const ink = (surface: Mat): Mat => (surface === 'metal' || surface === 'plasticLight' || surface === 'label' || surface === 'chassisLight' ? 'plastic' : 'silk');
+
 export const raised = (s: Shape, dy: number): Shape => ({ ...s, p: [s.p[0], s.p[1] + dy, s.p[2]] });

@@ -1,5 +1,6 @@
 import type { PartDef } from './registry';
-import { raised, type AssemblyModel, type DriveForm } from './shapes';
+import { boundsOf, ink, lettering, raised, shapeBounds, type AssemblyModel, type DriveForm, type Shape } from './shapes';
+import { driveBranding } from './branding';
 import type { StorageDrive, StorageReport } from './storage';
 
 /**
@@ -24,6 +25,35 @@ export const drivePartId = (name: string) => `drive:${name}`;
 export const isDrivePart = (id: string | null | undefined) => !!id && id.startsWith('drive:');
 
 export type Fitted = { model: AssemblyModel; placed: Set<string> };
+
+/**
+ * A drive's printed label (model, capacity under a rule) on the outward face of its thinnest
+ * side, in the ink that reads on whatever material that face is.
+ */
+export function driveLabel(shapes: Shape[], d: StorageDrive): Shape | null {
+  const solid = shapes.filter((s) => s.t !== 'text');
+  if (!solid.length) return null;
+  const b = boundsOf(solid);
+  const size = [0, 1, 2].map((i) => b.max[i]! - b.min[i]!) as [number, number, number];
+  const mid = [0, 1, 2].map((i) => (b.max[i]! + b.min[i]!) / 2) as [number, number, number];
+  const thin = size.indexOf(Math.min(...size));
+  // The ink follows the largest surface seen from that side (a cover, a PCB), not a screw.
+  const area = (s: Shape) => {
+    const sb = shapeBounds(s);
+    return [0, 1, 2].filter((k) => k !== thin).reduce((v, k) => v * (sb.max[k]! - sb.min[k]!), 1);
+  };
+  const outer = solid.reduce((a, s) => (area(s) > area(a) ? s : a));
+  const brand = driveBranding(d, capacityStr);
+  const o = { font: brand.font, sub: brand.sub, m: ink(outer.m) };
+  const at = (k: number) => b.max[k]! + 0.03;
+  if (thin === 1) {
+    const along = size[0] >= size[2];
+    const [w, dd] = along ? [size[0] * 0.8, size[2] * 0.5] : [size[2] * 0.8, size[0] * 0.5];
+    return lettering([mid[0], at(1), mid[2]], w, dd, brand.label, dd * 0.3, { ...o, rot: along ? 0 : 90 });
+  }
+  if (thin === 0) return lettering([at(0), mid[1], mid[2]], size[2] * 0.8, size[1] * 0.55, brand.label, size[1] * 0.17, { ...o, face: '+x' });
+  return lettering([mid[0], mid[1], at(2)], size[0] * 0.8, size[1] * 0.55, brand.label, size[1] * 0.17, { ...o, face: '+z' });
+}
 
 export function fitDrives(model: AssemblyModel, drives: StorageDrive[]): Fitted {
   const slots = model.slots ?? [];
@@ -64,11 +94,21 @@ export function fitDrives(model: AssemblyModel, drives: StorageDrive[]): Fitted 
     const name = takenSlot.get(k);
     return name ? { id: drivePartId(name), shapes: p.shapes } : { id: p.id, shapes: slots[k]!.blank };
   });
-  const lifted = lift ? parts.map((p) => ({ ...p, shapes: p.shapes.map((s) => raised(s, lift)) })) : parts;
+  const byName = new Map(drives.map((d) => [d.name, d]));
+  const labelled = parts.map((p, entry) => {
+    const name = takenSlot.get(bySlotEntry.get(entry) ?? -1);
+    const label = name ? driveLabel(p.shapes, byName.get(name)!) : null;
+    return label ? { ...p, shapes: [...p.shapes, label] } : p;
+  });
+  const lifted = lift ? labelled.map((p) => ({ ...p, shapes: p.shapes.map((s) => raised(s, lift)) })) : labelled;
 
   const carriers = new Set([...takenOptional.keys()].map((k) => optional[k]!.carrier));
   for (const c of carriers) lifted.push({ id: null, shapes: model.optional!.carriers[c] ?? [] });
-  for (const [k, name] of takenOptional) lifted.push({ id: drivePartId(name), shapes: optional[k]!.shapes });
+  for (const [k, name] of takenOptional) {
+    const shapes = optional[k]!.shapes;
+    const label = driveLabel(shapes, byName.get(name)!);
+    lifted.push({ id: drivePartId(name), shapes: label ? [...shapes, label] : shapes });
+  }
 
   const ledOwner = new Map<string, string>();
   slots.forEach((s, k) => {
@@ -91,7 +131,7 @@ const cache = new Map<string, Fitted>();
 /** `fitDrives`, cached by model and drive set so polling keeps the scene's identity stable. */
 export function fittedAssembly(key: string, model: AssemblyModel, storage: StorageReport | undefined): Fitted | null {
   if (!storage?.drives.length) return null;
-  const sig = `${key}|${storage.drives.map((d) => `${d.name}:${d.kind}`).join(',')}`;
+  const sig = `${key}|${storage.drives.map((d) => `${d.name}:${d.kind}:${d.model}:${d.brand ?? ''}:${d.size}`).join(',')}`;
   const hit = cache.get(sig);
   if (hit) return hit;
   if (cache.size >= 256) cache.clear();

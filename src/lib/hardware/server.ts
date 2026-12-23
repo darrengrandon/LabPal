@@ -1,6 +1,7 @@
 import type { HardwareProfile } from './registry';
 import { dimm, drive25, drive35, fan, heatsink, m2, rj45, times } from './kit';
-import { Builder, box, type AssemblyModel, type Shape } from './shapes';
+import { Builder, box, lettering, type AssemblyModel, type Shape } from './shapes';
+import { chassisFont } from './branding';
 
 /**
  * Rack server with the lid off, front (drive bays) towards +z. Sizes follow 19″ 1U/2U/4U
@@ -33,6 +34,11 @@ export function serverAssembly(profile: HardwareProfile): AssemblyModel {
     box([-W / 2 - 12, H / 2, front - 1], [24, H, 2], 'chassisLight'),
     box([W / 2 + 12, H / 2, front - 1], [24, H, 2], 'chassisLight'),
   ]);
+  // Bezel lettering on the rack ears: maker on the left, model on the right (short names only).
+  const ear = (x: number, value: string) => lettering([x, H - 9, front + 0.02], 21, 7, value, 3.2, { font: chassisFont('server'), face: '+z', m: 'plastic' });
+  const model = profile.name.split(/\s+/).pop() ?? '';
+  const ears = [profile.vendor && profile.vendor.length <= 8 ? ear(-W / 2 - 12, profile.vendor) : null, profile.vendor && /\d/.test(model) && model.length <= 8 ? ear(W / 2 + 12, model) : null].filter((s): s is Shape => s !== null);
+  if (ears.length) b.part(null, ears);
 
   // Drive cage at the front.
   const cageDepth = form.big ? 165 : 115;

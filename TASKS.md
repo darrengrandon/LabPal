@@ -142,7 +142,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       sbc-soc`); RAM (bare PCB vs heatspreader); drives (NVMe, 2.5″, 3.5″, microSD) label accents.
       Procedural assemblies only, detected parts only. Vitest: RTX, Radeon, Arc, EPYC, Xeon,
       Ryzen, Apple M, Pi 5.
-- [ ] 55. `src/lib/hardware/textures.ts`: runtime CanvasTexture silkscreen (brand, model, key spec:
+- [x] 55. `src/lib/hardware/textures.ts`: runtime CanvasTexture silkscreen (brand, model, key spec:
       VRAM on the GPU edge, CPU model on the IHS, capacity on drives), crisp monochrome vector
       dividers, cached by (profile, label, sublabel), disposed on unmount. Brand-matched lettering
       from vendored OFL fonts (licences recorded), loaded with `document.fonts.load` before

@@ -1,7 +1,7 @@
 import type { HardwareProfile } from './registry';
 import { aioCooler, fan, gpuCard, heatsink, m2, rj45, sfp, sodimm, times } from './kit';
-import { classifyGpu, type Branding } from './branding';
-import { Builder, box, cyl, text, type AssemblyModel, type Mat, type Shape } from './shapes';
+import { chassisFont, classifyGpu, type Branding } from './branding';
+import { Builder, box, cyl, lettering, text, type AssemblyModel, type Mat, type Shape } from './shapes';
 
 /**
  * Procedural assemblies for switches, mini PCs, NAS boxes, towers and generic single-board
@@ -53,6 +53,8 @@ export function switchAssembly(profile: HardwareProfile): AssemblyModel {
     b.led([-W / 2 + 22, 30, front + 0.95], powerId, 'power');
   }
   if (has('mgmt')) b.part('mgmt', box([-W / 2 + 40, 22, front + 0.9], [34, 20, 1], 'package'), box([-W / 2 + 40, 22, front + 1.45], [30, 16, 0.1], 'slot'));
+  // Model name on the bezel, between the management port and the first ports.
+  if (profile.vendor) b.part(null, lettering([(-W / 2 + 60 + portX(0) - 10) / 2, 22, front + 0.02], portX(0) - 10 - (-W / 2 + 60) - 6, 10, profile.name, 4, { font: chassisFont('switch'), face: '+z', m: 'plastic' }));
   return b.build();
 }
 
@@ -175,10 +177,15 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
   const cpuZ = rear + 120;
   if (brand?.cpu?.cooler === 'aio-block') {
     // All-in-one: pump block on the CPU, radiator under the top panel.
-    b.part('cpu', aioCooler([boardX, cpuY, cpuZ], H, -10));
+    // The reported CPU is lettered on the pump cap.
+    const cpuText = brand.cpu.ihsBrand || brand.cpu.ihsModel ? [lettering([boardX + 33.6, cpuY, cpuZ], 34, 22, brand.cpu.ihsBrand || brand.cpu.ihsModel, 5, { font: brand.cpu.font, face: '+x', sub: brand.cpu.ihsBrand ? brand.cpu.ihsModel : null })] : [];
+    b.part('cpu', [...aioCooler([boardX, cpuY, cpuZ], H, -10), ...cpuText]);
   } else {
-    // Tower cooler: fin stack sticking out from the board, heat pipes from the base.
-    b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')])]);
+    // Tower cooler: fin stack sticking out from the board, heat pipes from the base; the reported
+    // CPU is lettered on the top fin.
+    const c = brand?.cpu;
+    const cpuText = c && (c.ihsBrand || c.ihsModel) ? [lettering([boardX + 70, cpuY + 64.52, cpuZ], 100, 40, c.ihsBrand || c.ihsModel, 9, { font: c.font, sub: c.ihsBrand ? c.ihsModel : null, m: 'plastic' })] : [];
+    b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')]), ...cpuText]);
   }
   if (has('ram')) {
     const n = count('ram', 4);
@@ -195,7 +202,9 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
   }
   // The graphics card: what the host reported, nothing if it reported none, the profile's
   // generic card if it reported nothing about adapters.
-  const card = brand?.gpu === undefined ? (has('gpu') ? classifyGpu({ vendor: '', model: 'Graphics card' }) : null) : brand.gpu;
+  // The generic card carries no lettering: only what the host reported is named.
+  const generic = classifyGpu({ vendor: '', model: 'Graphics card' });
+  const card = brand?.gpu === undefined ? (generic ? { ...generic, model: '' } : null) : brand.gpu;
   if (card && has('gpu')) b.part('gpu', gpuCard(card, [boardX + 1, cpuY - 150], rear));
   if (has('psu')) {
     b.part('psu', box([0, 45, rear + 82], [150, 86, 160], 'plastic'), box([0, 45, rear - 0.05], [60, 40, 0.1], 'slot'));

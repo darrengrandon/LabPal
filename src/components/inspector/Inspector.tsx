@@ -1,9 +1,10 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape } from '@/lib/hardware/shapes';
+import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape, type TextFace } from '@/lib/hardware/shapes';
+import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
 import { matToken, type SceneColors } from '../rack/colors';
 import type { LedState } from '@/lib/hardware/live';
 
@@ -222,42 +223,47 @@ function groupShapes(model: AssemblyModel): Group[] {
   return [...map.values()];
 }
 
-const PX_PER_MM = 24;
-
-function subscribeFonts(cb: () => void) {
-  document.fonts?.addEventListener('loadingdone', cb);
-  return () => document.fonts?.removeEventListener('loadingdone', cb);
-}
-/** True once webfonts have loaded, so canvas text uses IBM Plex instead of a fallback. */
-function useFontsReady() {
-  return useSyncExternalStore(subscribeFonts, () => document.fonts?.status === 'loaded', () => false);
-}
-
-/** Printed text as a canvas texture on a plane (silkscreen); redrawn once webfonts load. */
-function PrintedText({ s, color }: { s: TextShape; color: string }) {
-  const family = useFontsReady() ? '"IBM Plex Sans", sans-serif' : 'sans-serif';
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(8, Math.round(s.w * PX_PER_MM));
-    canvas.height = Math.max(8, Math.round(s.d * PX_PER_MM));
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = color;
-      ctx.font = `600 ${Math.round(s.size * PX_PER_MM)}px ${family}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(s.text, canvas.width / 2, canvas.height / 2, canvas.width);
-    }
-    const t = new THREE.CanvasTexture(canvas);
+/** Lettering textures, shared by identical labels and disposed when the last one unmounts. */
+const letteringTextures = createTextureCache(
+  async (spec: LabelSpec) => {
+    const t = new THREE.CanvasTexture(await drawLabelCanvas(spec));
     t.anisotropy = 4;
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
-  }, [s.w, s.d, s.size, s.text, color, family]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  },
+  (t) => t.dispose(),
+);
+
+const FACE_ROTATION: Record<TextFace, [number, number, number]> = { up: [-Math.PI / 2, 0, 0], '+x': [0, Math.PI / 2, 0], '-x': [0, -Math.PI / 2, 0], '+z': [0, 0, 0] };
+
+/** Printed lettering on a plane: drawn once its font has loaded (`textures.ts`). */
+function PrintedText({ s, color }: { s: TextShape; color: string }) {
+  const spec = useMemo<LabelSpec>(() => ({ role: s.font ?? 'mono', label: s.text, sub: s.sub, w: s.w, d: s.d, size: s.size, color }), [s.font, s.text, s.sub, s.w, s.d, s.size, color]);
+  const key = labelKey(spec);
+  const [ready, setReady] = useState<{ key: string; texture: THREE.Texture } | null>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    let live = true;
+    letteringTextures.acquire(spec).then(
+      (texture) => {
+        if (!live) return;
+        setReady({ key: labelKey(spec), texture });
+        invalidate();
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+      letteringTextures.release(spec);
+    };
+  }, [spec, invalidate]);
+  if (!ready || ready.key !== key) return null;
+  const face = s.face ?? 'up';
+  const [rx, ry, rz] = FACE_ROTATION[face];
   return (
-    <mesh position={s.p} rotation={[-Math.PI / 2, 0, s.rot === 90 ? Math.PI / 2 : 0]} raycast={() => null}>
+    <mesh position={s.p} rotation={[rx, ry, face === 'up' && s.rot === 90 ? Math.PI / 2 : rz]} raycast={() => null}>
       <planeGeometry args={[s.w, s.d]} />
-      <meshStandardMaterial map={texture} transparent alphaTest={0.2} roughness={0.9} metalness={0} depthWrite={false} />
+      <meshStandardMaterial map={ready.texture} transparent alphaTest={0.2} roughness={0.9} metalness={0} depthWrite={false} />
     </mesh>
   );
 }

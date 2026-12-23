@@ -896,3 +896,57 @@ updating the machine is the owner's call.
 - **Tests:** `tests/branding.test.ts` (12 classifier cases, including RTX, Radeon, Arc, EPYC,
   Xeon, Ryzen, Apple M and the Pi 5; 20 branded-tower combinations checked for collisions and
   case bounds; detected-only; parts list); an E2E for the forge inspector with axe.
+
+## M32 — Task 55: printed lettering on the inspector models
+
+- **`src/lib/hardware/textures.ts`**:
+  - `FONT_FACES` maps each lettering role to a face:
+
+    | Role | Face |
+    | --- | --- |
+    | nvidia | Chakra Petch Bold, uppercase |
+    | amd | Michroma, wide, uppercase |
+    | intel | Nunito Bold, mixed case |
+    | mono | the app's IBM Plex Mono 500 |
+    | hairline | IBM Plex Sans ExtraLight, uppercase, widely tracked |
+
+  - `layoutLabel` (pure) lays out the label, a pixel-aligned hairline rule and a 62 % sublabel,
+    at 24 px/mm capped at 2048 px.
+  - `ensureFont` registers each face once through the FontFace API, then awaits
+    `document.fonts.load`. Nothing is drawn before that resolves, and a failed load falls back.
+  - `paintLabel` draws monochrome only.
+  - `createTextureCache` is reference counted, keyed by role, label, sublabel and pixel inputs.
+    A texture is disposed when its last mesh unmounts, even if that happens while it is still
+    being drawn.
+- **Fonts:** `public/fonts/` holds the Latin woff2 subsets, unmodified, with each OFL 1.1 licence
+  and a README that maps file to licence; a test checks this.
+  - The faces are registered by script only, so `globals.css`, the interface fonts and
+    `tests/tokens.test.ts` are unchanged.
+  - The proxy matcher already skips `/fonts/`, and the CSP allows `font-src 'self'`.
+  - Text only, no logos.
+- **Shapes:** text gains `face` (`up | +x | -x | +z`), `font` and `sub`; `lettering()` and
+  `ink(surface)` (dark ink on light materials) are new helpers.
+- **Where lettering goes:**
+  - GPU: on the edge strip facing the side window: brand and model, VRAM below.
+  - CPU: the reported model on the AIO pump cap, or on the air cooler's top fin.
+  - Pi 5: `BCM2712` on the SoC lid; the existing board silkscreen is now in the app mono.
+  - Rack servers: maker and model on the ears, in hairline.
+  - Switch: model name on the bezel.
+  - Drives: model and capacity on the outward face of each fitted drive. The ink follows the
+    largest surface on that side; a regression test covers this after a screenshot showed dark
+    ink over an M.2 stick's packages, chosen from a small metal screw.
+  - The fitted-drive cache key now includes the model and size, so a relabelled drive redraws.
+  - Unreported hardware is not lettered; the generic tower card is blank.
+- **Inspector:** `PrintedText` acquires its texture from the cache, renders once the font is
+  ready (then invalidates the demand frameloop), and releases it on unmount.
+- **Tests:** `tests/textures.test.ts` (18):
+  - layout and casing
+  - font registration before loading, nothing drawn before load, and the fallback
+  - cache sharing and disposal
+  - vendored files and licences
+  - lettering placement per part
+  - every lettering plane lies on its part
+
+  The tower E2E checks that both brand faces are fetched from `/fonts/` and reach `loaded`, and
+  that the body font is still IBM Plex Sans. `FontFace.family` comes back quoted in Chromium,
+  and `document.fonts.check` is true for a family with no face, so the test reads the face list.

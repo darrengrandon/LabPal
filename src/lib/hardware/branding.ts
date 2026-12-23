@@ -1,4 +1,4 @@
-import type { Mat } from './shapes';
+import type { FontRole, Mat } from './shapes';
 import type { StorageDrive } from './storage';
 
 /**
@@ -9,7 +9,7 @@ import type { StorageDrive } from './storage';
  */
 
 /** Lettering family for printed labels (task 55 maps these to fonts). */
-export type FontRole = 'nvidia' | 'amd' | 'intel' | 'mono' | 'hairline';
+export type { FontRole };
 
 export type GpuShroud = 'blower' | 'dual-fan' | 'triple-fan' | 'founders-passthrough' | 'passive-workstation';
 export type GpuLine = 'founders' | 'geforce' | 'workstation' | 'datacenter' | 'radeon-reference' | 'radeon' | 'radeon-pro' | 'instinct' | 'arc' | 'generic';

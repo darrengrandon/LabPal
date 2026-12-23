@@ -177,7 +177,17 @@ test('deep link on a phone: the parts sheet never flashes open', async ({ page }
 });
 
 test('inspect a tower: the reported graphics card, cooler and memory, and nothing undetected', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('response', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/fonts/')) fonts.push(`${r.status()} ${new URL(r.url()).pathname}`);
+  });
   await openInspector(page, 'forge');
+  // Brand lettering: the card's and the CPU's faces load (canvas only); the interface type does not change.
+  // (`document.fonts.check` is true for a family with no face at all, so look at the faces.)
+  const loaded = () => page.evaluate(() => [...document.fonts].map((f) => ({ family: f.family.replace(/"/g, ''), status: f.status })).filter((f) => f.family.startsWith('LabPal Lettering') && f.status === 'loaded').map((f) => f.family).sort());
+  await expect.poll(loaded, { timeout: 15_000 }).toEqual(['LabPal Lettering Chakra Petch', 'LabPal Lettering Michroma']);
+  await expect.poll(() => [...fonts].sort()).toEqual(['200 /fonts/chakra-petch-latin-700.woff2', '200 /fonts/michroma-latin-400.woff2']);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"IBM Plex Sans"/);
   await expect(page.getByRole('img', { name: /3D model of forge, Tower server/ })).toBeVisible();
   const parts = await showParts(page, 'forge');
   // The Founders Edition card is listed by name; the CPU's integrated graphics adds no card.
