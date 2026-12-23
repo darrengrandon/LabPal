@@ -45,10 +45,12 @@ export function MaintenanceTab({ monitors }: { monitors: MonitorView[] }) {
                   </span>
                   <span className="xsmall muted truncate">{w.monitorIds.length ? w.monitorIds.map(name).join(', ') : 'All monitors'}</span>
                 </span>
-                {state === 'Active' ? <StatusLabel s="maintenance" label="Active" /> : <span className="chip">{state}</span>}
-                <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${w.title}`} onClick={() => setDel(w)}>
-                  <IconTrash />
-                </button>
+                <span className="row" style={{ marginLeft: 'auto' }}>
+                  {state === 'Active' ? <StatusLabel s="maintenance" label="Active" /> : <span className="chip">{state}</span>}
+                  <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${w.title}`} onClick={() => setDel(w)}>
+                    <IconTrash />
+                  </button>
+                </span>
               </li>
             );
           })}
@@ -121,8 +123,8 @@ function MaintenanceDialog({ openedAt, onClose, onSaved, monitors }: { openedAt:
             <input id="mw-end" className="input mono" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} required />
           </Field>
         </div>
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 4 }}>Monitors (none selected = all)</legend>
+        <fieldset className="field">
+          <legend className="label">Monitors (none selected = all)</legend>
           <div className="row-wrap">
             {monitors.map((m) => (
               <label key={m.id} className="check">

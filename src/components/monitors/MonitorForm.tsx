@@ -129,8 +129,8 @@ export function MonitorDialog({
     >
       <form id="monitor-form" className="stack" onSubmit={submit} noValidate>
         {formError ? <Notice tone="error">{formError}</Notice> : null}
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 4 }}>Type</legend>
+        <fieldset className="field">
+          <legend className="label">Type</legend>
           <div className="seg" style={{ flexWrap: 'wrap' }}>
             {TYPES.map((t) => (
               <button
@@ -228,8 +228,8 @@ export function MonitorDialog({
           </Field>
         </div>
 
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 4 }}>Alert channels</legend>
+        <fieldset className="field">
+          <legend className="label">Alert channels</legend>
           {channels.length ? (
             <div className="row-wrap">
               {channels.map((c) => (
