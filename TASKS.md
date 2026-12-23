@@ -31,3 +31,31 @@
 - [x] 25. Focused polish commits per view (<4 scores first); re-screenshot after each
 - [x] 26. Verify loading/empty/error states per view; tokens-only check (no ad-hoc hex in components)
 - [x] 27. Full ./check.sh; Overnight Polish Summary in development_log.md; final commit
+
+## Phase 2 — Hardening & Power Features (v1.5)
+Each item: `./check.sh` green (lint, typecheck, vitest, build, Playwright + axe, desktop + mobile),
+dev-log entry, local commit. No new dependencies.
+- [ ] 28. Command palette: Ctrl+K / Cmd+K plus a visible trigger (sidebar, mobile top bar); jumps to
+      routes, devices, monitors, containers, files. Combobox a11y (listbox, active descendant,
+      arrows/Enter/Esc). Pure ranker + tests. Deep links: `/?device=`, `/docker?logs=`,
+      `/files?path=&open=`. E2E desktop + mobile + axe.
+- [ ] 29. Backup & export: consistent SQLite snapshot download + validated restore; config JSON
+      export/import (monitors, channels, maintenance, racks, host placement, settings); Uptime Kuma
+      backup JSON import (type mapping, skipped list with reasons); CSV/JSON export of monitors,
+      incidents, events (CSV formula-injection safe). Settings "Backup" section. Tests + E2E.
+- [ ] 30. Rack layout: server-side slot validation (fits the rack, no overlap); rack editor in
+      Settings (slot map, assign, move up/down, unassign for 1U/2U/4U); 10″/19″ toggle per rack;
+      3D camera presets Front / Rear / Iso. Tests + E2E.
+- [ ] 31. Public /status: custom title + description; incident notes (admin-edited, shown publicly);
+      RSS feed `/status/rss.xml`; SVG uptime badge `/api/badge/[monitorId]` (public monitors only,
+      status and uptime styles). Tests + E2E.
+- [ ] 32. Security audit: jail fuzz (dangling and looping symlinks, encoded `../`, null bytes,
+      backslashes, overlong names); route-table test (every mutating handler guarded, explicit
+      public allowlist); Sec-Fetch-Site CSRF check; spoof-resistant rate limiting on login and
+      `/api/ingest`; ingest body size cap. Findings in SECURITY.md + dev log.
+- [ ] 33. Stress + pagination: cursor pagination for incidents and events (API + UI); 60 monitors,
+      1,200 incidents, 5,000 events seeded into a separate test instance; E2E zero overflow, zero
+      axe violations, pagination walks every page; query-time budget for monitor list at 30 days
+      of heartbeats.
+- [ ] 34. v1.5 wrap-up: version 1.5.0, README/SECURITY/CONTRIBUTING updates, full `./check.sh`,
+      Phase 2 summary in development_log.md.

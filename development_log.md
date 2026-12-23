@@ -150,3 +150,20 @@ Notes / limits:
   starts streaming first (documented Next 16 behaviour). Top-level unknown URLs return 404.
   Kept the loading skeleton; changing this would need a Proxy check.
 - The Docker image was not built here (no Docker on this machine); CI builds amd64 + arm64.
+
+## 2026-12-23 · Phase 2 kickoff (v1.5)
+- First CI run `51394076361` (commit 64ec00c) passed: `check` 3m11s (lint, typecheck, vitest,
+  build, Playwright) and `image` 7m43s (buildx amd64 + arm64). The Dockerfile needed no change.
+  Only annotation: actions targeting Node 20. Fixed in `482c226` (checkout/setup-node/
+  upload-artifact v7, setup-qemu/setup-buildx v4, build-push v7; all `runs.using: node24`,
+  verified from each tag's action.yml).
+- An untracked clone of this repo exists at `./LabPal/` (pristine, same commit). Left in place,
+  listed in `.git/info/exclude` so it cannot be committed.
+- Pre-audit findings from reading the code (fixed in task 32, tests first):
+  - `resolveSafe`: a dangling symlink inside the root pointing outside passes the check
+    (`realpath` fails, the walk falls back to the parent). The upload EXDEV `copyFile`
+    fallback would write through it.
+  - Login limiter keys on `x-forwarded-for`; Next fills it with `??=`, so a client can send
+    its own value per request and never hit the limit. The map is also never pruned.
+  - `/api/ingest` has no rate limit and no body size cap.
+- Baseline `./check.sh` green before any Phase 2 change.
