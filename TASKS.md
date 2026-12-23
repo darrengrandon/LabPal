@@ -132,3 +132,33 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       desktop↔mobile resize, slow / failing ingest. A test for every bug found.
 - [ ] 53. Final: full `./check.sh`; "Security & Refactor Summary" in development_log.md
       (vulnerabilities fixed, refactors, edge cases, commit hashes, verification).
+
+## Phase 3b — Brand-accurate inspector parts (queued after 53)
+- [ ] 54. `src/lib/hardware/branding.ts`: classify systeminformation vendor/model strings into visual
+      profiles: GPUs (NVIDIA Founders / GeForce RTX / workstation, AMD Radeon RX / Pro, Intel Arc,
+      generic → shroud `blower | dual-fan | triple-fan | founders-passthrough |
+      passive-workstation`, matte colourway, fan count); CPUs (Intel, AMD Ryzen / EPYC, Apple
+      Silicon, ARM / Broadcom, generic x86 → `1u-passive | tower-air | aio-block | bare-ihs |
+      sbc-soc`); RAM (bare PCB vs heatspreader); drives (NVMe, 2.5″, 3.5″, microSD) label accents.
+      Procedural assemblies only, detected parts only. Vitest: RTX, Radeon, Arc, EPYC, Xeon,
+      Ryzen, Apple M, Pi 5.
+- [ ] 55. `src/lib/hardware/textures.ts`: runtime CanvasTexture silkscreen (brand, model, key spec:
+      VRAM on the GPU edge, CPU model on the IHS, capacity on drives), crisp monochrome vector
+      dividers, cached by (profile, label, sublabel), disposed on unmount. Brand-matched lettering
+      from vendored OFL fonts (licences recorded), loaded with `document.fonts.load` before
+      drawing; the app's mono for PCB/chip/drive labels. Text only, no vendor logos. UI chrome
+      and tokens test unchanged. Lint, typecheck, build, Playwright + axe.
+
+## Phase 4 — Adoption Essentials & Launch Polish (queued after 55)
+- [ ] 56. Audit Phase 2 features against the Phase 4 brief (palette, backup/restore, Kuma import,
+      exports, /status title/description/notes, badge) and fill gaps: Kuma CSV import, RSS/Atom
+      feed at `/api/status/feed`.
+- [ ] 57. Data retention setting (7 / 30 / 90 / 365 days) with an in-process prune job.
+- [ ] 58. Notification audit log (time, monitor, channel, HTTP status / error) with Test Alert.
+- [ ] 59. Alert quiet hours (global and per monitor) and a re-notification interval.
+- [ ] 60. System Self-Check panel in Settings: SQLite write access, smartmontools, Docker socket,
+      last scheduler tick, opt-in non-blocking update check against GitHub releases.
+- [ ] 61. Bare-metal `install.sh` + `labpal.service` (systemd) for Linux / Raspberry Pi.
+- [ ] 62. README launch polish: 60-second quickstart, features, security note (Tailscale-first,
+      socket proxy), screenshot placeholders (desktop, mobile, Raspberry Pi 5).
+- [ ] 63. Final: full check, Phase 4 summary with commit hashes.
