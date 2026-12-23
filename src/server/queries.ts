@@ -9,6 +9,9 @@ import { parseIds } from './monitor/maintenance';
 import { redactConfig } from './notify/dispatch';
 import type { ChannelType } from '@/lib/schemas';
 
+/** In demo mode the file hub is shown as running on the mini PC. */
+const DEMO_HUB_HOST = 'tiny-01';
+
 function countsSince(db: DB, since: number, ids?: number[]) {
   const rows = db
     .select({ id: heartbeats.monitorId, status: heartbeats.status, n: sql<number>`count(*)` })
@@ -165,6 +168,7 @@ export function listHosts(db: DB, now = Date.now()): HostView[] {
       heat: heatLevel(t),
       telemetry: t,
       witnessLatencyMs: h.witnessLatencyMs,
+      hub: h.source === 'local' || h.id === DEMO_HUB_HOST,
       monitors: linked,
       history,
     };
@@ -206,4 +210,9 @@ export function statusPageData(db: DB, now = Date.now()) {
         .all()
     : [];
   return { monitors: list, incidents: inc };
+}
+
+/** Rack page payload (hosts + racks + server time). */
+export function rackData(db: DB, now = Date.now()) {
+  return { hosts: listHosts(db, now), racks: listRacks(db), now };
 }

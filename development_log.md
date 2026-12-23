@@ -33,3 +33,28 @@ Format per entry: date · commit · files · decisions · verification · issues
 - Verification: vitest 82/82 pass, typecheck ok, lint ok.
 - Fixed: demo seed took >5 s (69k Drizzle inserts) → one prepared statement, now ~0.5 s.
   Two test bugs (204 Response with body; scheduler bound off by one).
+
+## 2026-12-23 · M2 API + UI (tasks 4–6, 9–20)
+- Added: 34 route handlers (`src/server/api.ts` wrapper = auth guard + same-origin + zod/HTTP
+  error JSON), app shell (sidebar + 5-tab bottom bar), Rack 3D (R3F, demand frameloop, one
+  instanced mesh for all LEDs, instanced vents/ports/bays/rail holes, thermal tint, link LED
+  blink, camera focus lerp, OrbitControls touch rotate/pinch), 2D card grid + auto fallback,
+  host drawer (metrics/monitors/files), Monitors (list, filters, create/edit dialog, detail,
+  maintenance, alert channels + Test Alert), Files (browse, search, preview, chunked upload with
+  progress/cancel/replace, rename/move/delete/mkdir), Docker (stats, SSE live logs, opt-in
+  actions), Logs (events + incidents), Settings, Setup wizard, Login, public /status, PWA
+  manifest + icons, standalone start script.
+- UI decisions (docs/design-standards.md): color only from status; 3D scene colors are read
+  from CSS tokens (`--scene-*`) so globals.css stays the single source; IBM Plex Sans/Mono;
+  hairlines; status = icon + text everywhere; one action-sheet dialog per file row keeps 44 px
+  targets on mobile.
+- Issues fixed: Next 16.5 `next dev` rewrote AGENTS.md → kept one useful line, disabled
+  `agentRules`/`agentUpgrade`. R3F 9.8 creates THREE.Clock (deprecated r183, console warning) →
+  three pinned ~0.182. React Compiler lint (15 errors) fixed in code: useSyncExternalStore for
+  theme/reduced-motion/WebGL/mode, derived state instead of reset effects, keyed remounts,
+  OrbitControls created inside effect. Turbopack traced whole project from runtime paths →
+  `turbopackIgnore` on DATA_DIR/STORAGE_ROOT. Portrait camera fit used a guessed factor →
+  computed from horizontal FOV.
+- Verification: lint ok, typecheck ok, vitest 87/87, build ok, standalone demo boot ok
+  (health/status/hosts 200). Dev sweep: 10 routes × 2 viewports, 0 console errors, 0 overflow.
+- Next: packaging (21), Playwright + axe E2E (22), then polish phase.

@@ -1540,3 +1540,14 @@ a.mon-row:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+.nav-btn {
+  justify-content: flex-start;
+  padding-left: var(--s-3);
+  color: var(--text-muted);
+}
+
+.list-row[aria-pressed='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--text);
+}

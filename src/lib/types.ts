@@ -46,6 +46,8 @@ export type HostView = {
   heat: number; // 0..1 thermal tint
   telemetry: Telemetry | null;
   witnessLatencyMs: number | null;
+  /** true for the host that serves the file hub */
+  hub: boolean;
   monitors: { id: number; name: string; status: MonitorStatus }[];
   history: { ts: number; cpu: number; mem: number; temp: number | null }[];
 };

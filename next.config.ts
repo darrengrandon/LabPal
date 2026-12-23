@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   devIndicators: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   serverExternalPackages: ['better-sqlite3', 'dockerode', 'docker-modem', 'ssh2', 'cpu-features', 'systeminformation'],
   outputFileTracingIncludes: { '/*': ['./drizzle/**/*'] },
   async headers() {

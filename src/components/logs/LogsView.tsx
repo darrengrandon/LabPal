@@ -1,0 +1,122 @@
+'use client';
+import Link from 'next/link';
+import { useState } from 'react';
+import { dateTime, duration } from '@/lib/format';
+import { usePoll } from '../client';
+import { Empty, Notice, Skeleton, StatusLabel } from '../ui';
+
+type Ev = { id: number; ts: number; level: 'info' | 'warn' | 'error'; source: string; message: string };
+type Inc = { id: number; monitorId: number; monitorName: string; startedAt: number; resolvedAt: number | null; cause: string };
+
+const SOURCES = ['monitor', 'alert', 'docker', 'files', 'auth', 'agent', 'system'] as const;
+
+export function LogsView() {
+  const [tab, setTab] = useState<'events' | 'incidents'>('events');
+  const [source, setSource] = useState('');
+  const [level, setLevel] = useState('');
+  const qs = new URLSearchParams({ ...(source ? { source } : {}), ...(level ? { level } : {}) }).toString();
+  const ev = usePoll<{ events: Ev[] }>(tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null, 10_000);
+  const inc = usePoll<{ incidents: Inc[] }>(tab === 'incidents' ? '/api/incidents' : null, 15_000);
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Logs</h1>
+      </div>
+      <div className="tabs" role="tablist" aria-label="Log type">
+        {(['events', 'incidents'] as const).map((t) => (
+          <button key={t} type="button" role="tab" id={`ltab-${t}`} aria-controls={`lpanel-${t}`} aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
+            {t === 'events' ? 'Events' : 'Incidents'}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`lpanel-${tab}`} aria-labelledby={`ltab-${tab}`} className="stack">
+        {tab === 'events' ? (
+          <>
+            <div className="row-wrap">
+              <label htmlFor="lg-source" className="sr-only">Source</label>
+              <select id="lg-source" className="select" style={{ width: 'auto' }} value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="">All sources</option>
+                {SOURCES.map((s) => (
+                  <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>
+                ))}
+              </select>
+              <label htmlFor="lg-level" className="sr-only">Level</label>
+              <select id="lg-level" className="select" style={{ width: 'auto' }} value={level} onChange={(e) => setLevel(e.target.value)}>
+                <option value="">All levels</option>
+                <option value="info">Info</option>
+                <option value="warn">Warning</option>
+                <option value="error">Error</option>
+              </select>
+            </div>
+            {ev.error ? <Notice tone="error">{ev.error}</Notice> : null}
+            <section className="panel" aria-label="Events">
+              {ev.loading && !ev.data ? (
+                <div className="panel-body"><Skeleton rows={8} /></div>
+              ) : !ev.data?.events.length ? (
+                <Empty title="No events">{source || level ? 'Nothing matches these filters.' : 'Checks, alerts, Docker actions, file changes and sign-ins are logged here.'}</Empty>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Level</th>
+                        <th scope="col">Source</th>
+                        <th scope="col">Message</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ev.data.events.map((e) => (
+                        <tr key={e.id}>
+                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{dateTime(e.ts)}</td>
+                          <td><span className="lvl" data-l={e.level}>{e.level === 'warn' ? 'Warning' : e.level === 'error' ? 'Error' : 'Info'}</span></td>
+                          <td className="xsmall muted">{e.source}</td>
+                          <td className="small break" style={{ minWidth: 200 }}>{e.message}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          <>
+            {inc.error ? <Notice tone="error">{inc.error}</Notice> : null}
+            <section className="panel" aria-label="Incidents">
+              {inc.loading && !inc.data ? (
+                <div className="panel-body"><Skeleton rows={6} /></div>
+              ) : !inc.data?.incidents.length ? (
+                <Empty title="No incidents">A monitor that fails past its retry threshold opens an incident here.</Empty>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Monitor</th>
+                        <th scope="col">Started</th>
+                        <th scope="col">Duration</th>
+                        <th scope="col">Cause</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inc.data.incidents.map((i) => (
+                        <tr key={i.id}>
+                          <td><Link href={`/monitors/${i.monitorId}`}>{i.monitorName}</Link></td>
+                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{dateTime(i.startedAt)}</td>
+                          <td className="num xsmall" style={{ whiteSpace: 'nowrap' }}>{i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}</td>
+                          <td className="mono xsmall break" style={{ minWidth: 160 }}>{i.cause}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

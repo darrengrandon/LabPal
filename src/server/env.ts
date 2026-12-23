@@ -3,11 +3,12 @@ import path from 'node:path';
 /** Environment, read lazily so tests can override process.env. */
 export function env() {
   const flag = (v: string | undefined) => v === 'true' || v === '1';
-  const dataDir = path.resolve(process.env.DATA_DIR || './data');
+  // User data paths are runtime configuration: keep them out of build-time file tracing.
+  const dataDir = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || './data');
   const demo = flag(process.env.DEMO_MODE);
   return {
     dataDir,
-    storageRoot: path.resolve(process.env.STORAGE_ROOT || path.join(dataDir, demo ? 'demo-files' : 'files')),
+    storageRoot: path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_ROOT || path.join(/*turbopackIgnore: true*/ dataDir, demo ? 'demo-files' : 'files')),
     demo,
     agent: flag(process.env.AGENT_MODE),
     agentServer: process.env.LABPAL_SERVER || '',
