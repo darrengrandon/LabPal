@@ -12,6 +12,7 @@ export const GET = api(async () => {
     dockerActions: getSetting(db, 'dockerActions'),
     statusTitle: getSetting(db, 'statusTitle'),
     statusDescription: getSetting(db, 'statusDescription'),
+    allowLinkLocal: getSetting(db, 'allowLinkLocal'),
     ingestToken: ensureSecret(db, 'ingestToken'),
     storageRoot: e.storageRoot,
     dataDir: e.dataDir,
@@ -20,7 +21,7 @@ export const GET = api(async () => {
 });
 
 export const PATCH = api(async (req) => {
-  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional() }));
+  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), allowLinkLocal: z.boolean().optional() }));
   const db = getDb();
   if (p.dockerActions !== undefined) {
     setSetting(db, 'dockerActions', p.dockerActions);
@@ -28,5 +29,9 @@ export const PATCH = api(async (req) => {
   }
   if (p.statusTitle !== undefined) setSetting(db, 'statusTitle', p.statusTitle);
   if (p.statusDescription !== undefined) setSetting(db, 'statusDescription', p.statusDescription);
+  if (p.allowLinkLocal !== undefined) {
+    setSetting(db, 'allowLinkLocal', p.allowLinkLocal);
+    logEvent(db, 'warn', 'system', `Link-local targets ${p.allowLinkLocal ? 'allowed' : 'blocked'} for checks and alerts`);
+  }
   return json({ ok: true });
 });

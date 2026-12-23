@@ -714,3 +714,37 @@ Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
   A symlink swapped in after the check fails instead of being followed. Swapping a parent
   folder between check and open stays possible for someone with shell access to the storage
   folder (Node has no `openat2`/`RESOLVE_BENEATH`); noted in SECURITY.md.
+
+## M26 — Task 49: SSRF guardrails, headers and CSP, container hardening
+
+- **SSRF.** HTTP and TCP checks and every alert channel could reach link-local addresses,
+  including the cloud metadata service (tests first: a webhook at 169.254.169.254 was fetched,
+  an HTTP check followed a redirect there). New `src/server/net/egress.ts`: `blockedReason`
+  (169.254/16, fe80::/10, fd00:ec2::254, v4-mapped forms, brackets, zone ids), a `guardedLookup`
+  passed to `node:http(s)` and `node:net` so every resolved address is checked at connect time
+  (DNS rebinding after save does not help), the literal-IP check on every redirect hop, and
+  `assertAllowedHost` before `fetch` for alerts, which also stop following redirects. LAN,
+  loopback, CGNAT/Tailscale and internet targets stay allowed; that is the product. Opt-in:
+  Settings, General, "Allow checks and alerts to reach link-local addresses" (default off,
+  logged as a system event). 28 unit tests plus an E2E.
+- **Headers.** `src/proxy.ts` (Next 16's renamed middleware, read from the bundled docs) sets a
+  per-request nonce CSP with `'strict-dynamic'`; the root layout reads the nonce for the
+  theme script, which also makes `/_not-found` dynamic so it gets one too. Policies live in
+  `src/lib/csp.ts`. APIs: `default-src 'none'; frame-ancestors 'none'`. `X-Frame-Options` is
+  `DENY` everywhere except the file route (SAMEORIGIN: the PDF preview frames it), plus COOP and a
+  wider Permissions-Policy. Chromium warns on unknown Permissions-Policy features, which the
+  console fixture caught (`bluetooth`, `interest-cohort` removed). No HSTS or
+  `upgrade-insecure-requests`: LAN installs use plain http. `e2e/headers.spec.ts` checks every
+  served `<script>` carries the response nonce, the nonce changes per request, and walks the app
+  with a `securitypolicyviolation` listener; the whole suite also fails on any CSP console error.
+- **Compose.** LabPal: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` with tmpfs `/tmp` and
+  `.next/cache`, `pids_limit`, and `net.ipv4.ping_group_range` so ping works without NET_RAW
+  (checked on this box: `setpriv --no-new-privs ping` succeeds through an ICMP datagram socket).
+  Tailscale pinned to `v1.106.6@sha256:…`; it keeps its default capabilities plus `NET_ADMIN`,
+  with `no-new-privileges` added, because dropping more could not be tested here.
+  `deploy/socket-proxy.yml` (an override file rather than a profile: a profile cannot remove
+  the base service's socket mount; `!reset` needs Compose 2.24+) adds a digest-pinned, read-only,
+  unpublished `linuxserver/socket-proxy` and points LabPal at it. docker-modem only honours
+  `DOCKER_HOST` when no options are passed, so `dockerTarget()` resolves it (tcp/unix, tested).
+  Static tests in `tests/boundaries.test.ts`. **Not run:** Docker is not installed on the dev box,
+  so the compose files were not started; worth a `docker compose up` on a real host.

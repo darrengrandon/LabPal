@@ -1,6 +1,8 @@
 # LabPal. Start: docker compose up -d   ->  http://<host>:3000
 # Private remote access over Tailscale (no port forwarding):
 #   TS_AUTHKEY=tskey-... docker compose --profile tailscale up -d
+# Narrower Docker access through a socket proxy instead of the raw socket:
+#   docker compose -f docker-compose.yml -f deploy/socket-proxy.yml up -d
 services:
   labpal:
     build: .
@@ -12,18 +14,33 @@ services:
     environment:
       # DEMO_MODE: "true"          # seeded sample homelab, no login. Never on an exposed host.
       # STORAGE_ROOT: /storage     # folder served by the file hub (default /data/files)
+      # TRUST_PROXY: "1"           # behind one reverse proxy (see SECURITY.md)
       TZ: ${TZ:-UTC}
     volumes:
       - labpal-data:/data
       # - /srv/share:/storage      # pair with STORAGE_ROOT above
       # The Docker socket is root-equivalent. Container actions stay off until enabled in Settings.
+      # For less than full access, use deploy/socket-proxy.yml instead of this line.
       - /var/run/docker.sock:/var/run/docker.sock
     # The image runs as an unprivileged user; give it the socket's group (stat -c %g /var/run/docker.sock).
     group_add:
       - "${DOCKER_GID:-999}"
+    # Hardening: no Linux capabilities, no privilege gain through setuid or file capabilities,
+    # a read-only root filesystem. Only /data (the volume) and the tmpfs mounts are writable.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    # Ping monitors without NET_RAW: unprivileged ICMP sockets for every group in the container.
+    sysctls:
+      net.ipv4.ping_group_range: "0 2147483647"
+    pids_limit: 512
 
   tailscale:
-    image: tailscale/tailscale:latest
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     profiles: [tailscale]
     hostname: ${TS_HOSTNAME:-labpal}
     restart: unless-stopped
@@ -37,8 +54,11 @@ services:
       - ./deploy/tailscale:/config:ro
     devices:
       - /dev/net/tun:/dev/net/tun
+    # Tailscale manages a kernel tunnel and runs as root inside its container.
     cap_add:
       - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - labpal
 

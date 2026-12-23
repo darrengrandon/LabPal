@@ -1,4 +1,5 @@
 import 'server-only';
+import type { DockerTarget } from './target';
 import Docker from 'dockerode';
 import { PassThrough } from 'node:stream';
 import type { ContainerView } from '@/lib/types';
@@ -24,8 +25,8 @@ export class RealDocker implements DockerProvider {
   private d: Docker;
   private cache: { at: number; data: ContainerView[] } | null = null;
 
-  constructor(socketPath: string) {
-    this.d = new Docker({ socketPath });
+  constructor(target: DockerTarget | string) {
+    this.d = new Docker(typeof target === 'string' ? { socketPath: target } : target);
   }
 
   async available() {

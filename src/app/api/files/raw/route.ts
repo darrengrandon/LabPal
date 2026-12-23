@@ -32,6 +32,9 @@ export const GET = api(async (req) => {
     'accept-ranges': 'bytes',
     'cache-control': 'private, no-cache',
     'x-content-type-options': 'nosniff',
+    'x-frame-options': 'SAMEORIGIN', // the PDF preview frames this route
+    'referrer-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
     'content-disposition': disposition(download ? 'attachment' : 'inline', name),
   };
   // Everything but pdf/media (which keep their native viewers) is sandboxed: no script, no

@@ -114,7 +114,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       double-encoded `../`, NUL, backslash, dangling/looping/escaping symlinks, unicode); HTML,
       SVG, JS, XML and other script-capable types always sent as attachment with a strict CSP;
       the final path component opened without following symlinks.
-- [ ] 49. SSRF guardrails for monitor and alert-channel URLs: link-local / cloud metadata
+- [x] 49. SSRF guardrails for monitor and alert-channel URLs: link-local / cloud metadata
       (169.254.0.0/16, fe80::/10, fd00:ec2::254) refused unless Settings opts in, checked on the
       resolved address at connect time (DNS rebinding); security headers in next.config.ts
       (nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy, nonce-based CSP);

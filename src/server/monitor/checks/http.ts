@@ -4,6 +4,7 @@ import https from 'node:https';
 import type { TLSSocket } from 'node:tls';
 import type { HttpConfig } from '@/lib/schemas';
 import type { CheckResult } from './types';
+import { assertAllowedIp, guardedLookup, type Egress } from '../../net/egress';
 
 const MAX_BODY = 1_000_000;
 const MAX_REDIRECTS = 5;
@@ -20,14 +21,16 @@ export function statusMatcher(spec: string): (code: number) => boolean {
 
 type Resp = { status: number; body: string; certValidTo: number | null; location?: string };
 
-function request(url: URL, cfg: HttpConfig, timeoutMs: number): Promise<Resp> {
+function request(url: URL, cfg: HttpConfig, timeoutMs: number, egress: Egress): Promise<Resp> {
   return new Promise((resolve, reject) => {
+    assertAllowedIp(url.hostname, egress.allowLinkLocal);
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.request(
       url,
       {
         method: cfg.method,
         timeout: timeoutMs,
+        lookup: guardedLookup(egress.allowLinkLocal) as never,
         rejectUnauthorized: !cfg.ignoreTls,
         headers: { 'user-agent': 'LabPal-Monitor/0.1', accept: '*/*' },
       },
@@ -61,14 +64,14 @@ function request(url: URL, cfg: HttpConfig, timeoutMs: number): Promise<Resp> {
   });
 }
 
-export async function checkHttp(cfg: HttpConfig, timeoutMs: number, now = Date.now): Promise<CheckResult> {
+export async function checkHttp(cfg: HttpConfig, timeoutMs: number, now = Date.now, egress: Egress = { allowLinkLocal: false }): Promise<CheckResult> {
   const start = performance.now();
   let url = new URL(cfg.url);
   let firstCert: number | null = null;
   try {
     let res: Resp;
     for (let hop = 0; ; hop++) {
-      res = await request(url, cfg, timeoutMs);
+      res = await request(url, cfg, timeoutMs, egress);
       if (firstCert === null && res.certValidTo) firstCert = res.certValidTo;
       if (res.status >= 300 && res.status < 400 && res.location && hop < MAX_REDIRECTS && !statusMatcher(cfg.expectedStatus)(res.status)) {
         url = new URL(res.location, url);

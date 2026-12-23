@@ -1,11 +1,5 @@
 import type { NextConfig } from 'next';
-
-const securityHeaders = [
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Referrer-Policy', value: 'same-origin' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-];
+import { API_CSP, SECURITY_HEADERS } from './src/lib/csp';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -16,7 +10,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['better-sqlite3', 'dockerode', 'docker-modem', 'ssh2', 'cpu-features', 'systeminformation'],
   outputFileTracingIncludes: { '/*': ['./drizzle/**/*'] },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    // The file route sets its own (it frames PDFs same-origin and sandboxes user files).
+    return [
+      { source: '/((?!api/files/raw).*)', headers: [...SECURITY_HEADERS] },
+      { source: '/api/((?!files/raw).*)', headers: [{ key: 'Content-Security-Policy', value: API_CSP }] },
+    ];
   },
 };
 

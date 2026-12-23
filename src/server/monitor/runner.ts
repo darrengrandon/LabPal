@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { DB } from '@/server/db';
 import { channels, heartbeats, incidents, maintenance, monitorChannels, monitors, type Monitor } from '@/server/db/schema';
 import { logEvent } from '@/server/events';
+import { getSetting } from '@/server/db/settings';
 import { sendAlert, type AlertMessage } from '@/server/notify/dispatch';
 import type { ChannelType } from '@/lib/schemas';
 import { describeTarget, runCheck, type CheckResult } from './checks';
@@ -33,7 +34,7 @@ export async function notifyMonitor(db: DB, monitorId: number, msg: AlertMessage
     .all();
   await Promise.all(
     rows.map(async ({ c }) => {
-      const r = await sendAlert({ type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, msg, fetchImpl);
+      const r = await sendAlert({ type: c.type as ChannelType, config: JSON.parse(c.config), name: c.name }, msg, fetchImpl, undefined, { allowLinkLocal: getSetting(db, 'allowLinkLocal') });
       logEvent(db, r.ok ? 'info' : 'error', 'alert', r.ok ? `Alert sent to ${c.name} (${msg.kind}: ${msg.monitorName})` : `Alert to ${c.name} failed: ${r.error}`);
     }),
   );
@@ -47,7 +48,7 @@ export async function runMonitor(db: DB, m: Monitor, deps: RunDeps = {}) {
     ? await deps.check(m)
     : m.sim
       ? simulateCheck(m.sim, now())
-      : await runCheck(m.type, cfg, m.timeoutMs);
+      : await runCheck(m.type, cfg, m.timeoutMs, { allowLinkLocal: getSetting(db, 'allowLinkLocal') });
 
   const ts = now();
   const windows = db

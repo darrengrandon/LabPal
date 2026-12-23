@@ -1,4 +1,5 @@
 import 'server-only';
+import { dockerTarget } from './docker/target';
 import path from 'node:path';
 
 /** Environment, read lazily so tests can override process.env. */
@@ -17,7 +18,7 @@ export function env() {
     agentServer: process.env.LABPAL_SERVER || '',
     agentToken: process.env.LABPAL_TOKEN || '',
     agentInterval: Math.max(5, Number(process.env.AGENT_INTERVAL || 15)),
-    dockerSocket: process.env.DOCKER_SOCKET || '/var/run/docker.sock',
+    dockerTarget: dockerTarget(process.env),
     disableBackground: flag(process.env.LABPAL_NO_BACKGROUND),
     /** Reverse proxies in front of LabPal whose X-Forwarded-For entries are trusted (0 = none). */
     trustProxy: Math.max(0, Math.min(5, Math.floor(Number(process.env.TRUST_PROXY || 0)) || 0)),

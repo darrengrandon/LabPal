@@ -1,4 +1,5 @@
 import 'server-only';
+import { assertAllowedHost, type Egress } from '../net/egress';
 import { channelConfigs, type ChannelType } from '@/lib/schemas';
 
 export type AlertKind = 'down' | 'up' | 'test';
@@ -74,10 +75,12 @@ export function buildRequest(ch: ChannelLike, m: AlertMessage): { url: string; i
 
 export type SendResult = { ok: boolean; status: number | null; error?: string };
 
-export async function sendAlert(ch: ChannelLike, m: AlertMessage, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000): Promise<SendResult> {
+export async function sendAlert(ch: ChannelLike, m: AlertMessage, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000, egress: Egress = { allowLinkLocal: false }): Promise<SendResult> {
   try {
     const { url, init } = buildRequest(ch, m);
-    const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    await assertAllowedHost(new URL(url).hostname, egress.allowLinkLocal);
+    // Alert endpoints do not redirect; following one could lead anywhere.
+    const res = await fetchImpl(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return { ok: false, status: res.status, error: `HTTP ${res.status}` };
     return { ok: true, status: res.status };
   } catch (e) {

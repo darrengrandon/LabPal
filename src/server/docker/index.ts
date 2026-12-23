@@ -11,7 +11,7 @@ const g = globalThis as unknown as { __labpalDocker?: DockerProvider };
 export function getDocker(): DockerProvider {
   if (!g.__labpalDocker) {
     const e = env();
-    g.__labpalDocker = e.demo ? new DemoDocker() : new RealDocker(e.dockerSocket);
+    g.__labpalDocker = e.demo ? new DemoDocker() : new RealDocker(e.dockerTarget);
   }
   return g.__labpalDocker;
 }

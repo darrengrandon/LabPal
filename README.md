@@ -66,6 +66,7 @@ docker run -d --name labpal-agent --restart unless-stopped \
 | `AGENT_INTERVAL` | `15` | Agent report interval, seconds |
 | `TRUST_PROXY` | `0` | Reverse proxies in front of LabPal, so rate limits see real client addresses (see SECURITY.md) |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Docker API socket |
+| `DOCKER_HOST` | unset | `tcp://host:port` or `unix:///path`; overrides `DOCKER_SOCKET` (used by `deploy/socket-proxy.yml`) |
 | `PORT` | `3000` | HTTP port |
 
 ## Develop

@@ -8,7 +8,7 @@ import { BackupSection } from './BackupSection';
 import { RackSlots } from './RackEditor';
 import { IconCopy, IconLogout, IconPlus, IconRack, IconRefresh, IconTrash } from '../icons';
 
-type Settings = { dockerActions: boolean; statusTitle: string; statusDescription: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
+type Settings = { dockerActions: boolean; allowLinkLocal: boolean; statusTitle: string; statusDescription: string; ingestToken: string; storageRoot: string; dataDir: string; demo: boolean };
 
 export function SettingsView() {
   const s = usePoll<Settings>('/api/settings', 60_000);
@@ -225,6 +225,7 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
   const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
   // Optimistic checkbox state while the PATCH is in flight.
   const [actions, setActions] = useState<boolean | null>(null);
+  const [linkLocal, setLinkLocal] = useState<boolean | null>(null);
   const save = async (body: Partial<Settings>, text: string) => {
     try {
       await apiFetch('/api/settings', { method: 'PATCH', json: body });
@@ -256,6 +257,23 @@ function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<vo
           <span>
             Allow container start, stop, restart and prune
             <span className="hint block">Off by default. Anyone signed in to LabPal can then control containers on this host.</span>
+          </span>
+        </label>
+        <label className="check items-start">
+          <input
+            type="checkbox"
+            checked={linkLocal ?? s.allowLinkLocal}
+            onChange={async (e) => {
+              const on = e.target.checked;
+              setLinkLocal(on);
+              await save({ allowLinkLocal: on }, on ? 'Link-local targets allowed.' : 'Link-local targets blocked.');
+              setLinkLocal(null);
+            }}
+            className="check-top"
+          />
+          <span>
+            Allow checks and alerts to reach link-local addresses
+            <span className="hint block">Off by default. 169.254.x.x and fe80:: include cloud metadata services, which hand out credentials on cloud hosts. LAN, loopback and Tailscale addresses are always allowed.</span>
           </span>
         </label>
         <form

@@ -7,7 +7,15 @@ Please do not open a public issue. Include steps to reproduce and the affected v
 ## Threat model in short
 - **The Docker socket is root on the host.** Anyone who can call the Docker API can take over the
   machine. LabPal mounts it to read container state; start/stop/restart/prune stay disabled until
-  an admin turns them on in Settings. If you do not need Docker features, remove the mount.
+  an admin turns them on in Settings. If you do not need Docker features, remove the mount. For
+  narrower access, `deploy/socket-proxy.yml` puts a read-only socket proxy in front (LabPal then
+  uses `DOCKER_HOST=tcp://socket-proxy:2375` and never sees the socket); it needs Docker
+  Compose 2.24 or later.
+- **Container hardening** (`docker-compose.yml`): runs as the unprivileged `labpal` user with
+  every Linux capability dropped, `no-new-privileges`, a read-only root filesystem (only the
+  `/data` volume and tmpfs `/tmp` are writable) and a process limit. Ping monitors use
+  unprivileged ICMP sockets (`net.ipv4.ping_group_range`) instead of `NET_RAW`. The Node base
+  image and the optional Tailscale and socket-proxy images are pinned by digest.
 - **One admin account.** Password hashed with scrypt; sessions are signed, HTTP-only, SameSite
   cookies. Non-GET API calls must come from the same origin: a cross-site or same-site
   `Sec-Fetch-Site`, or a foreign `Origin`, is refused before anything else runs.
@@ -30,8 +38,22 @@ Please do not open a public issue. Include steps to reproduce and the affected v
   and uploads complete atomically without overwriting through links. Limit: someone with shell
   access to the storage folder could still swap a parent folder for a link between the check
   and the open; LabPal itself never creates links.
-- **Checks** run `ping` without a shell after strict host validation. HTTP checks can reach any
-  address the server can, by design: only admins can create monitors.
+- **Checks** run `ping` without a shell after strict host validation. HTTP and TCP checks and
+  alert channels reach LAN, loopback, Tailscale and internet addresses, by design: only admins
+  create them. **Link-local addresses** (169.254.0.0/16, fe80::/10, including the cloud metadata
+  service at 169.254.169.254, which hands out credentials on cloud hosts) are refused unless
+  Settings allows them. The check runs on every resolved address at connect time and on every
+  redirect hop, so DNS that changes after a monitor is saved cannot slip past it. Alert requests
+  do not follow redirects.
+- **Response headers.** Pages get a Content Security Policy with a fresh nonce per request
+  (`script-src 'nonce-…' 'strict-dynamic'`, no inline or eval script, `object-src 'none'`,
+  `base-uri 'none'`, `frame-ancestors 'none'`); APIs get `default-src 'none'`. Everything gets
+  `nosniff`, `X-Frame-Options: DENY` (the file route allows same-origin framing for PDF
+  previews), `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin` and a
+  Permissions-Policy that turns off camera, microphone, location, payment, USB and serial.
+  Styles allow inline (React style attributes cannot carry a nonce). There is no HSTS or
+  `upgrade-insecure-requests`, because LabPal is usually reached over plain http on a LAN; your
+  HTTPS proxy should add HSTS.
 - **Public surface:** `/status`, its RSS feed `/status/rss.xml` and the SVG badges
   `/api/badge/<id>` (monitors you mark public; unknown and private ids look the same),
   `/api/health`, login, first-run setup. `tests/routes.test.ts` fails if a handler becomes

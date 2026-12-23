@@ -1,0 +1,41 @@
+# Docker access through a socket proxy: LabPal no longer sees the raw socket, only the
+# container endpoints allowed below.
+#   docker compose -f docker-compose.yml -f deploy/socket-proxy.yml up -d
+# Read-only by default: monitors, the container list, stats and logs work; start, stop, restart
+# and prune are refused by the proxy even if enabled in LabPal's Settings. To allow them, set
+# POST, ALLOW_START, ALLOW_STOP and ALLOW_RESTARTS to 1 below.
+services:
+  labpal:
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+    # Replaces the base file's volume list, dropping the raw socket mount.
+    volumes: !reset
+      - labpal-data:/data
+    group_add: !reset []
+    depends_on:
+      - socket-proxy
+
+  socket-proxy:
+    image: linuxserver/socket-proxy:3.4.10@sha256:3089d0e7650e5dc15c1188c4a76424c6b940a99d3023cc1454c975d329e7cccd
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      PING: 1
+      VERSION: 1
+      INFO: 0
+      IMAGES: 0
+      NETWORKS: 0
+      VOLUMES: 0
+      EXEC: 0
+      POST: 0
+      ALLOW_START: 0
+      ALLOW_STOP: 0
+      ALLOW_RESTARTS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # No ports: reachable only from LabPal on the compose network.
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true

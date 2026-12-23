@@ -2,11 +2,17 @@ import 'server-only';
 import net from 'node:net';
 import type { TcpConfig } from '@/lib/schemas';
 import type { CheckResult } from './types';
+import { assertAllowedIp, guardedLookup, type Egress } from '../../net/egress';
 
-export function checkTcp(cfg: TcpConfig, timeoutMs: number): Promise<CheckResult> {
+export function checkTcp(cfg: TcpConfig, timeoutMs: number, egress: Egress = { allowLinkLocal: false }): Promise<CheckResult> {
   return new Promise((resolve) => {
     const start = performance.now();
-    const sock = net.connect({ host: cfg.host, port: cfg.port });
+    try {
+      assertAllowedIp(cfg.host, egress.allowLinkLocal);
+    } catch (e) {
+      return resolve({ ok: false, latencyMs: null, message: (e as Error).message });
+    }
+    const sock = net.connect({ host: cfg.host, port: cfg.port, lookup: guardedLookup(egress.allowLinkLocal) as never });
     const done = (r: CheckResult) => {
       sock.destroy();
       resolve(r);

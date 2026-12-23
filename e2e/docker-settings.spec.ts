@@ -113,3 +113,21 @@ test('settings: rack, host fields, title and agent token', async ({ page, contex
   await page.getByRole('button', { name: 'Save title' }).click();
   await expect(page.getByText('Status page title saved.')).toBeVisible();
 });
+
+test('link-local targets: off by default, toggled from Settings, recorded in the event log', async ({ page, request }, info) => {
+  await page.goto('/settings');
+  const toggle = page.getByRole('checkbox', { name: /Allow checks and alerts to reach link-local addresses/ });
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/169\.254\.x\.x and fe80:: include cloud metadata services/)).toBeVisible();
+  test.skip(info.project.name !== 'desktop', 'mutates shared settings');
+  await toggle.check();
+  await expect(page.getByText('Link-local targets allowed.')).toBeVisible();
+  try {
+    expect(((await (await request.get('/api/settings')).json()) as { allowLinkLocal: boolean }).allowLinkLocal).toBe(true);
+    const ev = (await (await request.get('/api/events?source=system&limit=5')).json()) as { events: { message: string }[] };
+    expect(ev.events[0]?.message).toBe('Link-local targets allowed for checks and alerts');
+  } finally {
+    await toggle.uncheck();
+    await expect(page.getByText('Link-local targets blocked.')).toBeVisible();
+  }
+});

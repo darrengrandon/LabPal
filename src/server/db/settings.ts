@@ -12,6 +12,8 @@ export type SettingsMap = {
   dockerActions: boolean;
   statusTitle: string;
   statusDescription: string;
+  /** Let checks and alerts reach link-local addresses (cloud metadata). Off by default. */
+  allowLinkLocal: boolean;
   demoSeeded: boolean;
 };
 
@@ -23,6 +25,7 @@ const defaults: SettingsMap = {
   dockerActions: false,
   statusTitle: 'Service status',
   statusDescription: '',
+  allowLinkLocal: false,
   demoSeeded: false,
 };
 

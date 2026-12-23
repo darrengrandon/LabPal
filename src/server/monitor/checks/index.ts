@@ -7,17 +7,18 @@ import { checkHttp } from './http';
 import { checkPing } from './ping';
 import { checkTcp } from './tcp';
 import type { CheckResult } from './types';
+import type { Egress } from '../../net/egress';
 
 export type { CheckResult };
 
 /** Runs one check by type. Config is re-validated with zod before use. */
-export async function runCheck(type: MonitorType, rawConfig: unknown, timeoutMs: number): Promise<CheckResult> {
+export async function runCheck(type: MonitorType, rawConfig: unknown, timeoutMs: number, egress: Egress = { allowLinkLocal: false }): Promise<CheckResult> {
   try {
     switch (type) {
       case 'http':
-        return await checkHttp(httpConfig.parse(rawConfig), timeoutMs);
+        return await checkHttp(httpConfig.parse(rawConfig), timeoutMs, Date.now, egress);
       case 'tcp':
-        return await checkTcp(tcpConfig.parse(rawConfig), timeoutMs);
+        return await checkTcp(tcpConfig.parse(rawConfig), timeoutMs, egress);
       case 'ping':
         return await checkPing(pingConfig.parse(rawConfig), timeoutMs);
       case 'dns':
