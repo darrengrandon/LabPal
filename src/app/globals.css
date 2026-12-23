@@ -1002,6 +1002,13 @@ a.list-row:hover {
   .drawer[data-open='false'] {
     transform: translateY(16px);
   }
+  /* Parts list left to the viewport's default: closed on phones (see RackView partsState). */
+  .drawer[data-open='auto'] {
+    transform: translateY(16px);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
 }
 
 /* ---------- empty / error / skeleton ---------- */
@@ -2021,15 +2028,15 @@ details > summary:hover {
 
 /* Desktop: while the parts list is open the model gets the space beside it, not behind it. */
 @media (min-width: 768px) {
-  .stage[data-inspect='parts'] .stage-canvas {
+  .stage:is([data-inspect='parts'], [data-inspect='auto']) .stage-canvas {
     right: min(400px, 100%);
   }
 
-  .stage[data-inspect='parts'] .card-grid {
+  .stage:is([data-inspect='parts'], [data-inspect='auto']) .card-grid {
     padding-right: calc(min(400px, 100%) + var(--s-4));
   }
 
-  .stage[data-inspect='parts'] .stage-bar {
+  .stage:is([data-inspect='parts'], [data-inspect='auto']) .stage-bar {
     right: calc(min(400px, 100%) + var(--s-3));
   }
 }
@@ -2071,6 +2078,11 @@ details > summary:hover {
 @media (max-width: 767px) {
   .stage[data-inspect='parts'] .sheet-back {
     display: inline-flex;
+  }
+
+  /* Room to scroll the stage up above the open parts sheet (it covers up to 70dvh). */
+  .stage[data-inspect='parts'] {
+    margin-bottom: 70dvh;
   }
 
   .stage[data-inspect='parts'] .bar-back {

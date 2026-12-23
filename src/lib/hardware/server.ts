@@ -1,5 +1,5 @@
 import type { HardwareProfile } from './registry';
-import { dimm, drive25, drive35, fan, heatsink, rj45, times } from './kit';
+import { dimm, drive25, drive35, fan, heatsink, m2, rj45, times } from './kit';
 import { Builder, box, type AssemblyModel, type Shape } from './shapes';
 
 /**
@@ -40,15 +40,14 @@ export function serverAssembly(profile: HardwareProfile): AssemblyModel {
   const bayH = form.big ? (H - 6) / form.rows : 17.5;
   const bayPitchX = bayW + (form.big ? 1.5 : 3);
   const bayStartX = -((form.perRow - 1) * bayPitchX) / 2 + (form.big ? 0 : 10);
-  const bays: Shape[] = [];
+  // Each bay is a slot: a caddy with a drive, or a blank caddy face when the host says it is empty.
   for (let r = 0; r < form.rows; r++)
     for (let i = 0; i < form.perRow; i++) {
       const x = bayStartX + i * bayPitchX;
       const y = 3 + bayH * (r + 0.5) + (form.big ? 0 : 1.5);
-      bays.push(...(form.big ? drive35([x, y, front], bayW, bayH - 1) : drive25([x, y, front], bayW, bayH - 0.5)));
-      b.led([x + bayW / 2 - 6, y + bayH / 2 - 3.5, front + 0.3], 'bays', 'activity');
+      const shapes = form.big ? drive35([x, y, front], bayW, bayH - 1) : drive25([x, y, front], bayW, bayH - 0.5);
+      b.slot(form.big ? '35' : '25', 'bays', shapes, [shapes[0]!], [x + bayW / 2 - 6, y + bayH / 2 - 3.5, front + 0.3]);
     }
-  b.part('bays', bays);
   const backplaneZ = front - cageDepth - 2;
   b.part(null, box([0, H / 2, backplaneZ], [W - 6, H - 6, 2], 'pcb'));
 
@@ -124,5 +123,8 @@ export function serverAssembly(profile: HardwareProfile): AssemblyModel {
   if (has('idrac')) {
     b.part('idrac', box([nicX, top + 1, rear + 170], [14, 1.4, 14], 'package'), rj45([leftEdge + 4 + 8, top + 8, rear], -1));
   }
+  // Optional M.2 boot card (BOSS-style) flat on the board between the CPUs' DIMMs and the rear I/O.
+  const bootZ = Math.max(rear + 215, cpuZ - dimmLen / 2 - 75);
+  for (const dz of [-14, 14]) b.optionalSlot('m2', m2([0, top + 6.6, bootZ + dz]), 'boot', [box([0, top + 5.8, bootZ], [96, 1.6, 58], 'pcb'), ...[-40, 40].map((dx) => box([dx, top + 2.5, bootZ], [5, 5, 5], 'metalDark'))]);
   return b.build();
 }

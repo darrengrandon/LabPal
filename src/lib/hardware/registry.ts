@@ -15,6 +15,8 @@ export type PartDef = {
   /** Stable id used for picking, the parts list and deep links, e.g. "soc". */
   id: string;
   kind: PartKind;
+  /** Tells otherwise identical parts apart in lists, e.g. a drive's device name. */
+  sub?: string;
   label: string;
   /** Published specs: [label, value]. */
   specs: [string, string][];

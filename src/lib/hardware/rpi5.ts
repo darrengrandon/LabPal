@@ -1,4 +1,5 @@
 import { Builder, box, cyl, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
+import { m2 } from './kit';
 
 /**
  * Raspberry Pi 5, from the published mechanical drawing. Board coordinates are millimetres from
@@ -97,11 +98,32 @@ export function rpi5Assembly(): AssemblyModel {
   b.part('pcie', part(2.8, 28, 4.6, 13.5, 1.2, 'plasticLight'), part(3.4, 28, 1.6, 12.8, 0.5, 'plastic', 1.2));
   b.part('gpio', gpioHeader());
   b.part('fan', part(64, 51.6, 5.6, 3.1, 4.2, 'plasticLight'));
-  b.part('sd', box(at(6.5, 28, -PCB - 0.7), [15, 1.4, 12], 'metal'), box(at(-1.2, 28, -PCB - 0.7), [2.5, 1.0, 11], 'plastic'));
+  b.part('sd', box(at(6.5, 28, -PCB - 0.7), [15, 1.4, 12], 'metal'));
+  // The card's visible tail; an empty slot shows only the socket.
+  b.slot('sd', 'sd', [box(at(-1.8, 28, -PCB - 0.7), [1.6, 1.0, 11], 'plastic')]);
+  nvmeBase(b);
 
   // Activity (green) and power (red on a real board; status-coloured here) LEDs by the SD edge.
   b.led(at(1.6, 39, 0.4), 'pmic', 'power').led(at(1.6, 41.6, 0.4), 'sd', 'activity');
   // Link / activity LEDs on the Ethernet jack face.
   b.led([L / 2 + 2.6, TOP + 11.6, W / 2 - 4.6], 'eth', 'link').led([L / 2 + 2.6, TOP + 11.6, W / 2 - 15.8], 'eth', 'activity');
   return b.build();
+}
+
+/**
+ * Optional NVMe base under the board (Pimoroni NVMe Base style): an 85 × 56 carrier on its own
+ * standoffs with an M.2 2280 socket, joined to the PCIe connector by a flat cable round the left
+ * edge. Drawn only when the host reports an NVMe drive; the Pi then sits 12 mm higher.
+ */
+const BASE_LIFT = 12;
+function nvmeBase(b: Builder) {
+  const pcbY = STANDOFF + PCB / 2;
+  const carrier: Shape[] = [
+    box([0, pcbY, 0], [L, PCB, W], 'pcb'),
+    ...HOLES.flatMap(([x, y]) => [cyl([x - L / 2, STANDOFF / 2, W / 2 - y], 2.5, STANDOFF, 'gold'), cyl([x - L / 2, TOP + (BASE_LIFT - TOP) / 2, W / 2 - y], 2.5, BASE_LIFT - TOP, 'gold')]),
+    box([-L / 2 - 3.5, TOP + (BASE_LIFT + PCB + 1.4) / 2, 0], [0.3, BASE_LIFT + PCB + 1.4, 12], 'cable'),
+    box([-L / 2 - 0.5, BASE_LIFT + TOP + 1.9, 0], [6, 0.3, 12], 'cable'),
+    box([-L / 2 - 2.0, TOP + 0.15, 0], [3, 0.3, 12], 'cable'),
+  ];
+  b.optionalSlot('m2', m2([4, TOP, 0]), 'nvme-base', carrier, BASE_LIFT);
 }

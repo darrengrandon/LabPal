@@ -96,7 +96,7 @@ Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs 
       (Docker, media, backups, OS, File hub); cached. Tests.
 - [x] 44. S.M.A.R.T.: optional `smartctl` via `execFile` (validated device path, timeout); shows
       "S.M.A.R.T. unavailable" when missing or not permitted. Tests with a mocked runner.
-- [ ] 45. 3D drive models (M.2 NVMe, 2.5″ SATA SSD, 3.5″ HDD in caddy with LED, microSD) in the
+- [x] 45. 3D drive models (M.2 NVMe, 2.5″ SATA SSD, 3.5″ HDD in caddy with LED, microSD) in the
       Inspector; clickable bays + Parts list entries; Storage panel (model, brand, interface,
       serial masked with reveal, capacity, temp/health, used/free bar, mounts, breakdown, "Open
       in Files" when under STORAGE_ROOT). E2E + axe desktop + mobile.

@@ -36,8 +36,26 @@ export type Shape =
 
 export type AssemblyPart = { id: string | null; shapes: Shape[] };
 
+/** Drive form factors a slot takes. */
+export type DriveForm = 'm2' | '25' | '35' | 'sd';
+
+/**
+ * A place a drive goes. `entry` indexes `parts`: that entry holds the drive's shapes and becomes
+ * the drive's own part when a reported drive is fitted; `blank` replaces it when the host reports
+ * its drives and this slot is empty. `led` is the slot's activity LED, if any.
+ */
+export type DriveSlot = { form: DriveForm; entry: number; blank: Shape[]; led?: V3 };
+
+/**
+ * A slot that only exists when used, e.g. an NVMe base under a Pi. Slots sharing `carrier` share
+ * one carrier (drawn once, as structure). `lift` raises everything else (the board sits on it).
+ */
+export type OptionalSlot = { form: DriveForm; shapes: Shape[]; carrier: string; lift?: number };
+
 export type AssemblyModel = {
   parts: AssemblyPart[];
+  slots?: DriveSlot[];
+  optional?: { slots: OptionalSlot[]; carriers: Record<string, Shape[]> };
   /** Status LEDs drawn unlit: position and which part's state they show. */
   leds: { p: V3; part: string; role: 'power' | 'activity' | 'link' | 'status' }[];
   /** Direction from the model towards the default camera; defaults to a front-right three-quarter view. */
@@ -99,6 +117,22 @@ export class Builder {
     this.leds.push({ p, part, role });
     return this;
   }
+  slots: DriveSlot[] = [];
+  optional: OptionalSlot[] = [];
+  carriers: Record<string, Shape[]> = {};
+  /** A drive bay / socket: its shapes are part `id` until a reported drive is fitted into it. */
+  slot(form: DriveForm, id: string, shapes: Shape[], blank: Shape[] = [], led?: V3) {
+    this.slots.push({ form, entry: this.parts.length, blank, ...(led ? { led } : {}) });
+    this.parts.push({ id, shapes });
+    if (led) this.led(led, id, 'activity');
+    return this;
+  }
+  /** A slot drawn only when a drive needs it, on a carrier drawn once (see `OptionalSlot`). */
+  optionalSlot(form: DriveForm, shapes: Shape[], carrier: string, carrierShapes: Shape[], lift?: number) {
+    this.optional.push({ form, shapes, carrier, ...(lift ? { lift } : {}) });
+    this.carriers[carrier] ??= carrierShapes;
+    return this;
+  }
   view?: V3;
   /** Look in from this direction by default (e.g. through an open side panel). */
   viewFrom(v: V3) {
@@ -106,7 +140,13 @@ export class Builder {
     return this;
   }
   build(): AssemblyModel {
-    return { parts: this.parts, leds: this.leds, ...(this.view ? { view: this.view } : {}) };
+    return {
+      parts: this.parts,
+      leds: this.leds,
+      ...(this.view ? { view: this.view } : {}),
+      ...(this.slots.length ? { slots: this.slots } : {}),
+      ...(this.optional.length ? { optional: { slots: this.optional, carriers: this.carriers } } : {}),
+    };
   }
 }
 
@@ -120,3 +160,6 @@ export function grid(make: (x: number, z: number, i: number, j: number) => Shape
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) out.push(make(i * dx, j * dz, i, j));
   return out;
 }
+
+/** The same shape moved up by dy. */
+export const raised = (s: Shape, dy: number): Shape => ({ ...s, p: [s.p[0], s.p[1] + dy, s.p[2]] });

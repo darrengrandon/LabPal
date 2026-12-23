@@ -89,7 +89,7 @@ export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
   const sticks = count('ram', 2);
   if (has('ram')) b.part('ram', times(sticks, (i) => sodimm([48, top + i * 6, 46])));
   const nvmeId = has('nvme') ? 'nvme' : null;
-  if (nvmeId) b.part(nvmeId, m2([-35, top, 50]));
+  if (nvmeId) b.slot('m2', nvmeId, m2([-35, top, 50]));
   if (has('nic')) {
     b.part('nic', rj45([45, top + 9, rear], -1), box([45, top + 0.6, rear + 34], [8, 1.2, 8], 'package'));
     b.led([51, top + 14.5, rear - 0.3], 'nic', 'link');
@@ -123,13 +123,11 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
   // Bays: vertical 3.5″ drives in trays (26.1 wide × 101.6 tall × 147 deep), backplane behind.
   const bays = count('bays', 4);
   const bayX = (i: number) => -W / 2 + 46 + i * 39;
-  const drives: Shape[] = [];
   for (let i = 0; i < bays; i++) {
     const x = bayX(i);
-    drives.push(box([x, H / 2, front - 3], [37, H - 26, 6], 'plastic'), box([x, H / 2 + 20, front - 0.05], [26, 30, 0.1], 'slot'), box([x, H / 2, front - 6 - 75], [26.1, 101.6, 147], 'metal'), box([x + 13.1, H / 2, front - 6 - 75], [0.4, 80, 120], 'label'));
-    b.led([x, 24, front + 0.3], 'bays', 'activity');
+    const tray = [box([x, H / 2, front - 3], [37, H - 26, 6], 'plastic'), box([x, H / 2 + 20, front - 0.05], [26, 30, 0.1], 'slot')];
+    b.slot('35', 'bays', [...tray, box([x, H / 2, front - 6 - 75], [26.1, 101.6, 147], 'metal'), box([x + 13.1, H / 2, front - 6 - 75], [0.4, 80, 120], 'label')], tray, [x, 24, front + 0.3]);
   }
-  b.part('bays', drives);
   const backplaneZ = front - 6 - 152;
   b.part(null, box([0, H / 2, backplaneZ], [W - 8, H - 30, 2], 'pcb'));
   // Mainboard flat along the floor between the backplane and the rear panel.
@@ -191,14 +189,11 @@ export function towerAssembly(profile: HardwareProfile): AssemblyModel {
   if (has('bays')) {
     const n = count('bays', 2);
     // Front-loading 3.5″ bays below the shroud line, drives flat.
-    b.part(
-      'bays',
-      times(n, (i) => {
-        const y = 22 + i * 34;
-        return [box([0, y, front - 4], [110, 30, 4], 'plastic'), box([0, y, front - 4 - 77], [101.6, 26.1, 147], 'metal')];
-      }),
-    );
-    for (let i = 0; i < n; i++) b.led([45, 30 + i * 34, front + 0.2], 'bays', 'activity');
+    for (let i = 0; i < n; i++) {
+      const y = 22 + i * 34;
+      const tray = box([0, y, front - 4], [110, 30, 4], 'plastic');
+      b.slot('35', 'bays', [tray, box([0, y, front - 4 - 77], [101.6, 26.1, 147], 'metal')], [tray], [45, 30 + i * 34, front + 0.2]);
+    }
   }
   if (has('nic')) {
     b.part('nic', rj45([boardX + 12, H - 90, rear], -1));
@@ -236,6 +231,7 @@ export function boardAssembly(profile: HardwareProfile): AssemblyModel {
   if (has('power')) b.part('power', on(11.2, 2.75, 9, 7.5, 3.3, 'metal'));
   b.part('gpio', on(32.5, 52.5, 50.8, 5.08, 2.5, 'plastic'), ...times(20, (i) => [51.23, 53.77].map((y) => on(32.5 - 24.13 + i * 2.54, y, 0.64, 0.64, 8.5, 'gold'))));
   b.part('sd', box(at(6.5, 28, -2.3), [15, 1.4, 12], 'metal'));
+  b.slot('sd', 'sd', [box(at(-1.8, 28, -2.3), [1.6, 1.0, 11], 'plastic')]);
   b.led(at(1.6, 40, 0.4), 'soc', 'power').led(at(1.6, 42.6, 0.4), 'sd', 'activity');
   return b.build();
 }

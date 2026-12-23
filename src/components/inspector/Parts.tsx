@@ -3,7 +3,10 @@ import { useEffect, useRef } from 'react';
 import type { HostView } from '@/lib/types';
 import type { PartDef, PartKind, ResolvedProfile } from '@/lib/hardware/registry';
 import { archetypeInfo } from '@/lib/types';
+import type { StorageReport } from '@/lib/hardware/storage';
+import { isDrivePart } from '@/lib/hardware/drives';
 import { IconBack, IconClose } from '../icons';
+import { DrivePanel } from './DrivePanel';
 
 const KIND_LABEL: Record<PartKind, string> = {
   cpu: 'Processor',
@@ -106,7 +109,10 @@ export function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; sel
           <button type="button" className="list-row" aria-pressed={selected === p.id} onClick={() => onSelect(p.id)}>
             <span className="stack-sm gap-0 min-0 grow">
               <span className="truncate">{p.label}</span>
-              <span className="xsmall muted">{kindLabel(p.kind)}</span>
+              <span className="xsmall muted">
+                {kindLabel(p.kind)}
+                {p.sub ? <span className="mono"> · {p.sub}</span> : null}
+              </span>
             </span>
             {p.count && p.count > 1 ? <span className="xsmall muted num">×{p.count}</span> : null}
           </button>
@@ -117,14 +123,15 @@ export function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; sel
 }
 
 /** Drawer shown while inspecting: what was matched, the selected part, then every part. */
-export function PartsDrawer({ host, resolved, open, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; open: boolean; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
-  const part = resolved.profile.parts.find((p) => p.id === selected) ?? null;
+export function PartsDrawer({ host, resolved, parts, storage, open, state, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport; open: boolean; state: 'auto' | 'open' | 'closed'; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
+  const part = parts.find((p) => p.id === selected) ?? null;
+  const drive = part && isDrivePart(part.id) ? storage?.drives.find((d) => `drive:${d.name}` === part.id) : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) scrollRef.current?.scrollTo({ top: 0 });
   }, [selected]);
   return (
-    <aside id="parts-drawer" className="drawer" data-open={open} aria-label={`${host.name} parts`} aria-hidden={!open} inert={!open}>
+    <aside id="parts-drawer" className="drawer" data-open={state === 'auto' ? 'auto' : String(open)} aria-label={`${host.name} parts`} aria-hidden={!open} inert={!open}>
       <div className="panel-head" style={{ minHeight: 56 }}>
         {/* Phones: the sheet can cover the stage bar, so it carries its own way back (CSS shows one at a time). */}
         <button type="button" className="btn btn-ghost btn-icon sheet-back" onClick={onBack} aria-label="Back to rack">
@@ -142,8 +149,8 @@ export function PartsDrawer({ host, resolved, open, selected, onSelect, onClose,
         </button>
       </div>
       <div ref={scrollRef} className="drawer-scroll" tabIndex={0} aria-label="Parts and details">
-        {part ? <PartDetails part={part} live={live?.(part)} /> : <p className="small muted">Select a part in the model or in the list.</p>}
-        <PartsList parts={resolved.profile.parts} selected={selected} onSelect={onSelect} />
+        {drive && storage ? <DrivePanel key={drive.name} drive={drive} storage={storage} /> : part ? <PartDetails part={part} live={live?.(part)} /> : <p className="small muted">Select a part in the model or in the list.</p>}
+        <PartsList parts={parts} selected={selected} onSelect={onSelect} />
       </div>
     </aside>
   );
@@ -156,7 +163,10 @@ export function PartsGrid({ parts, selected, onSelect }: { parts: PartDef[]; sel
       {parts.map((p) => (
         <div role="listitem" key={p.id}>
           <button type="button" className="hw-card w-full" aria-pressed={selected === p.id} onClick={() => onSelect(p.id)}>
-            <span className="xsmall muted">{kindLabel(p.kind)}</span>
+            <span className="xsmall muted">
+              {kindLabel(p.kind)}
+              {p.sub ? <span className="mono"> · {p.sub}</span> : null}
+            </span>
             <strong className="truncate">
               {p.label}
               {p.count && p.count > 1 ? <span className="muted num"> ×{p.count}</span> : null}

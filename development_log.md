@@ -461,3 +461,43 @@ Notes / limits:
   paths (traversal, options, shell metacharacters, NUL), missing tool, permission, non-JSON,
   real runner with a missing binary.
 - Verification: lint ok, typecheck ok, vitest ok, build ok, Playwright 102 passed / 8 skipped.
+
+## 2026-12-23 · M18 Drives in the Inspector + Storage panel (task 45)
+- Assemblies declare drive slots (`Builder.slot`): every server / NAS / tower bay, the mini PC's
+  M.2 socket, both Pis' microSD slot. Optional slots exist only when used: a Pimoroni-style
+  NVMe base under the Pi 5 (the board then sits 12 mm higher on spacers, with the flat cable
+  round the left edge) and a BOSS-style two-M.2 boot card in rack servers.
+- `src/lib/hardware/drives.ts` (pure): `fitDrives` puts reported drives into slots by form
+  factor (NVMe → M.2, then U.2 2.5″; SSD → 2.5″, then 3.5″; HDD → 3.5″, then 2.5″; SD → card
+  slot; USB / eMMC / overflow → listed only). Filled slots become `drive:<name>` parts with their
+  own LED; empty bays draw a blank caddy with no LED. Cached per drive set so polls keep the
+  scene's identity (no instanced-mesh rebuild every 5 s).
+- Storage panel (`DrivePanel`): model, kind, device, brand, interface, decimal capacity; serial
+  masked to the last four (length hidden) with a Show / Hide toggle (`aria-pressed`); health
+  (S.M.A.R.T. passed / failing / unavailable + reason, temperature, power-on time, cycles, NVMe
+  wear / spare, ATA sector counters); space per mount (own partitions and RAID arrays, meter);
+  partitions table; "What fills <mount>" with "at least" on partial totals and the skip
+  reason for pseudo / network mounts; "Open in Files" when the File hub's root is on one of the
+  drive's mounts (longest mount wins, `/volume10` is not under `/volume1`).
+- Drive LEDs: activity like bays; a drive whose S.M.A.R.T. says failing shows the warn state.
+- Parts list: profile parts first (a full bay row keeps "Drive bays" and its specs), then one
+  entry per drive with its device name as a subtitle (`PartDef.sub`) so identical drives can
+  be told apart; the 2D card grid shows them too.
+- Bugs found on the way, each with a test first:
+  - Phones, deep link `/?device=x&inspect=1`: the parts sheet was visible for 120–420 ms, then slid
+    away. On the first render the phone check still reports "not a phone" (`useIsPhone`
+    server snapshot). The default is now `data-open="auto"`, resolved by CSS media queries, so the
+    first paint is right on both. Test: frame-by-frame visibility trace, never `visible`.
+  - Phones: content behind the open parts sheet (70dvh) could not be scrolled above it; the
+    stage now has that much room below while the sheet is open. Surfaced when the extra drive
+    cards made the existing 2D test click a card under the sheet.
+  - An earlier draft removed "Drive bays" from the list when all bays were full, losing its
+    specs; the existing deep-link test caught it. Restored, and the code was fixed, not the test.
+- Tests: `tests/drives.test.ts` (11): NAS / Pi / server fitting, blanks, overflow, cache identity,
+  a shape-level collision check for every demo host's fitted drives, panel helpers.
+  `e2e/storage.spec.ts` (4 × 2 viewports, axe + overflow): NAS drive panel end to end incl.
+  serial reveal and the Files link, Pi microSD "S.M.A.R.T. unavailable" + NVMe, 2D cards,
+  clicking a bay in 3D. Repeat-each 3 (6 for the hover test): green.
+- Verification: lint ok, typecheck ok, vitest 252/252, build ok, Playwright 110 passed / 10
+  skipped. (One earlier "failure" of the deep-link test was a stale e2e log: `check.sh` stops at
+  the first failing step, and that run had stopped at vitest.)

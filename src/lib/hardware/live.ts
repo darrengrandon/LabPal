@@ -91,6 +91,10 @@ export function ledStates(host: HostView, linkedPorts: number) {
     if (role === 'status') return host.status === 'degraded' ? 'warn' : 'on';
     if (!t?.linkUp) return 'off';
     if (role === 'link') return part === 'ports' ? (i < linkedPorts ? 'on' : 'off') : 'on';
+    if (role === 'activity' && part.startsWith('drive:')) {
+      const d = t.storage?.drives.find((x) => `drive:${x.name}` === part);
+      return d?.smart === 'failing' ? 'warn' : traffic ? 'on' : 'off';
+    }
     if (role === 'activity') return traffic ? (part === 'bays' && host.status === 'degraded' && i === 0 ? 'warn' : 'on') : 'off';
     return 'off';
   };

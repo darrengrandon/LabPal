@@ -11,6 +11,7 @@ import { HostDrawer } from './Drawer';
 import { PartsDrawer, PartsGrid } from '../inspector/Parts';
 import { resolveProfile } from '@/lib/hardware/registry';
 import { buildAssembly } from '@/lib/hardware/assemblies';
+import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
 import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
 import { Empty, Notice, StatusLabel } from '../ui';
 import { IconBack, IconCube, IconGrid, IconList, IconRefresh } from '../icons';
@@ -96,6 +97,9 @@ export function RackView({ initial }: { initial: Data }) {
   const [partsChoice, setPartsOpen] = useState<boolean | null>(null);
   const phone = useIsPhone();
   const partsOpen = partsChoice ?? !phone;
+  // Until someone opens or closes the list, CSS decides from the viewport, so the first paint is
+  // already right on phones (JS only knows it is a phone after hydration).
+  const partsState = partsChoice === null ? 'auto' : partsChoice ? 'open' : 'closed';
   const [inspectFit, setInspectFit] = useState(0);
   const startInspect = (id: string) => {
     setSelectedId(id);
@@ -161,7 +165,11 @@ export function RackView({ initial }: { initial: Data }) {
   const selected = hosts.find((h) => h.id === selectedId) ?? null;
   const inspected = inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null;
   const resolved = inspected ? resolveProfile(inspected) : null;
-  const assembly = resolved ? buildAssembly(resolved.profile) : null;
+  const storage = inspected?.telemetry?.storage;
+  const base = resolved ? buildAssembly(resolved.profile) : null;
+  // Reported drives go into the model's bays and slots (cached per drive set, so polls keep identity).
+  const assembly = resolved && base ? (fittedAssembly(resolved.profile.id, base, storage)?.model ?? base) : null;
+  const parts = resolved ? inspectorParts(resolved.profile.parts, storage) : [];
   const counts = { up: 0, degraded: 0, down: 0 };
   for (const h of hosts) counts[h.status]++;
   const show3d = mode === '3d' && !noGl;
@@ -209,7 +217,7 @@ export function RackView({ initial }: { initial: Data }) {
             className="stage"
             data-testid="stage"
             data-mode={show3d ? '3d' : '2d'}
-            data-inspect={inspected ? (partsOpen ? 'parts' : 'model') : undefined}
+            data-inspect={inspected ? (partsState === 'auto' ? 'auto' : partsOpen ? 'parts' : 'model') : undefined}
          >
             {inspected && resolved && assembly ? (
               <>
@@ -233,7 +241,7 @@ export function RackView({ initial }: { initial: Data }) {
                     </SceneBoundary>
                   </div>
                 ) : (
-                  <PartsGrid parts={resolved.profile.parts} selected={part} onSelect={selectPart} />
+                  <PartsGrid parts={parts} selected={part} onSelect={selectPart} />
                 )}
                 <div className="stage-bar">
                   <button ref={backRef} type="button" className="btn bar-back" onClick={exitInspect}>
@@ -253,10 +261,10 @@ export function RackView({ initial }: { initial: Data }) {
                 </div>
                 {show3d ? (
                   <div className="stage-caption muted" aria-hidden="true">
-                    {(hoverPart && resolved.profile.parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
+                    {(hoverPart && parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
                   </div>
                 ) : null}
-                <PartsDrawer host={inspected} resolved={resolved} open={partsOpen} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
+                <PartsDrawer host={inspected} resolved={resolved} parts={parts} storage={storage} open={partsOpen} state={partsState} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
               </>
             ) : (
               <>

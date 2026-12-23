@@ -153,3 +153,25 @@ test('the inspector renders on demand: no frames while idle', async ({ page }, i
   await partsDrawer(page, 'pi-witness').getByRole('button', { name: /BCM2712 SoC/ }).click();
   await expect.poll(frames).toBeGreaterThan(start + 4);
 });
+
+test('deep link on a phone: the parts sheet never flashes open', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone layout');
+  // Record the sheet's visibility on every frame from the first paint.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __seen: string[] };
+    w.__seen = [];
+    const t0 = performance.now();
+    const tick = () => {
+      const d = document.getElementById('parts-drawer');
+      if (d) w.__seen.push(getComputedStyle(d).visibility);
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.goto('/?device=vault&inspect=1');
+  await expect(page.getByRole('button', { name: 'Back to rack' })).toBeVisible();
+  await page.waitForTimeout(2600);
+  const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((v) => v === 'visible')).toEqual([]);
+});
