@@ -91,7 +91,7 @@ Pure join/scan logic in `src/lib/hardware/storage.ts`; systeminformation and fs 
 - [x] 42. Drive discovery: `diskLayout()` + `blockDevices()` + `fsSize()` joined into drives →
       partitions, labels, mounts, RAID members, used/free; demo drives (Pi microSD + NVMe HAT,
       NAS 4× 3.5″ HDD, servers dual NVMe boot + bulk HDD); agents push it. Tests for the mapping.
-- [ ] 43. Read-only top-level folder scan per mount: bounded depth, entries and time; one
+- [x] 43. Read-only top-level folder scan per mount: bounded depth, entries and time; one
       filesystem; never /proc, /sys, /dev or other pseudo filesystems; no symlinks; categories
       (Docker, media, backups, OS, File hub); cached. Tests.
 - [ ] 44. S.M.A.R.T.: optional `smartctl` via `execFile` (validated device path, timeout); shows

@@ -417,3 +417,26 @@ Notes / limits:
 - Note for the security pass: the storage report raises the ingest payload size; the body cap
   must allow it (a 64-drive report is ~60 KB).
 - Verification: lint ok, typecheck ok, vitest 210/210, build ok, Playwright 102 passed / 8 skipped.
+
+## 2026-12-23 · M16 Folder scan (task 43)
+- `src/lib/hardware/scan.ts` (pure, injected fs): largest top-level folders of a mount with sizes.
+  Only `lstat` / `readdir`; symlinks never followed; one filesystem (a nested mount is not
+  entered); /proc, /sys, /dev, /run never touched, not even `lstat`; pseudo filesystems (proc,
+  sysfs, tmpfs, overlay, squashfs, …) and network shares (nfs, cifs, sshfs, …) are listed but
+  not walked. Bounded by depth (8), entries (200k) and time (8 s); every fs call races the
+  deadline, so a hung share cannot stall the server. Totals that hit a bound are `partial` and
+  shown as "at least".
+- First real run on `/` here showed `/home` (alphabetically first) eating the whole budget, so the
+  rest got nothing. Each top-level folder now gets a fair share of the remaining time and
+  entries, and lstat runs in batches of 64. Regression test: "a huge first folder does not
+  starve the others".
+- Categories: Docker, media, backups, OS, home, File hub (paths under / containing
+  STORAGE_ROOT), other.
+- `src/server/hosts/scan.ts`: background, one mount at a time, at most 8 mounts, cached 30 min;
+  telemetry never waits for it. The report carries `scans` and `filesRoot` (null on agents: the
+  File hub is on the server). This is metadata only and outside the File hub, so it does not go
+  through `jail.ts`; it never opens a file.
+- Demo: breakdowns per mount; the demo File hub is on vault (`/volume1/files`).
+- Tests: `tests/scan.test.ts` (11) with an in-memory fs that records calls.
+- Verification (run together with M17; an earlier run failed the build because I edited
+  `smart.ts` during it): lint ok, typecheck ok, vitest ok, build ok, Playwright 102 / 8 skipped.
