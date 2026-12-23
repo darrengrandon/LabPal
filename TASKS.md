@@ -79,9 +79,10 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
 - [x] 39. Live telemetry per part: CPU (model, cores, clock, load, temperature + tint), RAM (type,
       speed, used/free), NIC (link speed, IP, RX/TX, port LEDs), power/cooling when available,
       expansion (pinout, interface). Telemetry schema extended compatibly (collector, ingest, demo).
-- [ ] 40. Openly licensed glTF assets: search CC0 / CC-BY / MIT models, verify each license at the
+- [x] 40. Openly licensed glTF assets: search CC0 / CC-BY / MIT models, verify each license at the
       source, optimise, lazy-load with skeleton + procedural fallback, `public/models/LICENSES.md`.
-      Where none qualifies, record that and keep the procedural model.
+      Where none qualifies, record that and keep the procedural model. Outcome: none qualified
+      (see `public/models/LICENSES.md`); all Inspector models are procedural.
 - [ ] 41. Inspector verification: screenshots in `/tmp/labpal-review/` (Pi 5 zoomed in, CPU part
       clicked; desktop + mobile), idle frameloop check, full `./check.sh`.
 

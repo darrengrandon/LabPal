@@ -372,3 +372,14 @@ Notes / limits:
   and CSS shows exactly one of the two (the hidden one is `display: none`, out of the a11y tree).
 - Verification: lint ok, typecheck ok, vitest 200/200 (13 new), build ok, Playwright 101 passed /
   7 skipped; inspector spec 18/18 on repeat-each=3.
+
+## 2026-12-23 · M13 glTF asset search (task 40)
+- Searched for openly licensed models of the profiled hardware and checked each candidate's page.
+  None qualified: the one CC BY "Raspberry Pi" on Sketchfab does not say which board it is
+  (published before the Pi 5) and Sketchfab downloads need an account; the Sketchfab "Raspberry
+  Pi 5" states no licence (NoAI notice only); the Printables Pi 5 reference model could not be
+  read (HTTP 403); store listings are paid / royalty-free; Meshy's CC0 models are AI-generated
+  and not depictions of a specific device.
+- Recorded in `public/models/LICENSES.md` with the qualification rules and what to record when
+  an asset is added. No loader was added: with no asset it would be untested dead code. All
+  Inspector models stay procedural (MIT, this repo).
