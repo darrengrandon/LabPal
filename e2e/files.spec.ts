@@ -126,7 +126,8 @@ test('file API refuses path traversal', async ({ request }) => {
 test('missing folder shows an error state with a way back', async ({ page, allowHttp }) => {
   allowHttp(404);
   await page.goto('/files?path=does-not-exist-e2e');
-  await expect(page.getByRole('alert')).toBeVisible();
+  // Scoped: Next's route announcer is also role=alert (empty, mounted after hydration).
+  await expect(page.getByRole('region', { name: 'Folder contents' }).getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'Back to storage root' }).click();
   await expect(row(page, 'Documents')).toBeVisible();
 });

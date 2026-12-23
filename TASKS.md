@@ -64,7 +64,7 @@ dev-log entry, local commit. No new dependencies.
 Order of work: 30 → 35–41 → 42–45 → 31–34 (30 and the Inspector both rework the scene and camera).
 No new dependencies: glTF via three's own `GLTFLoader` + R3F `useLoader` (drei is not installed).
 New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.css.
-- [ ] 35. Hardware registry + matcher (`src/lib/hardware/registry.ts`): profiles for Raspberry Pi 5/4,
+- [x] 35. Hardware registry + matcher (`src/lib/hardware/registry.ts`): profiles for Raspberry Pi 5/4,
       Dell PowerEdge R740/R640, UniFi USW-24-PoE, Synology DS923+, OptiPlex Micro, and generic
       SBC / mini-PC / NAS / tower / 1U / 2U / 4U / switch; fallback exact model → series → class;
       each profile lists its parts (id, kind, label, static specs). Tests.

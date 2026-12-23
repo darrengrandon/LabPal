@@ -251,3 +251,25 @@ Notes / limits:
 - Verification: lint ok, typecheck ok, vitest 142/142 (17 new), build ok, Playwright 95 passed /
   5 skipped (camera presets on both viewports with a front-vs-rear pixel difference; API refusals
   and the editor flow on desktop only, since they move shared demo devices and restore them).
+
+## 2026-12-23 · M8 Hardware registry (task 35)
+- `src/lib/hardware/registry.ts` (pure): `resolveProfile({ model, archetype })` → `{ profile, level }`
+  with level exact → series → class. Exact: Raspberry Pi 5 / 4, PowerEdge R740(xd) / R640,
+  UniFi USW-24-PoE, Synology DS923+, OptiPlex Micro. Series: Raspberry Pi, PowerEdge (any form
+  factor), UniFi switch, Synology, business mini PC. Class: one per archetype, so every device
+  is inspectable. Each profile lists parts (id, kind, label, published specs, count) and the
+  procedural `assembly` that draws it.
+- A match is only used when it agrees with the host's archetype: the user's 3D-model choice in
+  Settings wins over the model string (a Pi set to "mini PC" gets the mini PC model; an R740 set
+  to 1U gets the PowerEdge series in 1U form).
+- Specs are model-level facts only; installed RAM, drives, load and temperatures come from
+  telemetry (task 39).
+- The tests found thin data: the switch series/class had only 2 parts and the Synology series had
+  no CPU part. Fixed the data, not the tests.
+- Test fix, logged here because it touches an existing test: `e2e/files.spec.ts` "missing folder"
+  used a page-wide `getByRole('alert')`, which also matches Next's built-in route announcer
+  (`#__next-route-announcer__`, role=alert, mounted in an effect after hydration). It failed 18/20
+  on a build identical to task 30's (the registry is not imported yet), so this was a timing race
+  in the test, not an app change. The locator now looks for the alert inside the "Folder contents"
+  region: the same assertion, scoped to where the notice belongs. Then 20/20 on repeat-each=10.
+- Verification: lint ok, typecheck ok, vitest 148/148 (6 new), build ok, Playwright 95 passed / 5 skipped.
