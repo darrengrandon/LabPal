@@ -345,3 +345,30 @@ Notes / limits:
   through their open side instead of at a solid front panel.
 - Verification: lint ok, typecheck ok, vitest 187/187 (15 new), build ok, Playwright 101 passed /
   7 skipped. Screens checked for every class (desktop dark, mobile light).
+
+## 2026-12-23 · M12 Live telemetry per part (task 39)
+- Telemetry gained an optional `hw` block (`HardwareTelemetry`): cpu (model, cores, threads,
+  sockets, current / max GHz), mem (type, MT/s, modules), nic (interface, link Mbit/s), fans
+  (label, rpm), watts, volts. Compatible both ways: older agents omit it; zod strips unknown
+  keys, so a newer agent's extra fields never break an older server. Bounded like the rest of
+  the schema (≤ 16 fans, string caps). Tests cover both directions.
+- Collector: static facts once (`si.cpu`, `si.memLayout`, default interface speed), per push
+  `si.cpuCurrentSpeed` and `readHwmon()` (`src/server/hosts/hwmon.ts`): fans, power and a
+  labelled supply voltage from `/sys/class/hwmon`, read-only, bounded, missing files skipped (the
+  Pi 5 fan shows up there). Tested against a fake sysfs tree.
+- Demo hosts carry realistic hardware; clock, fan rpm and power follow load and temperature.
+  The demo load average was rounded to whole numbers ("0.00"); now two decimals.
+- `src/lib/hardware/live.ts` (pure): `liveRows` per part kind (CPU model/cores/clock/load/
+  temperature, RAM installed/used/free/speed, NIC link/interface/address/rates, power draw and
+  voltage, fan rpm, storage usage); key readings that were not reported say "Not reported".
+  `partTints` tints CPU parts by host heat. `ledStates` drives every LED from status, link and
+  traffic; switch port LEDs light for as many ports as there are linked hosts.
+- Drawer: "Now" (tabular figures) above "Specifications"; Raspberry Pi GPIO parts show the
+  40-pin pinout as a table (caption, column headers).
+- `buildAssembly` caches per profile id; the React Compiler would not keep `useMemo` values
+  that are later passed to plain functions, and a deterministic module cache needs no memo.
+- Bug found by the new E2E on mobile: with the parts sheet open, picking a part card scrolled the
+  page and the sheet covered "Back to rack". The sheet now carries its own Back to rack on phones,
+  and CSS shows exactly one of the two (the hidden one is `display: none`, out of the a11y tree).
+- Verification: lint ok, typecheck ok, vitest 200/200 (13 new), build ok, Playwright 101 passed /
+  7 skipped; inspector spec 18/18 on repeat-each=3.

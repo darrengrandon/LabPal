@@ -2033,3 +2033,47 @@ details > summary:hover {
     right: calc(min(400px, 100%) + var(--s-3));
   }
 }
+
+.pinout-wrap {
+  overflow-x: auto;
+}
+
+.pinout {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+
+.pinout caption {
+  text-align: left;
+  padding-bottom: var(--s-2);
+}
+
+.pinout th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: var(--s-1) var(--s-2) var(--s-1) 0;
+  border-bottom: var(--hair);
+}
+
+.pinout td {
+  padding: 3px var(--s-2) 3px 0;
+  border-bottom: var(--hair);
+  white-space: nowrap;
+}
+
+/* One "Back to rack" at a time: the stage bar's, or on phones with the sheet open, the sheet's. */
+.sheet-back {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .stage[data-inspect='parts'] .sheet-back {
+    display: inline-flex;
+  }
+
+  .stage[data-inspect='parts'] .bar-back {
+    display: none;
+  }
+}

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { HostView } from '@/lib/types';
 import type { PartDef, PartKind, ResolvedProfile } from '@/lib/hardware/registry';
 import { archetypeInfo } from '@/lib/types';
-import { IconClose } from '../icons';
+import { IconBack, IconClose } from '../icons';
 
 const KIND_LABEL: Record<PartKind, string> = {
   cpu: 'Processor',
@@ -26,9 +26,50 @@ export function matchText(r: ResolvedProfile, host: HostView) {
   return `Generic ${archetypeInfo(host.archetype).label.toLowerCase()} model`;
 }
 
-/** Published specs of one part, plus any live rows the caller adds (task 39). */
+function Rows({ rows, numeric }: { rows: [string, string][]; numeric?: boolean }) {
+  return (
+    <dl className="small dl-grid">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="muted">{k}</dt>
+          <dd className={numeric ? 'num break' : 'break'}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Pinout({ pins, label }: { pins: readonly string[]; label: string }) {
+  const rows = Array.from({ length: Math.ceil(pins.length / 2) }, (_, i) => i);
+  return (
+    <div className="pinout-wrap">
+      <table className="pinout">
+        <caption className="label">{label} pinout, pin 1 at the corner by the mounting hole</caption>
+        <thead>
+          <tr>
+            <th scope="col">Pin</th>
+            <th scope="col">Function</th>
+            <th scope="col">Pin</th>
+            <th scope="col">Function</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((i) => (
+            <tr key={i}>
+              <td className="num muted">{i * 2 + 1}</td>
+              <td className="mono">{pins[i * 2]}</td>
+              <td className="num muted">{i * 2 + 2}</td>
+              <td className="mono">{pins[i * 2 + 1]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** One part: live readings first (tabular figures), then published specs, then a pinout. */
 export function PartDetails({ part, live }: { part: PartDef; live?: [string, string][] }) {
-  const rows = [...(live ?? []), ...part.specs];
   return (
     <section className="stack-sm" aria-labelledby={`part-h-${part.id}`}>
       <div className="stack-sm gap-0">
@@ -38,18 +79,21 @@ export function PartDetails({ part, live }: { part: PartDef; live?: [string, str
           {part.count && part.count > 1 ? <span className="muted num"> ×{part.count}</span> : null}
         </h3>
       </div>
-      {rows.length ? (
-        <dl className="small dl-grid">
-          {rows.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="muted">{k}</dt>
-              <dd className="break">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
+      {live?.length ? (
+        <section className="stack-sm gap-1" aria-label={`${part.label}, live`}>
+          <span className="label">Now</span>
+          <Rows rows={live} numeric />
+        </section>
+      ) : null}
+      {part.specs.length ? (
+        <section className="stack-sm gap-1" aria-label={`${part.label}, specifications`}>
+          <span className="label">Specifications</span>
+          <Rows rows={part.specs} />
+        </section>
+      ) : live?.length ? null : (
         <p className="small muted">No published specs for this part on a generic model.</p>
       )}
+      {part.pinout ? <Pinout pins={part.pinout} label={part.label} /> : null}
     </section>
   );
 }
@@ -73,7 +117,7 @@ export function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; sel
 }
 
 /** Drawer shown while inspecting: what was matched, the selected part, then every part. */
-export function PartsDrawer({ host, resolved, open, selected, onSelect, onClose, live }: { host: HostView; resolved: ResolvedProfile; open: boolean; selected: string | null; onSelect: (id: string) => void; onClose: () => void; live?: (part: PartDef) => [string, string][] }) {
+export function PartsDrawer({ host, resolved, open, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; open: boolean; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
   const part = resolved.profile.parts.find((p) => p.id === selected) ?? null;
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,6 +126,10 @@ export function PartsDrawer({ host, resolved, open, selected, onSelect, onClose,
   return (
     <aside id="parts-drawer" className="drawer" data-open={open} aria-label={`${host.name} parts`} aria-hidden={!open} inert={!open}>
       <div className="panel-head" style={{ minHeight: 56 }}>
+        {/* Phones: the sheet can cover the stage bar, so it carries its own way back (CSS shows one at a time). */}
+        <button type="button" className="btn btn-ghost btn-icon sheet-back" onClick={onBack} aria-label="Back to rack">
+          <IconBack />
+        </button>
         <div className="stack-sm gap-1 min-0">
           <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{resolved.profile.name}</h2>
           <span className="xsmall muted truncate">

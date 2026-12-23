@@ -1,10 +1,47 @@
 import * as si from 'systeminformation';
-import type { Telemetry } from '@/lib/types';
+import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
 import { detectArchetype, hostIdFrom } from './archetype';
+import { readHwmon } from './hwmon';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
-const g = globalThis as unknown as { __labpalStatic?: Static };
+type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic'>;
+const g = globalThis as unknown as { __labpalStatic?: Static; __labpalHw?: StaticHw };
+
+const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+
+/** CPU, memory and NIC facts that do not change while running; read once. */
+async function staticHardware(): Promise<StaticHw> {
+  if (g.__labpalHw) return g.__labpalHw;
+  const [cpu, layout, ifaces] = await Promise.all([si.cpu().catch(() => null), si.memLayout().catch(() => []), si.networkInterfaces('default').catch(() => null)]);
+  const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
+  const modules = layout.filter((m) => m.size > 0);
+  const typed = modules.find((m) => m.type && !/unknown|other/i.test(m.type));
+  const hw: StaticHw = {};
+  if (cpu)
+    hw.cpu = {
+      model: clean(`${cpu.manufacturer} ${cpu.brand}`).slice(0, 120),
+      cores: cpu.physicalCores || cpu.cores || 0,
+      threads: cpu.cores || 0,
+      sockets: cpu.processors || null,
+      ghz: null,
+      maxGhz: cpu.speedMax || cpu.speed || null,
+    };
+  if (modules.length) hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length };
+  if (iface && 'iface' in iface) hw.nic = { iface: iface.iface.slice(0, 32), mbps: typeof iface.speed === 'number' && iface.speed > 0 ? iface.speed : null };
+  g.__labpalHw = hw;
+  return hw;
+}
+
+async function hardware(): Promise<HardwareTelemetry> {
+  const [base, speed, mon] = await Promise.all([staticHardware(), si.cpuCurrentSpeed().catch(() => null), readHwmon()]);
+  const hw: HardwareTelemetry = { ...base };
+  if (hw.cpu) hw.cpu = { ...hw.cpu, ghz: speed?.avg || null };
+  if (mon.fans.length) hw.fans = mon.fans;
+  if (mon.watts !== null) hw.watts = mon.watts;
+  if (mon.volts !== null) hw.volts = mon.volts;
+  return hw;
+}
 
 async function staticInfo(): Promise<Static> {
   if (g.__labpalStatic) return g.__labpalStatic;
@@ -37,13 +74,14 @@ async function staticInfo(): Promise<Static> {
 const IGNORED_FS = /^(tmpfs|devtmpfs|overlay|squashfs|ramfs|proc|sysfs|efivarfs|fuse\.snapfuse|nsfs|autofs)$/i;
 
 export async function collectTelemetry(): Promise<Telemetry> {
-  const [load, mem, temp, net, fs, time] = await Promise.all([
+  const [load, mem, temp, net, fs, time, hw] = await Promise.all([
     si.currentLoad().catch(() => null),
     si.mem().catch(() => null),
     si.cpuTemperature().catch(() => null),
     si.networkStats().catch(() => []),
     si.fsSize().catch(() => []),
     si.time().catch(() => null),
+    hardware().catch(() => undefined),
   ]);
   const n = net[0];
   const seen = new Set<string>();
@@ -64,6 +102,7 @@ export async function collectTelemetry(): Promise<Telemetry> {
     uptimeSec: time?.uptime ?? 0,
     load: load?.avgLoad ?? null,
     disks,
+    ...(hw ? { hw } : {}),
   };
 }
 

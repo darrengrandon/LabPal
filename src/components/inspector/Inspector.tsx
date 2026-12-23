@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape } from '@/lib/hardware/shapes';
 import { matToken, type SceneColors } from '../rack/colors';
+import type { LedState } from '@/lib/hardware/live';
 
 const tmpObj = new THREE.Object3D();
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -261,19 +262,22 @@ function PrintedText({ s, color }: { s: TextShape; color: string }) {
   );
 }
 
-export type LedState = 'on' | 'off' | 'warn' | 'down';
-
-function Leds({ model, colors, ledState }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string) => LedState }) {
+function Leds({ model, colors, ledState }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string, i: number) => LedState }) {
   if (!model.leds.length) return null;
   const color = (s: LedState) => (s === 'on' ? colors.up : s === 'warn' ? colors.degraded : s === 'down' ? colors.down : colors['scene-led-off']);
+  const seen = new Map<string, number>();
   return (
     <>
-      {model.leds.map((l, i) => (
-        <mesh key={i} position={l.p} raycast={() => null}>
-          <boxGeometry args={[1.6, 0.8, 1.6]} />
-          <meshBasicMaterial color={color(ledState(l.part, l.role))} toneMapped={false} />
-        </mesh>
-      ))}
+      {model.leds.map((l, i) => {
+        const n = seen.get(l.part) ?? 0;
+        seen.set(l.part, n + 1);
+        return (
+          <mesh key={i} position={l.p} raycast={() => null}>
+            <boxGeometry args={[1.6, 0.8, 1.6]} />
+            <meshBasicMaterial color={color(ledState(l.part, l.role, n))} toneMapped={false} />
+          </mesh>
+        );
+      })}
     </>
   );
 }
@@ -285,14 +289,15 @@ export type InspectorProps = {
   hoveredPart: string | null;
   onSelectPart: (id: string | null) => void;
   onHoverPart: (id: string | null) => void;
-  tints?: Record<string, Tint>;
-  ledState?: (part: string, role: string) => LedState;
+  /** Heat per part id, 0..1, tinting towards --scene-heat. */
+  heat?: Record<string, number>;
+  ledState?: (part: string, role: string, i: number) => LedState;
   fitToken: number;
   reduced: boolean;
   onError: () => void;
 };
 
-function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, tints, ledState, fitToken, reduced }: InspectorProps) {
+function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, ledState, fitToken, reduced }: InspectorProps) {
   const groups = useMemo(() => groupShapes(model), [model]);
   const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text')), [model]);
   const bounds = useMemo(() => modelBounds(model), [model]);
@@ -318,7 +323,7 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
       <directionalLight position={[bounds.max[0] * 2 + 40, bounds.max[1] * 4 + 120, bounds.max[2] * 2 + 80]} intensity={1.4} />
       <directionalLight position={[-bounds.max[0] * 3 - 60, 60, -bounds.max[2] * 2 - 40]} intensity={0.4} />
       {groups.map((g) => (
-        <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.partId ? tints?.[g.partId] : undefined} onPick={pick} onHover={setHover} />
+        <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.partId && heat?.[g.partId] ? { color: colors['scene-heat'], amount: heat[g.partId]! } : undefined} onPick={pick} onHover={setHover} />
       ))}
       {texts.map((s, i) => (
         <PrintedText key={i} s={s} color={colors[matToken(s.m)]} />

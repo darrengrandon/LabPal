@@ -5,7 +5,7 @@ import { upsertTelemetry } from '../hosts/ingest';
 import { applyCheck, type MonitorState } from '../monitor/state';
 import { inMaintenance } from '../monitor/maintenance';
 import { DAY } from '../monitor/uptime';
-import type { Archetype, Telemetry } from '@/lib/types';
+import type { Archetype, HardwareTelemetry, Telemetry } from '@/lib/types';
 import { prng, simulateCheck } from './sim';
 import { writeSampleFiles } from './files';
 import { eq } from 'drizzle-orm';
@@ -27,15 +27,17 @@ type DemoHost = {
   temp: number;
   net: number;
   disks: { mount: string; size: number; frac: number }[];
+  /** Static hardware; clock, fan speed and power are derived from load and temperature. */
+  hw: { cpu?: Omit<NonNullable<HardwareTelemetry['cpu']>, 'ghz'> & { minGhz: number }; mem?: HardwareTelemetry['mem']; nic?: HardwareTelemetry['nic']; fans?: { label: string; base: number }[]; watts?: [number, number]; volts?: number };
 };
 
 export const DEMO_HOSTS: DemoHost[] = [
-  { id: 'pi-witness', name: 'pi-witness', archetype: 'sbc', model: 'Raspberry Pi 5 Model B Rev 1.0', os: 'Debian GNU/Linux 12', arch: 'arm64', ip: '10.0.0.21', cpu: 9, memFrac: 0.31, memTotal: 8 * GB, temp: 47, net: 40_000, disks: [{ mount: '/', size: 64 * GB, frac: 0.38 }] },
-  { id: 'tiny-01', name: 'tiny-01', archetype: 'minipc', model: 'Dell OptiPlex 7080 Micro', os: 'Ubuntu 24.04 LTS', arch: 'x64', ip: '10.0.0.22', cpu: 22, memFrac: 0.54, memTotal: 32 * GB, temp: 52, net: 260_000, disks: [{ mount: '/', size: 512 * GB, frac: 0.47 }] },
-  { id: 'vault', name: 'vault', archetype: 'nas', model: 'Synology DS923+ (4-bay)', os: 'DSM 7.2', arch: 'x64', ip: '10.0.0.30', cpu: 14, memFrac: 0.41, memTotal: 16 * GB, temp: 41, net: 1_800_000, disks: [{ mount: '/volume1', size: 32_000 * GB, frac: 0.63 }] },
-  { id: 'atlas', name: 'atlas', archetype: 'rack2u', model: 'Dell PowerEdge R740', os: 'Proxmox VE 8.3', arch: 'x64', ip: '10.0.0.10', rackU: 5, cpu: 81, memFrac: 0.72, memTotal: 256 * GB, temp: 76, net: 6_400_000, disks: [{ mount: '/', size: 960 * GB, frac: 0.22 }, { mount: '/srv/vm', size: 7_680 * GB, frac: 0.58 }] },
-  { id: 'edge-01', name: 'edge-01', archetype: 'rack1u', model: 'Dell PowerEdge R640', os: 'Debian GNU/Linux 12', arch: 'x64', ip: '10.0.0.11', rackU: 3, cpu: 18, memFrac: 0.36, memTotal: 64 * GB, temp: 49, net: 900_000, disks: [{ mount: '/', size: 480 * GB, frac: 0.31 }] },
-  { id: 'core-sw', name: 'core-sw', archetype: 'switch', model: 'UniFi USW-24-PoE', os: 'UniFi OS', arch: 'arm', ip: '10.0.0.2', rackU: 10, cpu: 6, memFrac: 0.48, memTotal: 1 * GB, temp: 44, net: 12_000_000, disks: [] },
+  { id: 'pi-witness', name: 'pi-witness', archetype: 'sbc', model: 'Raspberry Pi 5 Model B Rev 1.0', os: 'Debian GNU/Linux 12', arch: 'arm64', ip: '10.0.0.21', cpu: 9, memFrac: 0.31, memTotal: 8 * GB, temp: 47, net: 40_000, disks: [{ mount: '/', size: 64 * GB, frac: 0.38 }], hw: { cpu: { model: 'ARM Cortex-A76', cores: 4, threads: 4, sockets: 1, minGhz: 1.5, maxGhz: 2.4 }, mem: { type: 'LPDDR4X', mhz: 4267, modules: 1 }, nic: { iface: 'eth0', mbps: 1000 }, fans: [{ label: 'Active Cooler', base: 2100 }], watts: [3.2, 7.5], volts: 5.08 } },
+  { id: 'tiny-01', name: 'tiny-01', archetype: 'minipc', model: 'Dell OptiPlex 7080 Micro', os: 'Ubuntu 24.04 LTS', arch: 'x64', ip: '10.0.0.22', cpu: 22, memFrac: 0.54, memTotal: 32 * GB, temp: 52, net: 260_000, disks: [{ mount: '/', size: 512 * GB, frac: 0.47 }], hw: { cpu: { model: 'Intel Core i7-10700T', cores: 8, threads: 16, sockets: 1, minGhz: 2.0, maxGhz: 4.5 }, mem: { type: 'DDR4', mhz: 2933, modules: 2 }, nic: { iface: 'eno1', mbps: 1000 }, fans: [{ label: 'CPU blower', base: 1700 }] } },
+  { id: 'vault', name: 'vault', archetype: 'nas', model: 'Synology DS923+ (4-bay)', os: 'DSM 7.2', arch: 'x64', ip: '10.0.0.30', cpu: 14, memFrac: 0.41, memTotal: 16 * GB, temp: 41, net: 1_800_000, disks: [{ mount: '/volume1', size: 32_000 * GB, frac: 0.63 }], hw: { cpu: { model: 'AMD Ryzen Embedded R1600', cores: 2, threads: 4, sockets: 1, minGhz: 2.6, maxGhz: 3.1 }, mem: { type: 'DDR4 ECC', mhz: 2666, modules: 1 }, nic: { iface: 'eth0', mbps: 1000 }, fans: [{ label: 'System fan 1', base: 1100 }, { label: 'System fan 2', base: 1120 }] } },
+  { id: 'atlas', name: 'atlas', archetype: 'rack2u', model: 'Dell PowerEdge R740', os: 'Proxmox VE 8.3', arch: 'x64', ip: '10.0.0.10', rackU: 5, cpu: 81, memFrac: 0.72, memTotal: 256 * GB, temp: 76, net: 6_400_000, disks: [{ mount: '/', size: 960 * GB, frac: 0.22 }, { mount: '/srv/vm', size: 7_680 * GB, frac: 0.58 }], hw: { cpu: { model: 'Intel Xeon Gold 6230', cores: 40, threads: 80, sockets: 2, minGhz: 2.1, maxGhz: 3.9 }, mem: { type: 'DDR4 RDIMM', mhz: 2933, modules: 16 }, nic: { iface: 'eno1', mbps: 10_000 }, fans: [1, 2, 3, 4, 5, 6].map((i) => ({ label: `Fan ${i}`, base: 6800 + i * 40 })), watts: [290, 520] } },
+  { id: 'edge-01', name: 'edge-01', archetype: 'rack1u', model: 'Dell PowerEdge R640', os: 'Debian GNU/Linux 12', arch: 'x64', ip: '10.0.0.11', rackU: 3, cpu: 18, memFrac: 0.36, memTotal: 64 * GB, temp: 49, net: 900_000, disks: [{ mount: '/', size: 480 * GB, frac: 0.31 }], hw: { cpu: { model: 'Intel Xeon Silver 4214', cores: 24, threads: 48, sockets: 2, minGhz: 2.2, maxGhz: 3.2 }, mem: { type: 'DDR4 RDIMM', mhz: 2400, modules: 4 }, nic: { iface: 'eno1', mbps: 1000 }, fans: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ label: `Fan ${i}`, base: 9200 + i * 30 })), watts: [150, 260] } },
+  { id: 'core-sw', name: 'core-sw', archetype: 'switch', model: 'UniFi USW-24-PoE', os: 'UniFi OS', arch: 'arm', ip: '10.0.0.2', rackU: 10, cpu: 6, memFrac: 0.48, memTotal: 1 * GB, temp: 44, net: 12_000_000, disks: [], hw: { nic: { iface: 'uplink', mbps: 1000 }, fans: [{ label: 'Fan', base: 2600 }], watts: [38, 58] } },
 ];
 
 const walk = () => {
@@ -54,9 +56,27 @@ function telemetryFor(h: DemoHost, rand: () => number, drift = 0): Telemetry {
     tx: h.net * 0.4 * (0.6 + rand() * 0.8),
     linkUp: true,
     uptimeSec: 86_400 * (12 + DEMO_HOSTS.indexOf(h) * 3),
-    load: Math.round(cpu / 25) / 1,
+    load: Math.round((cpu / 25) * 100) / 100,
     disks: h.disks.map((d) => ({ mount: d.mount, size: d.size, used: d.size * d.frac })),
+    hw: demoHardware(h, cpu, rand),
   };
+}
+
+/** Live hardware readings for a demo host: clock, fans and power follow load and temperature. */
+function demoHardware(h: DemoHost, cpu: number, rand: () => number): HardwareTelemetry {
+  const load = cpu / 100;
+  const heat = Math.max(0, Math.min(1, (h.temp - 35) / 45));
+  const out: HardwareTelemetry = {};
+  if (h.hw.cpu) {
+    const { minGhz, ...c } = h.hw.cpu;
+    out.cpu = { ...c, ghz: Math.round((minGhz + (c.maxGhz! - minGhz) * Math.min(1, load * 1.4 + rand() * 0.1)) * 100) / 100 };
+  }
+  if (h.hw.mem) out.mem = h.hw.mem;
+  if (h.hw.nic) out.nic = h.hw.nic;
+  if (h.hw.fans) out.fans = h.hw.fans.map((f) => ({ label: f.label, rpm: Math.round(f.base * (0.75 + heat * 0.5) + (rand() - 0.5) * 60) }));
+  if (h.hw.watts) out.watts = Math.round((h.hw.watts[0] + (h.hw.watts[1] - h.hw.watts[0]) * load) * 10) / 10;
+  if (h.hw.volts) out.volts = Math.round((h.hw.volts - load * 0.04) * 100) / 100;
+  return out;
 }
 
 /** Simulated telemetry tick for all demo hosts (random walk). */

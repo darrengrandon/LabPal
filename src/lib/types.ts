@@ -28,6 +28,18 @@ export type Telemetry = {
   uptimeSec: number;
   load: number | null;
   disks: { mount: string; used: number; size: number }[];
+  /** Hardware detail for the Inspector. Optional: older agents do not send it. */
+  hw?: HardwareTelemetry;
+};
+
+export type HardwareTelemetry = {
+  cpu?: { model: string; cores: number; threads: number; sockets: number | null; ghz: number | null; maxGhz: number | null };
+  mem?: { type: string | null; mhz: number | null; modules: number | null };
+  nic?: { iface: string; mbps: number | null };
+  fans?: { label: string; rpm: number }[];
+  /** Board / system power draw when a sensor reports it. */
+  watts?: number | null;
+  volts?: number | null;
 };
 
 export type HostView = {

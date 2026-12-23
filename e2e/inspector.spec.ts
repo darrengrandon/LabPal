@@ -39,9 +39,17 @@ test('inspect a Raspberry Pi 5: parts list, part specs, Esc back to the rack', a
   await expect(soc).toHaveAttribute('aria-pressed', 'true');
   await expect(parts.getByRole('heading', { name: 'BCM2712 SoC' })).toBeVisible();
   await expect(parts).toContainText('4× Arm Cortex-A76, 2.4 GHz');
+  // Live readings from the host's telemetry, above the published specs.
+  const now = parts.getByRole('region', { name: 'BCM2712 SoC, live' });
+  await expect(now).toContainText('ARM Cortex-A76');
+  await expect(now).toContainText(/Clock\s*\d\.\d\d GHz of 2\.4 GHz/);
+  await expect(now).toContainText(/Temperature\s*\d+ °C/);
   await parts.getByRole('button', { name: /40-pin GPIO header/ }).click();
   await expect(parts.getByRole('heading', { name: '40-pin GPIO header' })).toBeVisible();
   await expect(parts).toContainText('I²C, SPI, UART, PWM');
+  const pinout = parts.getByRole('table', { name: /40-pin GPIO header pinout/ });
+  await expect(pinout.getByRole('row')).toHaveCount(21);
+  await expect(pinout.getByRole('row').nth(2)).toContainText(/3\s*GPIO2 SDA\s*4\s*5V/);
   await expectNoOverflow(page);
   await expectAccessible(page, 'inspector parts list');
 

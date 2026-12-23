@@ -11,6 +11,7 @@ import { HostDrawer } from './Drawer';
 import { PartsDrawer, PartsGrid } from '../inspector/Parts';
 import { resolveProfile } from '@/lib/hardware/registry';
 import { buildAssembly } from '@/lib/hardware/assemblies';
+import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
 import { Empty, Notice, StatusLabel } from '../ui';
 import { IconBack, IconCube, IconGrid, IconList, IconRefresh } from '../icons';
 import { pct } from '@/lib/format';
@@ -159,10 +160,8 @@ export function RackView({ initial }: { initial: Data }) {
 
   const selected = hosts.find((h) => h.id === selectedId) ?? null;
   const inspected = inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null;
-  const inspectModel = inspected?.model ?? '';
-  const inspectArch = inspected?.archetype ?? null;
-  const resolved = useMemo(() => (inspectArch ? resolveProfile({ model: inspectModel, archetype: inspectArch }) : null), [inspectModel, inspectArch]);
-  const assembly = useMemo(() => (resolved ? buildAssembly(resolved.profile) : null), [resolved]);
+  const resolved = inspected ? resolveProfile(inspected) : null;
+  const assembly = resolved ? buildAssembly(resolved.profile) : null;
   const counts = { up: 0, degraded: 0, down: 0 };
   for (const h of hosts) counts[h.status]++;
   const show3d = mode === '3d' && !noGl;
@@ -225,6 +224,8 @@ export function RackView({ initial }: { initial: Data }) {
                         hoveredPart={hoverPart}
                         onSelectPart={selectPart}
                         onHoverPart={setHoverPart}
+                        heat={partTints(resolved.profile, inspected)}
+                        ledState={ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length)}
                         fitToken={inspectFit}
                         reduced={reduced}
                         onError={onGlError}
@@ -235,7 +236,7 @@ export function RackView({ initial }: { initial: Data }) {
                   <PartsGrid parts={resolved.profile.parts} selected={part} onSelect={selectPart} />
                 )}
                 <div className="stage-bar">
-                  <button ref={backRef} type="button" className="btn" onClick={exitInspect}>
+                  <button ref={backRef} type="button" className="btn bar-back" onClick={exitInspect}>
                     <IconBack width={16} height={16} />
                     Back to rack
                   </button>
@@ -255,7 +256,7 @@ export function RackView({ initial }: { initial: Data }) {
                     {(hoverPart && resolved.profile.parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
                   </div>
                 ) : null}
-                <PartsDrawer host={inspected} resolved={resolved} open={partsOpen} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} />
+                <PartsDrawer host={inspected} resolved={resolved} open={partsOpen} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
               </>
             ) : (
               <>

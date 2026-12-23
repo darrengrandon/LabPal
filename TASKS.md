@@ -76,7 +76,7 @@ New scene colours (PCB, copper, solder mask) are `--scene-*` tokens in globals.c
       2× micro-HDMI, PCIe FFC, fan header, mounting holes. Hover/click part picking, matte outline.
 - [x] 38. Procedural assemblies for the other classes: 1U/2U server (lid off: CPUs + heatsinks,
       DIMMs, fans, PSUs, bays), switch (RJ45 + SFP, PoE), mini-PC, NAS (bays), tower (GPU, PSU, drives).
-- [ ] 39. Live telemetry per part: CPU (model, cores, clock, load, temperature + tint), RAM (type,
+- [x] 39. Live telemetry per part: CPU (model, cores, clock, load, temperature + tint), RAM (type,
       speed, used/free), NIC (link speed, IP, RX/TX, port LEDs), power/cooling when available,
       expansion (pinout, interface). Telemetry schema extended compatibly (collector, ingest, demo).
 - [ ] 40. Openly licensed glTF assets: search CC0 / CC-BY / MIT models, verify each license at the

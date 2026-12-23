@@ -20,7 +20,17 @@ export type PartDef = {
   specs: [string, string][];
   /** How many identical parts the assembly draws (fans, DIMMs, bays…). */
   count?: number;
+  /** Header pin functions, pin 1 first (odd pins on one row, even on the other). */
+  pinout?: readonly string[];
 };
+
+/** Raspberry Pi 40-pin header, pin 1 first (Broadcom numbering, primary function). */
+export const PI_PINOUT = [
+  '3V3', '5V', 'GPIO2 SDA', '5V', 'GPIO3 SCL', 'GND', 'GPIO4', 'GPIO14 TXD', 'GND', 'GPIO15 RXD',
+  'GPIO17', 'GPIO18 PCM_CLK', 'GPIO27', 'GND', 'GPIO22', 'GPIO23', '3V3', 'GPIO24', 'GPIO10 MOSI', 'GND',
+  'GPIO9 MISO', 'GPIO25', 'GPIO11 SCLK', 'GPIO8 CE0', 'GND', 'GPIO7 CE1', 'GPIO0 ID_SD', 'GPIO1 ID_SC', 'GPIO5', 'GND',
+  'GPIO6', 'GPIO12 PWM0', 'GPIO13 PWM1', 'GND', 'GPIO19 PCM_FS', 'GPIO16', 'GPIO26', 'GPIO20 PCM_DIN', 'GND', 'GPIO21 PCM_DOUT',
+] as const;
 
 export type Assembly = 'rpi5' | 'rpi4' | 'board' | 'server' | 'switch' | 'minipc' | 'nas' | 'tower';
 
@@ -62,7 +72,7 @@ const RPI5: HardwareProfile = {
     { id: 'usb2', kind: 'expansion', label: 'USB 2.0 ports', count: 2, specs: [['Ports', '2'], ['Speed', '480 Mbit/s']] },
     { id: 'hdmi', kind: 'expansion', label: 'Micro-HDMI', count: 2, specs: [['Ports', '2'], ['Output', '4Kp60 each, HDR']] },
     { id: 'pcie', kind: 'expansion', label: 'PCIe connector', specs: [['Interface', 'PCIe 2.0 ×1 (FFC)'], ['Use', 'M.2 NVMe HATs, accelerators']] },
-    { id: 'gpio', kind: 'expansion', label: '40-pin GPIO header', specs: [['Pins', '40 (2.54 mm)'], ['Logic', '3.3 V'], ['Buses', 'I²C, SPI, UART, PWM']] },
+    { id: 'gpio', kind: 'expansion', label: '40-pin GPIO header', pinout: PI_PINOUT, specs: [['Pins', '40 (2.54 mm)'], ['Logic', '3.3 V'], ['Buses', 'I²C, SPI, UART, PWM']] },
     { id: 'fan', kind: 'cooling', label: 'Fan header', specs: [['Connector', '4-pin JST, PWM'], ['Use', 'Active Cooler or case fan']] },
     { id: 'sd', kind: 'storage', label: 'microSD slot', specs: [['Mode', 'SDR104 (UHS-I)']] },
     { id: 'mipi', kind: 'expansion', label: 'MIPI camera / display', count: 2, specs: [['Connectors', '2 × 4-lane, camera or display']] },
@@ -82,7 +92,7 @@ const RPI4: HardwareProfile = {
     { id: 'usb3', kind: 'expansion', label: 'USB 3.0 ports', count: 2, specs: [['Ports', '2']] },
     { id: 'usb2', kind: 'expansion', label: 'USB 2.0 ports', count: 2, specs: [['Ports', '2']] },
     { id: 'hdmi', kind: 'expansion', label: 'Micro-HDMI', count: 2, specs: [['Ports', '2'], ['Output', 'up to 4Kp60']] },
-    { id: 'gpio', kind: 'expansion', label: '40-pin GPIO header', specs: [['Pins', '40 (2.54 mm)'], ['Logic', '3.3 V']] },
+    { id: 'gpio', kind: 'expansion', label: '40-pin GPIO header', pinout: PI_PINOUT, specs: [['Pins', '40 (2.54 mm)'], ['Logic', '3.3 V']] },
     { id: 'power', kind: 'power', label: 'USB-C power', specs: [['Input', '5 V, 3 A']] },
     { id: 'sd', kind: 'storage', label: 'microSD slot', specs: [['Use', 'Boot and storage']] },
   ],

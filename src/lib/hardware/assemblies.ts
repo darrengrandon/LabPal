@@ -54,7 +54,14 @@ const BUILDERS: Partial<Record<HardwareProfile['assembly'], Build>> = {
   tower: towerAssembly,
 };
 
+const cache = new Map<string, AssemblyModel>();
+
+/** Assemblies are deterministic per profile: built once, then shared (stable identity for React). */
 export function buildAssembly(profile: HardwareProfile): AssemblyModel {
+  const hit = cache.get(profile.id);
+  if (hit) return hit;
   const build = BUILDERS[profile.assembly];
-  return build ? build(profile) : genericAssembly(profile.parts);
+  const model = build ? build(profile) : genericAssembly(profile.parts);
+  cache.set(profile.id, model);
+  return model;
 }

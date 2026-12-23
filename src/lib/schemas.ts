@@ -108,6 +108,25 @@ export const telemetrySchema = z.object({
   uptimeSec: z.number().min(0),
   load: z.number().min(0).nullable(),
   disks: z.array(z.object({ mount: z.string().max(256), used: z.number().min(0), size: z.number().min(0) })).max(32),
+  hw: z
+    .object({
+      cpu: z
+        .object({
+          model: z.string().max(120),
+          cores: z.number().int().min(0).max(4096),
+          threads: z.number().int().min(0).max(8192),
+          sockets: z.number().int().min(0).max(16).nullable(),
+          ghz: z.number().min(0).max(20).nullable(),
+          maxGhz: z.number().min(0).max(20).nullable(),
+        })
+        .optional(),
+      mem: z.object({ type: z.string().max(32).nullable(), mhz: z.number().min(0).max(20000).nullable(), modules: z.number().int().min(0).max(128).nullable() }).optional(),
+      nic: z.object({ iface: z.string().max(32), mbps: z.number().min(0).max(1_000_000).nullable() }).optional(),
+      fans: z.array(z.object({ label: z.string().max(64), rpm: z.number().min(0).max(100_000) })).max(16).optional(),
+      watts: z.number().min(0).max(100_000).nullable().optional(),
+      volts: z.number().min(0).max(1000).nullable().optional(),
+    })
+    .optional(),
 });
 
 export const archetypeSchema = z.enum(['sbc', 'minipc', 'nas', 'tower', 'rack1u', 'rack2u', 'rack4u', 'switch']);
