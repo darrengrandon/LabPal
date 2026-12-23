@@ -180,12 +180,15 @@ export function statusPageData(db: DB, now = Date.now()) {
   const pub = db.select().from(monitors).where(and(eq(monitors.isPublic, true), eq(monitors.enabled, true))).orderBy(asc(monitors.name)).all();
   const ids = pub.map((m) => m.id);
   const start = Math.floor(now / DAY) * DAY - 29 * DAY;
+  // Integer day index. DAY must be a literal: a bound JS number is REAL in SQLite, making the
+  // division fractional so every heartbeat became its own group.
+  const dayBucket = sql`(${heartbeats.ts} / ${sql.raw(String(DAY))})`;
   const rows = ids.length
     ? db
-        .select({ id: heartbeats.monitorId, day: sql<number>`(${heartbeats.ts} / ${DAY})`.mapWith(Number), status: heartbeats.status, n: sql<number>`count(*)` })
+        .select({ id: heartbeats.monitorId, day: sql<number>`${dayBucket}`.mapWith(Number), status: heartbeats.status, n: sql<number>`count(*)`.mapWith(Number) })
         .from(heartbeats)
         .where(and(inArray(heartbeats.monitorId, ids), gte(heartbeats.ts, start)))
-        .groupBy(heartbeats.monitorId, sql`${heartbeats.ts} / ${DAY}`, heartbeats.status)
+        .groupBy(heartbeats.monitorId, dayBucket, heartbeats.status)
         .all()
     : [];
   const d30 = countsSince(db, now - 30 * DAY, ids);
@@ -194,7 +197,7 @@ export function statusPageData(db: DB, now = Date.now()) {
     const days = Array.from({ length: 30 }, (_, i) => {
       const day = firstDay + i;
       const c: StatusCounts = {};
-      for (const r of rows) if (r.id === m.id && Math.floor(r.day) === day) c[r.status] = r.n;
+      for (const r of rows) if (r.id === m.id && r.day === day) c[r.status] = (c[r.status] ?? 0) + r.n;
       return { day: day * DAY, status: dayStatus(c), uptime: uptimePercent(c) };
     });
     return { id: m.id, name: m.name, status: m.status, uptime30: uptimePercent(d30.get(m.id) ?? {}), latencyMs: m.lastLatencyMs, days };

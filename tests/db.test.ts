@@ -106,6 +106,17 @@ describe('monitor runner (integration)', () => {
     addMonitor({ name: 'Public', isPublic: true });
     expect(statusPageData(db).monitors.map((m) => m.name)).toEqual(['Public']);
   });
+
+  it('status page daily bars count every check of the day', () => {
+    const { id } = addMonitor({ name: 'Daily', isPublic: true });
+    const now = Date.UTC(2026, 11, 20, 23, 0);
+    const dayStart = Date.UTC(2026, 11, 20);
+    const rows = Array.from({ length: 200 }, (_, i) => ({ monitorId: id, ts: dayStart + i * 60_000, status: i < 2 ? 'down' : 'up', latencyMs: 5 }));
+    db.insert(heartbeats).values(rows as (typeof heartbeats.$inferInsert)[]).run();
+    const day = statusPageData(db, now).monitors[0]!.days.at(-1)!;
+    expect(day.uptime).toBeCloseTo(99, 5);
+    expect(day.status).toBe('degraded');
+  });
 });
 
 describe('hosts', () => {
