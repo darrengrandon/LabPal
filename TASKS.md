@@ -26,8 +26,8 @@
 - [x] 22. Playwright E2E desktop+mobile: 3D/no console errors, monitor create, upload/download, axe, mobile overflow, every control clicked
 
 ## Phase B — Overnight UI/UX polish (non-destructive; see brief in development_log.md)
-- [ ] 23. Safety commit; screenshot every route/tab desktop+mobile to /tmp/labpal-review/
-- [ ] 24. Score each screenshot 1–5 (calm, spacing, contrast, mobile ergonomics); list fixes
-- [ ] 25. Focused polish commits per view (<4 scores first); re-screenshot after each
-- [ ] 26. Verify loading/empty/error states per view; tokens-only check (no ad-hoc hex in components)
-- [ ] 27. Full ./check.sh; Overnight Polish Summary in development_log.md; final commit
+- [x] 23. Safety commit; screenshot every route/tab desktop+mobile to /tmp/labpal-review/
+- [x] 24. Score each screenshot 1–5 (calm, spacing, contrast, mobile ergonomics); list fixes
+- [x] 25. Focused polish commits per view (<4 scores first); re-screenshot after each
+- [x] 26. Verify loading/empty/error states per view; tokens-only check (no ad-hoc hex in components)
+- [x] 27. Full ./check.sh; Overnight Polish Summary in development_log.md; final commit

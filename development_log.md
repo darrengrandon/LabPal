@@ -105,3 +105,48 @@ Format per entry: date · commit · files · decisions · verification · issues
   layout (standalone + static + public + drizzle) booted from a clean dir: migrations ran,
   `/` → 307 `/setup`, manifest + icons 200, HEALTHCHECK command exits 0, no errors logged.
 - Next: Phase B polish (23–27).
+
+## 2026-12-23 · Overnight Polish Summary (tasks 23–27)
+Safety point: `17be823` (clean tree after packaging). Screenshots: `/tmp/labpal-review/`
+(`before-*`, `after-*`, 16 states × desktop 1280x800 dark + mobile 390x844 light), taken from
+the production build in demo mode. Sweep console: 0 errors/warnings, layout width = device width.
+
+Scores (calm / spacing / contrast / mobile), before → after:
+| View | Before | After | Commit |
+| --- | --- | --- | --- |
+| Rack 3D | 4/4/4/3 (mobile crop) | 4/4/4/4 | `6662c35` |
+| Rack drawer | 4/3/4/3 (stats clipped to 1 row, stretched axis text) | 4/4/4/4 | `6662c35` |
+| Rack 2D | 2/4/4/4 (false "3D needs WebGL" after toggling) | 4/4/4/4 | `6662c35` |
+| Monitors list | 4/4/4/4 | 4/4/4/4 | — |
+| Monitor form | 3/4/4/4 (hints uppercased like labels) | 4/4/4/4 | `ed83b7b` |
+| Monitor detail | 4/3/4/4 (axis "0.0", distorted labels) | 4/4/4/4 | `6662c35` |
+| Maintenance | 4/3/4/3 (orphaned delete button) | 4/4/4/4 | `ed83b7b` |
+| Alerts | 4/4/4/4 | 4/4/4/4 | — |
+| Files, preview | 4/4/4/4 | 4/4/4/4 | `e1bfbc6` (icon menu, 44 px dismiss) |
+| Docker | 4/4/4/3 (actions off-screen on phone) | 4/4/4/4 | `d2b9ca9` |
+| Docker logs | 4/4/4/4 | 4/4/4/4 | — |
+| Logs, incidents | 4/4/4/3 (message column cut off) | 4/4/4/4 | `d2b9ca9` |
+| Settings | 4/4/4/4 | 4/4/4/4 | `e1bfbc6` (empty state) |
+| Status | 3/4/4/4 (single blips painted red) | 4/4/4/4 | `7cfea19` |
+
+Bugs found by the review (fixed, with tests):
+- `7cfea19` /status daily bars: `ts / ?` with DAY bound as REAL grouped every heartbeat
+  separately and overwrote counts → any day with one failure showed 50 % and red. Failing
+  vitest first (tests/db.test.ts "daily bars").
+- `6662c35` leaving 3D disposed the WebGL context and was read as "no WebGL" (E2E assertion
+  added); the drawer's tabpanel now scrolls, so it is focusable (axe caught it).
+Tokens gate (`e1bfbc6`): tests/tokens.test.ts fails on any hard-coded colour in src (outside
+server demo assets) and on meta/manifest colours drifting from globals.css. Remaining inline
+styles are dynamic values (meter widths, chart positions) or per-component flex-basis/max-width.
+States: every view has loading (route skeleton + per-panel Skeleton), empty and error states;
+added Settings "No hardware yet" and E2E for the missing-folder error and unknown monitor.
+
+Verification (final): lint ok, typecheck ok, vitest 92/92, build ok, Playwright 68 passed,
+3 skipped (desktop-only: canvas pixel picking; two tests that flip global settings).
+Nothing reverted; no item hit the 3-attempt limit.
+
+Notes / limits:
+- A not-found page inside the app shell returns HTTP 200 with `noindex`: `(app)/loading.tsx`
+  starts streaming first (documented Next 16 behaviour). Top-level unknown URLs return 404.
+  Kept the loading skeleton; changing this would need a Proxy check.
+- The Docker image was not built here (no Docker on this machine); CI builds amd64 + arm64.

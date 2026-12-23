@@ -45,6 +45,7 @@ Full spec: `docs/requirements.md`. Ordered work: `TASKS.md`. History: `developme
 - Type: IBM Plex Sans (UI) + IBM Plex Mono with `tabular-nums` for every metric, IP, port,
   latency, uptime %. Self-hosted via @fontsource.
 - Stat cell = Label + Value + muted unit. The 3D canvas is the only visual centerpiece.
+- Styling via tokens/utilities in `globals.css` only; `tests/tokens.test.ts` rejects hard-coded colours.
 - WCAG 2.1 AA: keyboard reachable, ARIA labels, visible focus ring, status = icon + text (never
   color only), dark + light themes, touch targets >= 44px.
 - The 3D view always has an accessible equivalent: the device list and the 2D card grid.
