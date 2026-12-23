@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { getDb } from '../db';
 import { ensureSecret } from '../db/settings';
 import { createSessionToken, SESSION_COOKIE, SESSION_TTL_MS } from './session';
+import { limiter, type LimitRule } from './limit';
 
 export async function startSession(req: Request) {
   const secret = ensureSecret(getDb(), 'sessionSecret');
@@ -15,16 +16,9 @@ export async function startSession(req: Request) {
   });
 }
 
-/** Simple in-memory limiter: 8 attempts per 5 minutes per client. */
-const g = globalThis as unknown as { __labpalLogin?: Map<string, { n: number; reset: number }> };
-export function loginAllowed(req: Request, now = Date.now()): boolean {
-  const map = (g.__labpalLogin ??= new Map());
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'local';
-  const cur = map.get(ip);
-  if (!cur || cur.reset < now) {
-    map.set(ip, { n: 1, reset: now + 5 * 60_000 });
-    return true;
-  }
-  cur.n++;
-  return cur.n <= 8;
-}
+/**
+ * Failed sign-ins per client: 8 per 5 minutes, then a lockout that doubles up to an hour.
+ * Successful sign-ins clear the count. Setup shares the rule under its own name.
+ */
+export const SIGN_IN_RULE: LimitRule = { limit: 8, windowMs: 5 * 60_000, maxBackoffMs: 60 * 60_000 };
+export const signInFailures = () => limiter('sign-in', SIGN_IN_RULE);

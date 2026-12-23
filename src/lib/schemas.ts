@@ -214,6 +214,12 @@ export const telemetrySchema = z.object({
 
 export const archetypeSchema = z.enum(['sbc', 'minipc', 'nas', 'tower', 'rack1u', 'rack2u', 'rack4u', 'switch']);
 
+/**
+ * Largest accepted ingest body. A 64-drive NAS with several partitions per drive reports about
+ * 200 KB; the cap is checked while the body streams in, before any parsing.
+ */
+export const INGEST_MAX_BYTES = 1024 * 1024;
+
 export const ingestSchema = z.object({
   hostId: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
   name: z.string().trim().min(1).max(80),

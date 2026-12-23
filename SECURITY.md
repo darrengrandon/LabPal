@@ -9,15 +9,44 @@ Please do not open a public issue. Include steps to reproduce and the affected v
   machine. LabPal mounts it to read container state; start/stop/restart/prune stay disabled until
   an admin turns them on in Settings. If you do not need Docker features, remove the mount.
 - **One admin account.** Password hashed with scrypt; sessions are signed, HTTP-only, SameSite
-  cookies. Non-GET API calls must come from the same origin. Login is rate limited.
-- **Agents** push telemetry to `/api/ingest` with a per-install bearer token (Settings, Agents).
-  Regenerate it if it leaks; agents then need the new value.
+  cookies. Non-GET API calls must come from the same origin: a cross-site or same-site
+  `Sec-Fetch-Site`, or a foreign `Origin`, is refused before anything else runs.
+- **Rate limits** (per client, with doubling lockouts): failed sign-ins and wrong current
+  passwords 8 per 5 minutes (lockout up to 1 hour); first-run setup 20 per 5 minutes; wrong
+  ingest tokens 10 per 5 minutes; accepted agent pushes 240 per minute. The client is the TCP
+  peer address, written into a header by the server's preload (`peer.mjs`) so clients cannot
+  pick it; `X-Forwarded-For` is ignored. Behind a reverse proxy, set `TRUST_PROXY` to the
+  number of proxies in front of LabPal so the address the outermost one saw is used; without
+  it, everyone behind the proxy shares one limit.
+- **Agents** push telemetry to `/api/ingest` with a per-install bearer token (Settings, Agents),
+  compared in constant time. Bodies over 1 MiB are refused while streaming. Regenerate the token
+  if it leaks; agents then need the new value.
 - **File hub** is confined to `STORAGE_ROOT`. Paths are resolved and checked, including symlinks
-  that point outside. User files are served with `nosniff`; HTML, SVG and scripts are sandboxed
-  or sent as plain text so they cannot run in LabPal's origin.
+  that point outside and dangling or looping symlinks (refused: writing through one would create
+  its target wherever it points). Names are limited to 255 bytes and paths to 4096, as on Linux.
+  User files are served with `nosniff`; HTML, SVG and scripts are sandboxed or sent as plain
+  text so they cannot run in LabPal's origin.
 - **Checks** run `ping` without a shell after strict host validation. HTTP checks can reach any
   address the server can, by design: only admins can create monitors.
-- **Public surface:** `/status` (monitors you mark public), `/api/health`, login, first-run setup.
+- **Public surface:** `/status`, its RSS feed `/status/rss.xml` and the SVG badges
+  `/api/badge/<id>` (monitors you mark public; unknown and private ids look the same),
+  `/api/health`, login, first-run setup. `tests/routes.test.ts` fails if a handler becomes
+  public without being added to its allowlist.
 - **`DEMO_MODE=true` disables login.** Use it only on a machine nobody else can reach.
 - Prefer private access (the compose `tailscale` profile, a VPN) over forwarding port 3000 to the
   internet. If you must expose it, put it behind HTTPS.
+
+## Audit log
+- **v1.5 (Phase 2, task 32).** Found and fixed, each with a test written first:
+  - A dangling symlink inside `STORAGE_ROOT` pointing outside passed the jail (its target did
+    not exist, so the check fell back to the link's parent). An upload completing by copy (temp
+    dir on another filesystem, common with Docker volumes) would have written through it.
+  - The sign-in limiter keyed on `X-Forwarded-For`, which any client can set: a new value per
+    attempt bypassed it. It also counted successful sign-ins and never forgot clients.
+  - `/api/ingest` had no rate limit and no body size cap.
+  - Changing the password accepted an unbounded current password (hashed with scrypt) and did
+    not count wrong guesses.
+  - Cross-site writes without an `Origin` header were accepted; `Sec-Fetch-Site` is now checked.
+  Checked and fine: encoded and double-encoded `../` (decoded once by the router, then literal
+  names), NUL bytes, backslashes, route guards on every handler (route-table test plus an
+  anonymous E2E sweep of every guarded route and method).

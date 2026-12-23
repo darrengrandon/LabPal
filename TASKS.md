@@ -49,7 +49,7 @@ dev-log entry, local commit. No new dependencies.
 - [x] 31. Public /status: custom title + description; incident notes (admin-edited, shown publicly);
       RSS feed `/status/rss.xml`; SVG uptime badge `/api/badge/[monitorId]` (public monitors only,
       status and uptime styles). Tests + E2E.
-- [ ] 32. Security audit: jail fuzz (dangling and looping symlinks, encoded `../`, null bytes,
+- [x] 32. Security audit: jail fuzz (dangling and looping symlinks, encoded `../`, null bytes,
       backslashes, overlong names); route-table test (every mutating handler guarded, explicit
       public allowlist); Sec-Fetch-Site CSRF check; spoof-resistant rate limiting on login and
       `/api/ingest`; ingest body size cap. Findings in SECURITY.md + dev log.

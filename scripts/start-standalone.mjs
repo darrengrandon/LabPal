@@ -10,7 +10,8 @@ if (!existsSync(`${out}/server.js`)) {
 }
 cpSync('.next/static', `${out}/.next/static`, { recursive: true });
 cpSync('public', `${out}/public`, { recursive: true });
+cpSync('scripts/peer.mjs', `${out}/peer.mjs`);
 if (process.argv.includes('--prepare')) process.exit(0);
-const child = spawn(process.execPath, ['server.js'], { cwd: out, stdio: 'inherit', env: { ...process.env, HOSTNAME: process.env.HOSTNAME || '0.0.0.0' } });
+const child = spawn(process.execPath, ['--import', './peer.mjs', 'server.js'], { cwd: out, stdio: 'inherit', env: { ...process.env, HOSTNAME: process.env.HOSTNAME || '0.0.0.0' } });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
 child.on('exit', (code) => process.exit(code ?? 0));

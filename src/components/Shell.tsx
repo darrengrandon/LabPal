@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { UNAUTHORIZED_EVENT } from './client';
+import { signOut, UNAUTHORIZED_EVENT } from './client';
 import { CommandPalette } from './CommandPalette';
 import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconPulse, IconRack, IconSearch } from './icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -26,11 +26,6 @@ function isActive(path: string, href: string) {
 export function Shell({ children, demo }: { children: ReactNode; demo: boolean }) {
   const path = usePathname() ?? '/';
   const router = useRouter();
-  const signOut = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.replace('/login');
-    router.refresh();
-  };
   const [paletteOpen, setPaletteOpen] = useState(false);
   const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
   useEffect(() => {

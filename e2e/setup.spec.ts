@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, expectAccessible, expectNoOverflow, test } from './fixtures';
 
 // Runs against a fresh (non-demo) install. Order matters: setup, then the signed-in flows.
@@ -13,6 +15,41 @@ test('APIs refuse anonymous access before setup', async ({ request }) => {
   expect((await request.post('/api/backup/db', { data: 'x' })).status()).toBe(401);
   expect((await request.post('/api/backup/import', { data: {} })).status()).toBe(401);
   expect((await request.get('/api/health')).status()).toBe(200);
+});
+
+/** Every session-guarded handler in src/app/api, with sample ids filled in. */
+function guardedRoutes(): { method: string; url: string }[] {
+  const apiDir = path.resolve(__dirname, '../src/app/api');
+  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : d.name === 'route.ts' ? [path.join(dir, d.name)] : []));
+  return walk(apiDir).flatMap((file) => {
+    const url = '/api/' + path.relative(apiDir, path.dirname(file)).split(path.sep).join('/').replace('[kind]', 'events').replace(/\[\w+\]/g, '1');
+    return fs
+      .readFileSync(file, 'utf8')
+      .split(/(?=^export )/m)
+      .filter((part) => /^export const \w+ = api\(/.test(part) && !/public: true/.test(part))
+      .map((part) => ({ method: /^export const (\w+)/.exec(part)![1]!, url }));
+  });
+}
+
+test('every guarded route refuses anonymous callers, whatever the method', async ({ request }) => {
+  const routes = guardedRoutes();
+  expect(routes.length).toBeGreaterThan(45);
+  for (const { method, url } of routes) {
+    const res = await request.fetch(url, { method, data: method === 'GET' ? undefined : {} });
+    expect(res.status(), `${method} ${url}`).toBe(401);
+  }
+});
+
+test('cross-site writes are refused before anything else, even public ones', async ({ request }) => {
+  const attempts: Record<string, string>[] = [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'https://evil.example' }, { origin: 'null' }];
+  for (const headers of attempts) {
+    for (const url of ['/api/auth/login', '/api/setup', '/api/monitors', '/api/files/op']) {
+      const res = await request.post(url, { headers, data: { password: 'x' } });
+      expect(res.status(), `${url} ${JSON.stringify(headers)}`).toBe(403);
+    }
+  }
+  // Reads stay embeddable: badge and feed work from anywhere.
+  expect((await request.get('/status/rss.xml', { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(200);
 });
 
 test('setup wizard: discover, name this machine, set the admin password', async ({ page }) => {
@@ -126,6 +163,58 @@ test('restore from a snapshot brings back the earlier state and keeps the sessio
   expect(list.monitors.map((m: { name: string }) => m.name)).not.toContain('after-snapshot');
   const events = await (await page.request.get('/api/events?source=system')).json();
   expect(events.events[0].message).toMatch(/Database restored from a snapshot/);
+});
+
+test('ingest: oversized bodies are refused while streaming; a wrong token is not told apart by length', async ({ page }) => {
+  await login(page);
+  const token = ((await (await page.request.get('/api/settings')).json()) as { ingestToken: string }).ingestToken;
+  const big = await page.request.post('/api/ingest', { headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, data: JSON.stringify({ hostId: 'x', pad: 'a'.repeat(1024 * 1024 + 10) }) });
+  expect(big.status()).toBe(413);
+  for (const wrong of ['x', token.slice(1), token + 'x']) {
+    expect((await page.request.post('/api/ingest', { headers: { authorization: `Bearer ${wrong}` }, data: {} })).status()).toBe(401);
+  }
+});
+
+test('sign-out lands on a complete login page: a title in every frame, no cached pages behind it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __titles: string[] };
+    w.__titles = [];
+    const tick = () => {
+      w.__titles.push(`${location.pathname}|${document.querySelector('title')?.textContent ?? ''}`);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  for (const from of ['/settings', '/']) {
+    await login(page);
+    await page.goto(from);
+    // Settings has its own button; elsewhere it is the sidebar's (the only one on the page).
+    await (from === '/settings' ? page.getByRole('region', { name: 'Account' }).getByRole('button', { name: 'Sign out' }) : page.getByRole('button', { name: 'Sign out' })).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    const titles = await page.evaluate(() => (window as unknown as { __titles: string[] }).__titles);
+    expect(titles.filter((t) => t.endsWith('|')), from).toEqual([]);
+    // Back does not bring the signed-in page back from the client cache.
+    await page.goBack();
+    await page.waitForLoadState();
+    await expect(page.getByRole('heading', { level: 1, name: /^(Rack|Settings)$/ })).toHaveCount(0);
+    if (page.url() !== 'about:blank') await expect(page).toHaveURL(/\/login/);
+  }
+});
+
+// Last: it locks this client out of signing in.
+test('sign-in lockout: rotating X-Forwarded-For does not reset it; Retry-After is sent', async ({ request }) => {
+  let status = 0;
+  for (let i = 0; i < 8; i++) {
+    const res = await request.post('/api/auth/login', { headers: { 'x-forwarded-for': `203.0.113.${i}`, 'x-real-ip': `198.51.100.${i}`, 'x-labpal-peer': `192.0.2.${i}` }, data: { password: `wrong-${i}` } });
+    status = res.status();
+    if (status === 429) break;
+    expect(status).toBe(401);
+  }
+  const locked = await request.post('/api/auth/login', { headers: { 'x-forwarded-for': '198.18.0.1', 'x-labpal-peer': '198.18.0.2' }, data: { password: PASSWORD } });
+  expect(locked.status()).toBe(429);
+  expect(Number(locked.headers()['retry-after'])).toBeGreaterThan(0);
+  expect((await locked.json()).error).toMatch(/^Too many attempts\. Try again in \d+ (s|min)\.$/);
 });
 
 async function login(page: import('@playwright/test').Page) {

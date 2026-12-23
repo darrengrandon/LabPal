@@ -1,9 +1,8 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import { ARCHETYPES, type HostView, type RackView } from '@/lib/types';
 import { ago } from '@/lib/format';
-import { apiFetch, ApiError, usePoll, useNow } from '../client';
+import { apiFetch, ApiError, signOut, usePoll, useNow } from '../client';
 import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
 import { BackupSection } from './BackupSection';
 import { RackSlots } from './RackEditor';
@@ -359,7 +358,6 @@ function AgentSection({ s, refresh }: { s: Settings; refresh: () => Promise<void
 }
 
 function PasswordSection() {
-  const router = useRouter();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -372,11 +370,7 @@ function PasswordSection() {
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={async () => {
-            await fetch('/api/auth/logout', { method: 'POST' });
-            router.replace('/login');
-            router.refresh();
-          }}
+          onClick={signOut}
        >
           <IconLogout />
           Sign out

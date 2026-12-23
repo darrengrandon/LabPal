@@ -528,3 +528,53 @@ Notes / limits:
   expects the new `note` column in the incident CSV header.
 - Found on the way: an axe `label-content-name-mismatch` on the note buttons (visible "Add note",
   name "Add public note: …"); the accessible name now starts with the visible text.
+
+## M20 — Task 32: security audit
+
+Findings (each reproduced by a failing test first, then fixed; details in SECURITY.md "Audit log"):
+- **Jail: dangling symlink escape.** `root/dangle -> /outside/not-yet` passed `resolveSafe`
+  (realpath failed, so the walk-up checked the link's parent). An upload completing by copy
+  (temp dir on another filesystem) would write through it. Dangling and looping links anywhere
+  in a path are now refused (`lstat` sees an entry `realpath` cannot resolve, or ELOOP).
+  Names are limited to 255 bytes and paths to 4096 bytes (previously 255 UTF-16 units, so a
+  128 × "é" name passed and failed later with ENAMETOOLONG).
+- **Sign-in limiter was spoofable**: keyed on client-sent `X-Forwarded-For`, counted successes,
+  never pruned. New `src/server/auth/limit.ts`: `Limiter` (window + doubling lockouts up to a
+  cap, idle pruning, `maxKeys` bound) and `clientKey` (pinned TCP peer; with `TRUST_PROXY=N`,
+  the XFF entry the outermost trusted proxy appended; IPv6 grouped by /64; junk ignored).
+  Next.js only fills XFF from the socket when the client sent none, so the peer address is
+  pinned by a 10-line preload, `scripts/peer.mjs` (`node --import ./peer.mjs server.js` in the
+  Dockerfile, start script and Playwright servers), which overwrites `x-labpal-peer` on every
+  request and sets `LABPAL_PEER_HEADER=1`; without it (`next dev`) all clients share one bucket.
+- **`/api/ingest`**: no rate limit, no body cap. Now wrong tokens 10 / 5 min, pushes 240 / min,
+  1 MiB cap checked while streaming (`bodyCapped`), token compared as SHA-256 digests so the
+  timing does not depend on its length.
+- **Password change**: unbounded current password (scrypt input) and unlimited guesses with a
+  session. Now capped at 200 chars and counted as failed sign-ins.
+- **CSRF**: writes with no `Origin` were accepted. `sameOrigin` (now pure, `auth/origin.ts`)
+  refuses `Sec-Fetch-Site: cross-site | same-site` first; GET/HEAD stay open so the badge and
+  feed embed anywhere.
+- Setup (discovery + scrypt) is rate-limited too: 20 calls / 5 min.
+- 429 responses carry `Retry-After` and say how long to wait.
+
+Checked and fine: percent-encoded and double-encoded `../` are literal names after the router's
+single decode; NUL bytes; backslashes; every handler guarded.
+
+Tests: `tests/jail.test.ts` (+7, incl. a 3000-case seeded fuzz with escape and real-path
+assertions, and an Uploads test against dangling links), `tests/origin.test.ts` (5),
+`tests/limit.test.ts` (10), `tests/peer.test.ts` (preload in a child process: spoofed header
+overwritten), `tests/routes.test.ts` (route table with an explicit public allowlist; fails on any
+new public or unwrapped handler). E2E (fresh install): anonymous sweep of every guarded route
+and method → 401, cross-site/same-site/foreign/`null` origin writes → 403 even on public
+routes, ingest 413 over 1 MiB, sign-in lockout survives rotating XFF / X-Real-IP / a spoofed peer
+header and sends Retry-After.
+
+Not done here (needs a new dependency, so it waits for approval in Phase 3): `import
+'server-only'` guards.
+- Found by the full run (intermittent axe `document-title` on /login after sign-out): signing
+  out did `router.replace('/login')` + `router.refresh()`, and a frame trace showed the document
+  with no `<title>` for 1–3 frames in 5 of 8 sign-outs (ordinary navigation: 0 of 16). Both
+  sign-out buttons now share `signOut()` in `components/client.ts`, which loads /login as a new
+  document: complete on arrival, and the client router cache of signed-in pages goes with the old
+  document. Test (failed before): frame-by-frame title trace across both sign-out buttons, and
+  Back shows no signed-in page.

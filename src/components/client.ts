@@ -123,3 +123,13 @@ export function useIsPhone() {
 export function usePrefersReducedMotion() {
   return useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
 }
+
+/**
+ * Signs out and loads /login as a new document: the client router cache, which holds pages
+ * rendered while signed in, goes with the old one, and the login page arrives complete (a soft
+ * navigation plus refresh left it without a <title> for a few frames).
+ */
+export async function signOut() {
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+  window.location.replace('/login');
+}

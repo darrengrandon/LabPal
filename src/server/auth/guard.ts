@@ -3,6 +3,9 @@ import { getDb } from '../db';
 import { getSetting } from '../db/settings';
 import { env } from '../env';
 import { SESSION_COOKIE, verifySessionToken } from './session';
+import { sameOrigin } from './origin';
+
+export { sameOrigin };
 
 /** Session check for server components and route handlers. Demo mode is always signed in. */
 export async function isAuthed(): Promise<boolean> {
@@ -15,19 +18,6 @@ export async function isAuthed(): Promise<boolean> {
 export function isSetupComplete(): boolean {
   if (env().demo) return true;
   return getSetting(getDb(), 'setupComplete');
-}
-
-/** Same-origin check for state-changing requests (defence in depth on top of SameSite=Lax). */
-export function sameOrigin(req: Request): boolean {
-  if (req.method === 'GET' || req.method === 'HEAD') return true;
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
 }
 
 export function json(data: unknown, status = 200, headers?: HeadersInit) {

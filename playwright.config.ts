@@ -42,7 +42,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `rm -rf "${dataDir('demo')}" && node server.js`,
+      command: `rm -rf "${dataDir('demo')}" && node --import ./peer.mjs server.js`,
       cwd: standalone,
       url: `http://localhost:${DEMO_PORT}/api/health`,
       env: { PORT: String(DEMO_PORT), HOSTNAME: '127.0.0.1', DEMO_MODE: 'true', DATA_DIR: dataDir('demo'), TZ: 'UTC' },
@@ -50,7 +50,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `rm -rf "${dataDir('fresh')}" && node server.js`,
+      command: `rm -rf "${dataDir('fresh')}" && node --import ./peer.mjs server.js`,
       cwd: standalone,
       url: `http://localhost:${FRESH_PORT}/api/health`,
       env: { PORT: String(FRESH_PORT), HOSTNAME: '127.0.0.1', DATA_DIR: dataDir('fresh'), DOCKER_SOCKET: '/nonexistent/docker.sock', TZ: 'UTC' },

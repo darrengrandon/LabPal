@@ -6,9 +6,16 @@ import { errorStatus } from './files/ops';
 export { json };
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public fields?: Record<string, string>) {
+  constructor(public status: number, message: string, public fields?: Record<string, string>, public headers?: Record<string, string>) {
     super(message);
   }
+}
+
+/** 429 with Retry-After for a client the limiter has locked out. */
+export function tooMany(waitMs: number, what = 'attempts'): HttpError {
+  const secs = Math.max(1, Math.ceil(waitMs / 1000));
+  const when = secs < 90 ? `${secs} s` : `${Math.ceil(secs / 60)} min`;
+  return new HttpError(429, `Too many ${what}. Try again in ${when}.`, undefined, { 'retry-after': String(secs) });
 }
 
 /** Wraps a route handler with the session guard (unless public) and uniform error JSON. */
@@ -23,7 +30,7 @@ export function api<C = unknown>(fn: (req: Request, ctx: C) => Promise<Response>
     try {
       return await fn(req, ctx);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message, fields: e.fields }, e.status);
+      if (e instanceof HttpError) return json({ error: e.message, fields: e.fields }, e.status, e.headers);
       if (e instanceof ZodError) return json({ error: 'Invalid input', fields: fieldErrors(e) }, 400);
       const { status, message } = errorStatus(e);
       if (status === 500) console.error('[labpal api]', e);

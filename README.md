@@ -53,6 +53,7 @@ docker run -d --name labpal-agent --restart unless-stopped \
 | `AGENT_MODE` | `false` | Report telemetry to `LABPAL_SERVER` instead of running the UI |
 | `LABPAL_SERVER`, `LABPAL_TOKEN` | | Agent target and ingest token |
 | `AGENT_INTERVAL` | `15` | Agent report interval, seconds |
+| `TRUST_PROXY` | `0` | Reverse proxies in front of LabPal, so rate limits see real client addresses (see SECURITY.md) |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Docker API socket |
 | `PORT` | `3000` | HTTP port |
 
