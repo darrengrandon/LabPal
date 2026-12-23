@@ -521,6 +521,17 @@ fieldset.field > legend {
   padding: var(--s-4);
 }
 
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 48px;
+  padding: var(--s-2) var(--s-4);
+  border-top: var(--hair);
+}
+
 .divider {
   border: 0;
   border-top: var(--hair);

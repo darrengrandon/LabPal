@@ -78,6 +78,22 @@ export const heartbeats = sqliteTable(
   (t) => [index('heartbeats_monitor_ts').on(t.monitorId, t.ts)],
 );
 
+/**
+ * Heartbeat counts per monitor, UTC hour (`ts / 3600000`) and status. Maintained by SQLite
+ * triggers on `heartbeats` (see the migration that creates it), so every write path, the
+ * retention prune and cascades keep it exact. Uptime windows read this instead of the raw rows.
+ */
+export const heartbeatHours = sqliteTable(
+  'heartbeat_hours',
+  {
+    monitorId: integer('monitor_id').notNull().references(() => monitors.id, { onDelete: 'cascade' }),
+    hour: integer('hour').notNull(),
+    status: text('status', { enum: ['pending', 'up', 'down', 'maintenance'] }).notNull(),
+    n: integer('n').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.monitorId, t.hour, t.status] })],
+);
+
 export const incidents = sqliteTable(
   'incidents',
   {
@@ -89,7 +105,7 @@ export const incidents = sqliteTable(
     /** Admin-written explanation, shown on the public status page and in its feed. */
     note: text('note').notNull().default(''),
   },
-  (t) => [index('incidents_monitor').on(t.monitorId, t.startedAt)],
+  (t) => [index('incidents_monitor').on(t.monitorId, t.startedAt), index('incidents_started').on(t.startedAt)],
 );
 
 export const maintenance = sqliteTable('maintenance', {

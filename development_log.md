@@ -578,3 +578,36 @@ Not done here (needs a new dependency, so it waits for approval in Phase 3): `im
   document: complete on arrival, and the client router cache of signed-in pages goes with the old
   document. Test (failed before): frame-by-frame title trace across both sign-out buttons, and
   Back shows no signed-in page.
+
+## M21 — Task 33: stress, pagination and query budgets
+
+- **Query budget (test first).** At 60 monitors × 30 days of 60 s checks (2.6M heartbeats) the
+  monitor list took 1,281 ms and the public status page 966 ms. better-sqlite3 is synchronous,
+  so each such request froze the server and the scheduler, and `/status` is public. New
+  `heartbeat_hours` rollup (monitor, UTC hour, status, n), kept exact by SQLite triggers on
+  insert / delete / update of `heartbeats`, so the runner, the 31-day prune, monitor-delete
+  cascades and imports need no changes; migration `0002` backfills existing installs.
+  `countsSince` sums whole hours from the rollup and reads raw rows only for the partial first
+  hour; the status page's daily bars come from the rollup (and a per-day map instead of a
+  scan per monitor and day). Now 57 ms and 78 ms; budget 250 ms in `tests/heartbeats.test.ts`,
+  plus an exactness test against brute-force counts through inserts, deletes, updates, the
+  prune and a cascade, for unaligned windows.
+- Snapshot restore copies tables one by one; copying the rollup collided with the rows its
+  triggers had just built. Derived tables are now skipped and rebuilt from the restored rows
+  (`DERIVED` in `backup/sqlite.ts`); the restore test checks the rollup matches the heartbeats.
+- **Cursor pagination.** `src/lib/cursor.ts` (keyset on `(ts desc, id desc)`, cursor `ts.id`,
+  strict parser). `/api/events` and `/api/incidents` take `limit` (1–500, default 100) and
+  `before`, return `next` (null at the end); a bad cursor is a 400. New index
+  `incidents_started`. Logs: `usePaged` polls the first page and loads older pages on demand
+  ("Show older events/incidents"), merging by id so rows never go missing when new ones arrive
+  while older pages are open; the footer counts what is shown and says when nothing older is
+  left; filters start over.
+- **Scale instance.** `DEMO_STRESS=true` (demo only, tests only) tops the demo up to 60
+  monitors (30 days of 5-minute heartbeats), 1,200 incidents and 5,000 events. Playwright
+  runs it as a third server on :3303 with `stress-desktop` / `stress-mobile` projects.
+- Tests: `tests/cursor.test.ts` (3), `tests/pagination.test.ts` (3: incidents walk with ties
+  and a row arriving mid-walk, events with filters, the stress seed's targets),
+  `tests/heartbeats.test.ts` (2). `e2e/stress.spec.ts` (5 × 2 viewports): 60-monitor list,
+  status page with 32 public monitors, API walk of every page (each row once, strictly
+  ordered), the UI walking all incident pages to "no older incidents", filtered events
+  paging; zero overflow and zero axe violations throughout.

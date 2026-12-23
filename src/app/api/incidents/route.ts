@@ -1,5 +1,16 @@
-import { api, json } from '@/server/api';
+import { z } from 'zod';
+import { api, HttpError, json } from '@/server/api';
 import { getDb } from '@/server/db';
 import { listIncidents } from '@/server/queries';
+import { parseCursor } from '@/lib/cursor';
 
-export const GET = api(async () => json({ incidents: listIncidents(getDb(), 200) }));
+const q = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100), before: z.string().max(40).optional() });
+
+/** Newest-first incidents. `next` is the cursor for older rows (`?before=`), null at the end. */
+export const GET = api(async (req) => {
+  const p = q.parse(Object.fromEntries(new URL(req.url).searchParams));
+  const before = p.before === undefined ? null : parseCursor(p.before);
+  if (p.before !== undefined && !before) throw new HttpError(400, 'Invalid cursor');
+  const page = listIncidents(getDb(), { limit: p.limit, before });
+  return json({ incidents: page.items, next: page.next });
+});

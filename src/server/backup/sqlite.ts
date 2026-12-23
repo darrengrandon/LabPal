@@ -84,6 +84,14 @@ const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
  * snapshot to this build's schema, keep a safety copy of the live database, then swap all
  * rows in one transaction. Returns the safety copy's path.
  */
+/**
+ * Tables derived from others (kept by triggers). A restore never copies them; it rebuilds them
+ * from the restored rows, so they cannot disagree with the data.
+ */
+const DERIVED: Record<string, string> = {
+  heartbeat_hours: 'INSERT INTO main.heartbeat_hours (monitor_id, hour, status, n) SELECT monitor_id, ts / 3600000, status, count(*) FROM main.heartbeats GROUP BY 1, 2, 3',
+};
+
 export async function restoreInPlace(sqlite: Database.Database, upload: string, opts: { dataDir: string; migrationsDir: string; now?: number }): Promise<string> {
   validateBackup(upload, opts.migrationsDir);
   // Bring an older snapshot up to the current schema (openDb runs the migrations).
@@ -103,11 +111,15 @@ export async function restoreInPlace(sqlite: Database.Database, upload: string, 
     sqlite.transaction(() => {
       for (const t of [...live].reverse()) sqlite.prepare(`DELETE FROM main.${q(t)}`).run();
       for (const t of live) {
-        if (!incoming.has(t)) continue;
+        if (!incoming.has(t) || DERIVED[t]) continue;
         const cols = (sqlite.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).all(t) as { name: string }[]).map((c) => q(c.name));
         const srcCols = new Set((sqlite.prepare(`SELECT name FROM pragma_table_info(?, 'src')`).all(t) as { name: string }[]).map((c) => q(c.name)));
         const shared = cols.filter((c) => srcCols.has(c)).join(', ');
         sqlite.prepare(`INSERT INTO main.${q(t)} (${shared}) SELECT ${shared} FROM src.${q(t)}`).run();
+      }
+      for (const [t, rebuild] of Object.entries(DERIVED)) {
+        sqlite.prepare(`DELETE FROM main.${q(t)}`).run();
+        sqlite.prepare(rebuild).run();
       }
       const broken = sqlite.prepare('PRAGMA main.foreign_key_check').all();
       if (broken.length) throw new BackupError(`Snapshot has ${broken.length} broken references`);

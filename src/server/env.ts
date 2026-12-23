@@ -10,6 +10,8 @@ export function env() {
     dataDir,
     storageRoot: path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_ROOT || path.join(/*turbopackIgnore: true*/ dataDir, demo ? 'demo-files' : 'files')),
     demo,
+    /** Tests only: scale data on top of the demo (60 monitors, 1,200 incidents, 5,000 events). */
+    demoStress: demo && flag(process.env.DEMO_STRESS),
     agent: flag(process.env.AGENT_MODE),
     agentServer: process.env.LABPAL_SERVER || '',
     agentToken: process.env.LABPAL_TOKEN || '',

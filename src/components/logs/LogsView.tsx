@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { dateTime, duration } from '@/lib/format';
-import { apiFetch, usePoll } from '../client';
+import { apiFetch } from '../client';
+import { usePaged } from './usePaged';
 import { Empty, Notice, Skeleton, StatusLabel, TableWrap } from '../ui';
 
 type Ev = { id: number; ts: number; level: 'info' | 'warn' | 'error'; source: string; message: string };
@@ -18,8 +19,8 @@ export function LogsView() {
   const [source, setSource] = useState('');
   const [level, setLevel] = useState('');
   const qs = new URLSearchParams({ ...(source ? { source } : {}), ...(level ? { level } : {}) }).toString();
-  const ev = usePoll<{ events: Ev[] }>(tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null, 10_000);
-  const inc = usePoll<{ incidents: Inc[] }>(tab === 'incidents' ? '/api/incidents' : null, 15_000);
+  const ev = usePaged<Ev, { events: Ev[]; next: string | null }>(tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null, (d) => d.events, (e) => ({ ts: e.ts, id: e.id }), 10_000);
+  const inc = usePaged<Inc, { incidents: Inc[]; next: string | null }>(tab === 'incidents' ? '/api/incidents' : null, (d) => d.incidents, (i) => ({ ts: i.startedAt, id: i.id }), 15_000);
 
   return (
     <div className="page">
@@ -54,9 +55,9 @@ export function LogsView() {
             </div>
             {ev.error ? <Notice tone="error">{ev.error}</Notice> : null}
             <section className="panel" aria-label="Events">
-              {ev.loading && !ev.data ? (
+              {ev.loading && !ev.loaded ? (
                 <div className="panel-body"><Skeleton rows={8} /></div>
-              ) : !ev.data?.events.length ? (
+              ) : !ev.rows.length ? (
                 <Empty title="No events">{source || level ? 'Nothing matches these filters.' : 'Checks, alerts, Docker actions, file changes and sign-ins are logged here.'}</Empty>
               ) : (
                 <TableWrap label="Event table">
@@ -70,7 +71,7 @@ export function LogsView() {
                       </tr>
                     </thead>
                     <tbody>
-                      {ev.data.events.map((e) => (
+                      {ev.rows.map((e) => (
                         <tr key={e.id}>
                           <td className="num xsmall nowrap">{dateTime(e.ts)}</td>
                           <td><span className="lvl" data-l={e.level}>{e.level === 'warn' ? 'Warning' : e.level === 'error' ? 'Error' : 'Info'}</span></td>
@@ -82,15 +83,16 @@ export function LogsView() {
                   </table>
                 </TableWrap>
               )}
+              {ev.rows.length ? <PageFoot what="events" shown={ev.rows.length} more={!!ev.next} loading={ev.loadingOlder} error={ev.olderError} onMore={ev.loadOlder} /> : null}
             </section>
           </>
         ) : (
           <>
             {inc.error ? <Notice tone="error">{inc.error}</Notice> : null}
             <section className="panel" aria-label="Incidents">
-              {inc.loading && !inc.data ? (
+              {inc.loading && !inc.loaded ? (
                 <div className="panel-body"><Skeleton rows={6} /></div>
-              ) : !inc.data?.incidents.length ? (
+              ) : !inc.rows.length ? (
                 <Empty title="No incidents">A monitor that fails past its retry threshold opens an incident here.</Empty>
               ) : (
                 <TableWrap label="Incident table">
@@ -105,14 +107,20 @@ export function LogsView() {
                       </tr>
                     </thead>
                     <tbody>
-                      {inc.data.incidents.map((i) => (
+                      {inc.rows.map((i) => (
                         <tr key={i.id}>
                           <td><Link href={`/monitors/${i.monitorId}`}>{i.monitorName}</Link></td>
                           <td className="num xsmall nowrap">{dateTime(i.startedAt)}</td>
                           <td className="num xsmall nowrap cell-full" data-label="Duration">{i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}</td>
                           <td className="mono xsmall break c-wide-text cell-full">{i.cause}</td>
                           <td className="cell-full" data-label="Public note">
-                            <NoteCell inc={i} onSaved={inc.refresh} />
+                            <NoteCell
+                              inc={i}
+                              onSaved={async (note) => {
+                                inc.patch(i.id, (r) => ({ ...r, note }));
+                                await inc.refresh();
+                              }}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -120,6 +128,7 @@ export function LogsView() {
                   </table>
                 </TableWrap>
               )}
+              {inc.rows.length ? <PageFoot what="incidents" shown={inc.rows.length} more={!!inc.next} loading={inc.loadingOlder} error={inc.olderError} onMore={inc.loadOlder} /> : null}
             </section>
           </>
         )}
@@ -129,7 +138,23 @@ export function LogsView() {
 }
 
 /** The note shown on /status for this incident; edited in place. */
-function NoteCell({ inc, onSaved }: { inc: Inc; onSaved: () => Promise<void> }) {
+function PageFoot({ what, shown, more, loading, error, onMore }: { what: string; shown: number; more: boolean; loading: boolean; error: string | null; onMore: () => void }) {
+  return (
+    <div className="panel-foot">
+      <span className="xsmall muted" aria-live="polite">
+        <span className="num">{shown.toLocaleString('en-US')}</span> {what} shown{more ? '' : `, no older ${what}`}
+      </span>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {more ? (
+        <button type="button" className="btn" onClick={onMore} disabled={loading} aria-busy={loading}>
+          {loading ? 'Loading' : `Show older ${what}`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function NoteCell({ inc, onSaved }: { inc: Inc; onSaved: (note: string) => Promise<void> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = `note-${inc.id}`;
@@ -154,7 +179,7 @@ function NoteCell({ inc, onSaved }: { inc: Inc; onSaved: () => Promise<void> }) 
           await apiFetch(`/api/incidents/${inc.id}`, { method: 'PATCH', json: { note: draft } });
           setDraft(null);
           setError(null);
-          await onSaved();
+          await onSaved(draft.trim());
         } catch (err) {
           setError((err as Error).message);
         }

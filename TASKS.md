@@ -53,7 +53,7 @@ dev-log entry, local commit. No new dependencies.
       backslashes, overlong names); route-table test (every mutating handler guarded, explicit
       public allowlist); Sec-Fetch-Site CSRF check; spoof-resistant rate limiting on login and
       `/api/ingest`; ingest body size cap. Findings in SECURITY.md + dev log.
-- [ ] 33. Stress + pagination: cursor pagination for incidents and events (API + UI); 60 monitors,
+- [x] 33. Stress + pagination: cursor pagination for incidents and events (API + UI); 60 monitors,
       1,200 incidents, 5,000 events seeded into a separate test instance; E2E zero overflow, zero
       axe violations, pagination walks every page; query-time budget for monitor list at 30 days
       of heartbeats.

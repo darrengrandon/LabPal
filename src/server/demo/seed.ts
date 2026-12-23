@@ -9,6 +9,8 @@ import type { Archetype, HardwareTelemetry, Telemetry } from '@/lib/types';
 import { prng, simulateCheck } from './sim';
 import { writeSampleFiles } from './files';
 import { demoStorage } from './storage';
+import { seedStress } from './stress';
+import { env } from '../env';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 const GB = 1024 ** 3;
@@ -188,6 +190,7 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
     for (const [ts, level, source, message] of ev) tx.insert(events).values({ ts, level, source, message }).run();
   });
 
+  if (env().demoStress) seedStress(db, now);
   setSetting(db, 'setupComplete', true);
   setSetting(db, 'statusTitle', 'Homelab status');
   setSetting(db, 'demoSeeded', true);

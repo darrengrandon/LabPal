@@ -260,6 +260,8 @@ describe('SQLite snapshot and restore', () => {
 
     const safety = await restoreInPlace(live.sqlite, snap, { dataDir: dir, migrationsDir: migrationsFolder() });
     expect({ monitors: n(live.db, monitors), beats: n(live.db, heartbeats), incidents: n(live.db, incidents) }).toEqual(before);
+    // The hourly rollup is rebuilt from the restored heartbeats, not copied: it matches them.
+    expect(live.sqlite.prepare('SELECT coalesce(sum(n), 0) AS n FROM heartbeat_hours').get()).toEqual({ n: before.beats });
     expect(getSetting(live.db, 'statusTitle')).toBe(titleBefore);
     expect(live.db.select().from(racks).where(eq(racks.id, 'new')).get()).toBeUndefined();
     expect(live.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);

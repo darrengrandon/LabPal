@@ -1,6 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { toPage, type Cursor } from '@/lib/cursor';
 import type { DB } from './db';
-import { channels, heartbeats, hostMetrics, hosts, incidents, maintenance, monitorChannels, monitors, racks, type Monitor } from './db/schema';
+import { channels, events, heartbeatHours, heartbeats, hostMetrics, hosts, incidents, maintenance, monitorChannels, monitors, racks, type Monitor } from './db/schema';
+
+type EventRow = typeof events.$inferSelect;
 import type { HostView, MonitorStatus, MonitorView, RackView, Telemetry, Archetype } from '@/lib/types';
 import { describeTarget } from './monitor/checks';
 import { DAY, dayStatus, uptimePercent, type StatusCounts } from './monitor/uptime';
@@ -12,18 +15,45 @@ import type { ChannelType } from '@/lib/schemas';
 /** In demo mode the file hub is shown as running on the mini PC. */
 const DEMO_HUB_HOST = 'tiny-01';
 
-export function countsSince(db: DB, since: number, ids?: number[]) {
-  const rows = db
-    .select({ id: heartbeats.monitorId, status: heartbeats.status, n: sql<number>`count(*)` })
-    .from(heartbeats)
-    .where(ids ? and(gte(heartbeats.ts, since), inArray(heartbeats.monitorId, ids)) : gte(heartbeats.ts, since))
-    .groupBy(heartbeats.monitorId, heartbeats.status)
-    .all();
-  const map = new Map<number, StatusCounts>();
+const HOUR = 3_600_000;
+
+function addCounts(map: Map<number, StatusCounts>, rows: { id: number; status: MonitorStatus; n: number }[]) {
   for (const r of rows) {
     const c = map.get(r.id) ?? {};
-    c[r.status] = r.n;
+    c[r.status] = (c[r.status] ?? 0) + r.n;
     map.set(r.id, c);
+  }
+}
+
+/**
+ * Heartbeat counts per monitor and status since `since` (exact). Whole hours come from the
+ * trigger-maintained `heartbeat_hours` rollup; only the partial first hour reads raw rows, so
+ * the cost no longer grows with the window.
+ */
+export function countsSince(db: DB, since: number, ids?: number[]) {
+  const monitorIds = ids ?? db.select({ id: monitors.id }).from(monitors).all().map((r) => r.id);
+  const map = new Map<number, StatusCounts>();
+  if (!monitorIds.length) return map;
+  const firstHour = Math.ceil(since / HOUR);
+  addCounts(
+    map,
+    db
+      .select({ id: heartbeatHours.monitorId, status: heartbeatHours.status, n: sql<number>`sum(${heartbeatHours.n})`.mapWith(Number) })
+      .from(heartbeatHours)
+      .where(and(inArray(heartbeatHours.monitorId, monitorIds), gte(heartbeatHours.hour, firstHour)))
+      .groupBy(heartbeatHours.monitorId, heartbeatHours.status)
+      .all(),
+  );
+  if (since < firstHour * HOUR) {
+    addCounts(
+      map,
+      db
+        .select({ id: heartbeats.monitorId, status: heartbeats.status, n: sql<number>`count(*)`.mapWith(Number) })
+        .from(heartbeats)
+        .where(and(inArray(heartbeats.monitorId, monitorIds), gte(heartbeats.ts, since), lt(heartbeats.ts, firstHour * HOUR)))
+        .groupBy(heartbeats.monitorId, heartbeats.status)
+        .all(),
+    );
   }
   return map;
 }
@@ -99,8 +129,11 @@ export function monitorDetail(db: DB, id: number, now = Date.now()) {
   return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, latency, incidents: inc, channelIds, now };
 }
 
-export function listIncidents(db: DB, limit = 100) {
-  return db
+/** Newest-first incidents, one page at a time (see `@/lib/cursor`). */
+export function listIncidents(db: DB, opts: { limit?: number; before?: Cursor | null } = {}) {
+  const limit = opts.limit ?? 100;
+  const c = opts.before;
+  const rows = db
     .select({
       id: incidents.id,
       monitorId: incidents.monitorId,
@@ -112,9 +145,23 @@ export function listIncidents(db: DB, limit = 100) {
     })
     .from(incidents)
     .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
-    .orderBy(desc(incidents.startedAt))
-    .limit(limit)
+    .where(c ? or(lt(incidents.startedAt, c.ts), and(eq(incidents.startedAt, c.ts), lt(incidents.id, c.id))) : undefined)
+    .orderBy(desc(incidents.startedAt), desc(incidents.id))
+    .limit(limit + 1)
     .all();
+  return toPage(rows, limit, (r) => ({ ts: r.startedAt, id: r.id }));
+}
+
+/** Newest-first events, optionally filtered, one page at a time. */
+export function listEvents(db: DB, opts: { source?: EventRow['source']; level?: EventRow['level']; limit?: number; before?: Cursor | null } = {}) {
+  const limit = opts.limit ?? 100;
+  const c = opts.before;
+  const where: SQL[] = [];
+  if (opts.source) where.push(eq(events.source, opts.source));
+  if (opts.level) where.push(eq(events.level, opts.level));
+  if (c) where.push(or(lt(events.ts, c.ts), and(eq(events.ts, c.ts), lt(events.id, c.id)))!);
+  const rows = db.select().from(events).where(where.length ? and(...where) : undefined).orderBy(desc(events.ts), desc(events.id)).limit(limit + 1).all();
+  return toPage(rows, limit, (r) => ({ ts: r.ts, id: r.id }));
 }
 
 export function listMaintenance(db: DB) {
@@ -181,24 +228,30 @@ export function statusPageData(db: DB, now = Date.now()) {
   const pub = db.select().from(monitors).where(and(eq(monitors.isPublic, true), eq(monitors.enabled, true))).orderBy(asc(monitors.name)).all();
   const ids = pub.map((m) => m.id);
   const start = Math.floor(now / DAY) * DAY - 29 * DAY;
-  // Integer day index. DAY must be a literal: a bound JS number is REAL in SQLite, making the
-  // division fractional so every heartbeat became its own group.
-  const dayBucket = sql`(${heartbeats.ts} / ${sql.raw(String(DAY))})`;
+  // Integer day index from the hourly rollup (UTC days are whole hours). The divisor must be a
+  // literal: a bound JS number is REAL in SQLite, which would make the division fractional.
+  const dayBucket = sql`(${heartbeatHours.hour} / ${sql.raw(String(DAY / HOUR))})`;
   const rows = ids.length
     ? db
-        .select({ id: heartbeats.monitorId, day: sql<number>`${dayBucket}`.mapWith(Number), status: heartbeats.status, n: sql<number>`count(*)`.mapWith(Number) })
-        .from(heartbeats)
-        .where(and(inArray(heartbeats.monitorId, ids), gte(heartbeats.ts, start)))
-        .groupBy(heartbeats.monitorId, dayBucket, heartbeats.status)
+        .select({ id: heartbeatHours.monitorId, day: sql<number>`${dayBucket}`.mapWith(Number), status: heartbeatHours.status, n: sql<number>`sum(${heartbeatHours.n})`.mapWith(Number) })
+        .from(heartbeatHours)
+        .where(and(inArray(heartbeatHours.monitorId, ids), gte(heartbeatHours.hour, start / HOUR)))
+        .groupBy(heartbeatHours.monitorId, dayBucket, heartbeatHours.status)
         .all()
     : [];
+  const byDay = new Map<string, StatusCounts>();
+  for (const r of rows) {
+    const key = `${r.id}:${r.day}`;
+    const c = byDay.get(key) ?? {};
+    c[r.status] = (c[r.status] ?? 0) + r.n;
+    byDay.set(key, c);
+  }
   const d30 = countsSince(db, now - 30 * DAY, ids);
   const firstDay = Math.floor(start / DAY);
   const list = pub.map((m) => {
     const days = Array.from({ length: 30 }, (_, i) => {
       const day = firstDay + i;
-      const c: StatusCounts = {};
-      for (const r of rows) if (r.id === m.id && r.day === day) c[r.status] = (c[r.status] ?? 0) + r.n;
+      const c = byDay.get(`${m.id}:${day}`) ?? {};
       return { day: day * DAY, status: dayStatus(c), uptime: uptimePercent(c) };
     });
     return { id: m.id, name: m.name, status: m.status, uptime30: uptimePercent(d30.get(m.id) ?? {}), latencyMs: m.lastLatencyMs, days };

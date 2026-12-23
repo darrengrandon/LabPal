@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const DEMO_PORT = 3301;
 const FRESH_PORT = 3302;
+const STRESS_PORT = 3303;
 const root = path.resolve(__dirname);
 const standalone = path.join(root, '.next/standalone');
 const dataDir = (name: string) => path.join(root, 'test-results', `data-${name}`);
@@ -26,13 +27,23 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: /setup\.spec/,
+      testIgnore: /(setup|stress)\.spec/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'dark', timezoneId: 'America/New_York' },
     },
     {
       name: 'mobile',
-      testIgnore: /setup\.spec/,
+      testIgnore: /(setup|stress)\.spec/,
       use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'light', timezoneId: 'Asia/Kolkata' },
+    },
+    {
+      name: 'stress-desktop',
+      testMatch: /stress\.spec/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${STRESS_PORT}`, colorScheme: 'dark', timezoneId: 'America/New_York' },
+    },
+    {
+      name: 'stress-mobile',
+      testMatch: /stress\.spec/,
+      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, baseURL: `http://localhost:${STRESS_PORT}`, colorScheme: 'light', timezoneId: 'Asia/Kolkata' },
     },
     {
       name: 'setup',
@@ -56,6 +67,15 @@ export default defineConfig({
       env: { PORT: String(FRESH_PORT), HOSTNAME: '127.0.0.1', DATA_DIR: dataDir('fresh'), DOCKER_SOCKET: '/nonexistent/docker.sock', TZ: 'UTC' },
       reuseExistingServer: false,
       timeout: 60_000,
+    },
+    {
+      // Scale data: 60 monitors, 1,200 incidents, 5,000 events (task 33).
+      command: `rm -rf "${dataDir('stress')}" && node --import ./peer.mjs server.js`,
+      cwd: standalone,
+      url: `http://localhost:${STRESS_PORT}/api/health`,
+      env: { PORT: String(STRESS_PORT), HOSTNAME: '127.0.0.1', DEMO_MODE: 'true', DEMO_STRESS: 'true', DATA_DIR: dataDir('stress'), TZ: 'UTC' },
+      reuseExistingServer: false,
+      timeout: 120_000,
     },
   ],
 });
