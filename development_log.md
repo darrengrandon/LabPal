@@ -991,3 +991,30 @@ updating the machine is the owner's call.
 - **Tests:** `tests/kuma-csv.test.ts` (6) and Atom cases in `tests/rss.test.ts`. E2E covers the CSV
   import preview, skip and import, a refused CSV, both feed formats with headers and RSS
   equality, and setting and removing the notice with axe.
+
+## M34 — Task 57: history retention
+
+- **`retentionDays` setting** (7 / 30 / 90 / 365, default 30, the previous behaviour). Choices live in
+  `src/lib/retention.ts`, which the UI and server share.
+- **`src/server/retention.ts`:**
+  - `pruneHistory(db, now, days)` deletes check results (one extra day, so the longest uptime
+    window is complete, as the old 31-day rule did), events, and resolved incidents older than
+    the period. Ongoing incidents stay, and so do rows of monitors that no longer exist.
+  - Deletes run in 5000-row batches, heartbeats per monitor along the (monitor, ts) index, so a
+    year-long backlog never holds the write lock for long. The hourly rollup triggers keep
+    `heartbeat_hours` exact; a test checks the sums.
+  - `registerPruner` lets later tables join; the notification log uses it in task 58.
+  - `runRetention` reads the setting (falls back to 30), records the last run for the Self-Check
+    panel, logs what it removed, and never runs twice at once.
+- **Job:** the runtime sweep runs a minute after start and then hourly. It replaces the fixed
+  31 d / 30 d deletes. A PATCH that changes the period prunes right after responding.
+- **UI:** Settings → General has "Keep history for". A longer period saves at once. A shorter one
+  opens a confirm dialog ("Remove older history"), because the delete is permanent; it suggests
+  downloading a snapshot first. Text that said "30 days" (Monitors empty state, backup and
+  export notes) now refers to the retention period.
+- **Config file:** `retentionDays` is exported and imported; a value that is not a choice is
+  ignored.
+- **Tests:** `tests/retention.test.ts` (7) covers the exact boundaries, idempotence, batched backlog
+  (12,345 heartbeats, 11,000 events), pruners, the setting fallback, logging and the config
+  round trip. `e2e/retention.spec.ts` covers save, confirm, cancel, a refused API value, and axe
+  and overflow on both viewports. Tests that change the setting run on desktop only, in serial.

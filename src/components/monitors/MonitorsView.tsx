@@ -108,7 +108,7 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
                     </button>
                   }
                >
-                  Check websites, ports, hosts, DNS records and containers. Results are kept for 30 days.
+                  Check websites, ports, hosts, DNS records and containers. Results are kept for the retention period set in Settings, 30 days unless changed.
                 </Empty>
               ) : shown.length === 0 ? (
                 <Empty title="Nothing matches" action={<button type="button" className="btn" onClick={() => { setQ(''); setFilter('all'); }}>Clear filters</button>}>

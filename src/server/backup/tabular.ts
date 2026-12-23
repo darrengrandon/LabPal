@@ -33,7 +33,7 @@ const iso = (ts: number | null | undefined) => (ts ? new Date(ts).toISOString() 
 export const EXPORT_KINDS = ['monitors', 'incidents', 'events'] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
 
-/** Upper bound per export; events are kept 30 days, so this is a safety cap, not a page size. */
+/** Upper bound per export; events are pruned by the retention setting, so this is a safety cap, not a page size. */
 export const EXPORT_MAX_ROWS = 100_000;
 
 export function exportTable(db: DB, kind: ExportKind, now = Date.now()): { columns: Column<Record<string, Cell>>[]; rows: Record<string, Cell>[] } {

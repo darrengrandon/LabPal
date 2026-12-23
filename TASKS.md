@@ -153,7 +153,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 56. Audit Phase 2 features against the Phase 4 brief (palette, backup/restore, Kuma import,
       exports, /status title/description/notes, badge) and fill gaps: Kuma CSV import, RSS/Atom
       feed at `/api/status/feed`.
-- [ ] 57. Data retention setting (7 / 30 / 90 / 365 days) with an in-process prune job.
+- [x] 57. Data retention setting (7 / 30 / 90 / 365 days) with an in-process prune job.
 - [ ] 58. Notification audit log (time, monitor, channel, HTTP status / error) with Test Alert.
 - [ ] 59. Alert quiet hours (global and per monitor) and a re-notification interval.
 - [ ] 60. System Self-Check panel in Settings: SQLite write access, smartmontools, Docker socket,

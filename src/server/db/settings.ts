@@ -14,6 +14,8 @@ export type SettingsMap = {
   statusDescription: string;
   /** Notice at the top of the status page (planned work, a known problem); empty for none. */
   statusNotes: string;
+  /** Days of history kept (check results, events, resolved incidents): 7, 30, 90 or 365. */
+  retentionDays: number;
   /** Let checks and alerts reach link-local addresses (cloud metadata). Off by default. */
   allowLinkLocal: boolean;
   demoSeeded: boolean;
@@ -28,6 +30,7 @@ const defaults: SettingsMap = {
   statusTitle: 'Service status',
   statusDescription: '',
   statusNotes: '',
+  retentionDays: 30,
   allowLinkLocal: false,
   demoSeeded: false,
 };

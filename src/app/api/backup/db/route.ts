@@ -9,7 +9,7 @@ import { logEvent } from '@/server/events';
 import { restoreInPlace, saveBody, snapshot } from '@/server/backup/sqlite';
 import { exportFileName } from '@/server/backup/tabular';
 
-/** Largest snapshot accepted for restore. 30 days of 1-minute checks for 100 monitors is ~400 MiB. */
+/** Largest snapshot accepted for restore. 30 days of 1-minute checks for 100 monitors is ~400 MiB; a year of them would not fit, which is why 365-day retention suits longer intervals. */
 const MAX_RESTORE = 2 * 1024 * 1024 * 1024;
 const tmpDir = () => path.join(env().dataDir, 'tmp');
 

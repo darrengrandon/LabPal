@@ -1,13 +1,16 @@
 'use client';
 import { useState } from 'react';
 import { apiFetch } from '../client';
-import { Field, Notice } from '../ui';
+import { ConfirmDialog, Field, Notice } from '../ui';
+import { RETENTION_DAYS, type RetentionDays } from '@/lib/retention';
 import type { Settings } from './types';
 
 export function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
   const [title, setTitle] = useState(s.statusTitle);
   const [description, setDescription] = useState(s.statusDescription);
   const [notes, setNotes] = useState(s.statusNotes);
+  // A shorter retention deletes history for good, so it is confirmed first.
+  const [shorten, setShorten] = useState<RetentionDays | null>(null);
   const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
   // Optimistic checkbox state while the PATCH is in flight.
   const [actions, setActions] = useState<boolean | null>(null);
@@ -106,6 +109,40 @@ export function GeneralSection({ s, refresh }: { s: Settings; refresh: () => Pro
           </div>
           <button type="submit" className="btn">Save notice</button>
         </form>
+        <div style={{ maxWidth: 360 }}>
+          <Field label="Keep history for" htmlFor="retention" hint="Check results, events and resolved incidents older than this are removed every hour; ongoing incidents are kept. Longer periods make the database and snapshots larger.">
+            <select
+              id="retention"
+              className="input"
+              aria-describedby="retention-hint"
+              value={s.retentionDays}
+              onChange={(e) => {
+                const days = Number(e.target.value) as RetentionDays;
+                if (days < s.retentionDays) setShorten(days);
+                else void save({ retentionDays: days }, `History is kept for ${days} days.`);
+              }}
+            >
+              {RETENTION_DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d} days
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <ConfirmDialog
+          open={shorten !== null}
+          title="Remove older history"
+          body={<p>Check results, events and resolved incidents older than {shorten} days are deleted now and cannot be restored. Uptime figures then cover {shorten} days at most. Download a snapshot first to keep them.</p>}
+          confirmLabel={`Keep ${shorten ?? ''} days`}
+          danger
+          onConfirm={() => {
+            const days = shorten;
+            setShorten(null);
+            if (days) void save({ retentionDays: days }, `History is kept for ${days} days; older history is being removed.`);
+          }}
+          onClose={() => setShorten(null)}
+        />
         <dl className="small dl-grid">
           <dt className="muted">Storage root</dt>
           <dd className="mono break m-0">{s.storageRoot}</dd>

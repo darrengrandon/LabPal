@@ -17,7 +17,7 @@ type Summary = {
 const EXPORTS = [
   { kind: 'monitors', label: 'Monitors', note: 'status, targets, 24 h / 7 d / 30 d uptime' },
   { kind: 'incidents', label: 'Incidents', note: 'every incident with start, end and cause' },
-  { kind: 'events', label: 'Events', note: 'the event log, last 30 days' },
+  { kind: 'events', label: 'Events', note: 'the event log, for the retention period' },
 ] as const;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -122,7 +122,7 @@ export function BackupSection({ demo }: { demo: boolean }) {
         <div className="stack-sm">
           <h3 className="small">Database snapshot</h3>
           <p className="small muted">
-            Everything: monitors, 30 days of history, settings, the admin password and alert credentials. Store it as you would a password. Restoring replaces all current data.
+            Everything: monitors, their history, settings, the admin password and alert credentials. Store it as you would a password. Restoring replaces all current data.
           </p>
           <div className="row-wrap">
             <a className="btn" href="/api/backup/db" download>

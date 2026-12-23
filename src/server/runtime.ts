@@ -1,10 +1,10 @@
 import 'server-only';
 import { shared } from '@/server/global';
-import { eq, lt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import path from 'node:path';
 import fs from 'node:fs';
 import { getDb } from './db';
-import { events, heartbeats, monitors } from './db/schema';
+import { monitors } from './db/schema';
 import { env } from './env';
 import { logEvent } from './events';
 import { Scheduler } from './monitor/scheduler';
@@ -15,6 +15,7 @@ import { startAgent } from './agent';
 import { Uploads } from './files/uploads';
 import { seedDemo, tickDemoHosts } from './demo/seed';
 import { DAY } from './monitor/uptime';
+import { runRetention } from './retention';
 
 type Runtime = { scheduler: Scheduler; started: number };
 const slot = shared('runtime', (): { rt?: Runtime } => ({}));
@@ -65,13 +66,15 @@ export async function startBackground() {
   void collect();
   setInterval(collect, e.demo ? 5000 : 15_000).unref();
 
-  // Housekeeping: retention 31 d heartbeats, 24 h metrics, 30 d events, stale uploads.
+  // Housekeeping, hourly and a minute after start: history per the retention setting
+  // (`retention.ts`), 24 h of host metrics, stale uploads.
   const sweep = async () => {
     const now = Date.now();
-    db.delete(heartbeats).where(lt(heartbeats.ts, now - 31 * DAY)).run();
-    db.delete(events).where(lt(events.ts, now - 30 * DAY)).run();
+    runRetention(db, now);
     pruneMetrics(db, now - DAY);
     await uploads().sweep();
   };
-  setInterval(() => void sweep().catch(() => {}), 3600_000).unref();
+  const housekeeping = () => void sweep().catch((err) => console.error('[labpal] housekeeping failed', err));
+  setTimeout(housekeeping, 60_000).unref();
+  setInterval(housekeeping, 3600_000).unref();
 }

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { DB } from '../db';
 import { channels, hosts, maintenance, monitorChannels, monitors, racks } from '../db/schema';
 import { getSetting, setSetting } from '../db/settings';
+import { isRetentionDays } from '../retention';
 import { saveMonitor } from '../monitor/crud';
 import { parseIds } from '../monitor/maintenance';
 import { parseJson } from '../queries';
@@ -22,7 +23,7 @@ const configFile = z.object({
   format: z.literal(CONFIG_FORMAT),
   version: z.literal(CONFIG_VERSION),
   exportedAt: z.string().optional(),
-  settings: z.object({ statusTitle: z.string().optional(), statusDescription: z.string().optional(), statusNotes: z.string().optional() }).default({}),
+  settings: z.object({ statusTitle: z.string().optional(), statusDescription: z.string().optional(), statusNotes: z.string().optional(), retentionDays: z.number().optional() }).default({}),
   channels: z
     .array(z.object({ ref, name: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()), enabled: z.boolean().default(true) }))
     .max(500)
@@ -77,7 +78,7 @@ export function exportConfig(db: DB, now = Date.now()) {
     format: CONFIG_FORMAT,
     version: CONFIG_VERSION,
     exportedAt: new Date(now).toISOString(),
-    settings: { statusTitle: getSetting(db, 'statusTitle'), statusDescription: getSetting(db, 'statusDescription'), statusNotes: getSetting(db, 'statusNotes') },
+    settings: { statusTitle: getSetting(db, 'statusTitle'), statusDescription: getSetting(db, 'statusDescription'), statusNotes: getSetting(db, 'statusNotes'), retentionDays: getSetting(db, 'retentionDays') },
     channels: chans.map((c) => ({ ref: `c${c.id}`, name: c.name, type: c.type, config: parseJson<Record<string, unknown>>(c.config, {}), enabled: c.enabled })),
     monitors: mons.map((m) => ({
       name: m.name,
@@ -238,6 +239,12 @@ export function importConfig(db: DB, raw: unknown, opts: { dryRun?: boolean; sou
       const description = file.settings.statusDescription?.trim();
       if (description !== undefined && description.length <= 500) {
         setSetting(t, 'statusDescription', description);
+        summary.updated.settings++;
+      }
+      // A retention outside the choices is ignored (the importer never invents one).
+      const keep = file.settings.retentionDays;
+      if (isRetentionDays(keep) && keep !== getSetting(t, 'retentionDays')) {
+        setSetting(t, 'retentionDays', keep);
         summary.updated.settings++;
       }
       const notes = file.settings.statusNotes?.trim();
