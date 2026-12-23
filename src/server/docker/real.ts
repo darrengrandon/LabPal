@@ -1,14 +1,11 @@
 import 'server-only';
+import { bounded } from '@/lib/timeout';
 import type { DockerTarget } from './target';
 import Docker from 'dockerode';
 import { PassThrough } from 'node:stream';
 import type { ContainerView } from '@/lib/types';
 import { cpuPercent, memUsage, type RawStats } from './stats';
 import type { ContainerAction, DockerProvider } from './types';
-
-function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
-}
 
 function splitLines(onLine: (l: string) => void) {
   let buf = '';
@@ -31,8 +28,7 @@ export class RealDocker implements DockerProvider {
 
   async available() {
     try {
-      // The fallback is a plain value: an eagerly created rejected promise would be unhandled.
-      return await withTimeout(this.d.ping().then(() => true), 2000, false);
+      return await bounded(this.d.ping().then(() => true), 2000, false);
     } catch {
       return false;
     }
@@ -46,11 +42,7 @@ export class RealDocker implements DockerProvider {
         let cpu: number | null = null;
         let mem: { used: number; limit: number } | null = null;
         if (c.State === 'running') {
-          const stats = await withTimeout(
-            this.d.getContainer(c.Id).stats({ stream: false }) as Promise<RawStats>,
-            3000,
-            {} as RawStats,
-          ).catch(() => ({}) as RawStats);
+          const stats = await bounded(this.d.getContainer(c.Id).stats({ stream: false }) as Promise<RawStats>, 3000, {} as RawStats);
           cpu = cpuPercent(stats);
           mem = memUsage(stats);
         }

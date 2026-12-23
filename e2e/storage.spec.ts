@@ -97,3 +97,19 @@ test('clicking a drive bay in the 3D NAS selects that drive', async ({ page }, i
   await page.mouse.click(spot!.x, spot!.y);
   await expect(page.getByRole('complementary', { name: 'vault parts' }).getByRole('region', { name: 'Drive health' })).toBeVisible();
 });
+
+test('drive serials never reach a public route', async ({ request, playwright, baseURL }) => {
+  const admin = await (await request.get('/api/hosts')).text();
+  const serials = [...new Set([...admin.matchAll(/"serial":"([^"]+)"/g)].map((m) => m[1]!))];
+  expect(serials.length).toBeGreaterThanOrEqual(3);
+  const anon = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const monitors = ((await (await request.get('/api/monitors')).json()) as { monitors: { id: number; isPublic: boolean }[] }).monitors;
+  // Routes public in every mode. (/login and /setup are bare forms; in demo mode they redirect
+  // into the signed-in app, so they are not public here.)
+  const paths = ['/status', '/status/rss.xml', '/api/health', ...monitors.filter((m) => m.isPublic).flatMap((m) => [`/api/badge/${m.id}`, `/api/badge/${m.id}?style=uptime`])];
+  for (const p of paths) {
+    const body = await (await anon.get(p)).text();
+    for (const s of serials) expect(body, `${p} leaks ${s}`).not.toContain(s);
+  }
+  await anon.dispose();
+});

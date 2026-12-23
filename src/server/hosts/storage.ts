@@ -1,4 +1,5 @@
 import 'server-only';
+import { bounded } from '@/lib/timeout';
 import { readFile } from 'node:fs/promises';
 import * as si from 'systeminformation';
 import { joinStorage, parseMdstat, withHealth, type StorageReport } from '@/lib/hardware/storage';
@@ -13,15 +14,17 @@ const clip = <T,>(xs: T[], n: number) => xs.slice(0, n);
 
 async function collect(): Promise<StorageReport> {
   const [layout, blocks, fs, mdstat] = await Promise.all([
-    si.diskLayout().catch(() => []),
-    si.blockDevices().catch(() => []),
-    si.fsSize().catch(() => []),
-    readFile('/proc/mdstat', 'utf8').catch(() => ''),
+    // diskLayout may run smartctl per drive itself, so it gets longer.
+    bounded(si.diskLayout(), 20_000, []),
+    bounded(si.blockDevices(), 5000, []),
+    bounded(si.fsSize(), 5000, []),
+    bounded(readFile('/proc/mdstat', 'utf8'), 2000, ''),
   ]);
   const joined = joinStorage({ layout, blocks, fs, md: parseMdstat(mdstat) });
   // One drive at a time: smartctl on many disks at once can stall a small host.
   const drives = [];
-  for (const d of joined.drives.slice(0, 64)) drives.push(withHealth(d, await readSmart(d.device)));
+  // smartctl has its own 8 s kill timer; this also covers a process stuck in the kernel.
+  for (const d of joined.drives.slice(0, 64)) drives.push(withHealth(d, await bounded(readSmart(d.device), 10_000, { available: false, reason: 'error' })));
   const r = { ...joined, drives };
   // Keep within the ingest schema's bounds.
   const s = (v: string | null, n: number) => (v === null ? null : v.slice(0, n));

@@ -748,3 +748,25 @@ Next: Phase 3, Security Hardening, Refactor & Edge-Case Audit (TASKS.md).
   `DOCKER_HOST` when no options are passed, so `dockerTarget()` resolves it (tcp/unix, tested).
   Static tests in `tests/boundaries.test.ts`. **Not run:** Docker is not installed on the dev box,
   so the compose files were not started; worth a `docker compose up` on a real host.
+
+## M27 — Task 50: storage hardening
+
+- **Bug: one hung source stalled all telemetry.** Every `systeminformation` call (`fsSize` runs
+  `df`, `blockDevices` runs `lsblk`, `diskLayout` may run smartctl), the hwmon read and the
+  storage report were awaited with no limit; a dead NFS/SMB mount or a sensor in a bad state
+  would hold the collector forever (test first, `tests/telemetry-timeouts.test.ts`: every
+  source mocked to never resolve, telemetry never arrived). New `bounded(p, ms, fallback)` in
+  `src/lib/timeout.ts` (never rejects, clears its timer) around each call: 5 s per telemetry
+  source, 10 s for the storage report inside telemetry, 20 s for `diskLayout`, 10 s per smartctl
+  run (it has its own 8 s kill, which a process stuck in the kernel can ignore). Static host
+  facts that timed out are no longer cached, so a slow first read does not leave the host
+  named "localhost" until restart. The Docker client's private `withTimeout` now uses the same
+  helper. Limit: the hung child process itself is not killed by the timeout; systeminformation
+  gives no handle to it.
+- **Serials:** already masked in the drive panel with a Show serial toggle (task 45) and absent
+  from public routes; now proved by `e2e/storage.spec.ts`, which collects every serial from the
+  admin API and checks `/status`, the RSS feed, health and each public badge without cookies.
+  (Login and setup were in the first draft; in demo mode they redirect into the signed-in app,
+  which the test caught as a "leak", so they are out of the demo sweep.)
+- **Scans** never entering /proc, /sys, /dev and /run were already covered by `tests/scan.test.ts`
+  (task 45); nothing to change.

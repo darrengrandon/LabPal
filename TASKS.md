@@ -120,7 +120,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       (nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy, nonce-based CSP);
       Dockerfile/compose hardening (non-root, `cap_drop: [ALL]`, `no-new-privileges`, read-only
       root, pinned images, optional docker-socket-proxy profile); SECURITY.md.
-- [ ] 50. Storage hardening: drive serials masked in UI and absent from public routes (test);
+- [x] 50. Storage hardening: drive serials masked in UI and absent from public routes (test);
       folder scans never enter /proc, /sys, /dev, /run (test); per-call timeouts around
       systeminformation/df/lsblk/smartctl so a hung NFS/SMB mount cannot stall telemetry.
 - [ ] 51. Refactor: dead code and unused exports, duplication, long components, weak types

@@ -1,4 +1,5 @@
 import 'server-only';
+import { bounded } from '@/lib/timeout';
 import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
@@ -10,12 +11,16 @@ type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
 type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic'>;
 const g = globalThis as unknown as { __labpalStatic?: Static; __labpalHw?: StaticHw };
 
+/** Per-call budgets: a hung mount or sensor must not stall telemetry (see tests/telemetry-timeouts). */
+const SOURCE_MS = 5000;
+const STORAGE_MS = 10_000;
+
 const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /** CPU, memory and NIC facts that do not change while running; read once. */
 async function staticHardware(): Promise<StaticHw> {
   if (g.__labpalHw) return g.__labpalHw;
-  const [cpu, layout, ifaces] = await Promise.all([si.cpu().catch(() => null), si.memLayout().catch(() => []), si.networkInterfaces('default').catch(() => null)]);
+  const [cpu, layout, ifaces] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null)]);
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const modules = layout.filter((m) => m.size > 0);
   const typed = modules.find((m) => m.type && !/unknown|other/i.test(m.type));
@@ -31,12 +36,12 @@ async function staticHardware(): Promise<StaticHw> {
     };
   if (modules.length) hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length };
   if (iface && 'iface' in iface) hw.nic = { iface: iface.iface.slice(0, 32), mbps: typeof iface.speed === 'number' && iface.speed > 0 ? iface.speed : null };
-  g.__labpalHw = hw;
+  if (cpu) g.__labpalHw = hw; // a timed-out read is retried next time
   return hw;
 }
 
 async function hardware(): Promise<HardwareTelemetry> {
-  const [base, speed, mon] = await Promise.all([staticHardware(), si.cpuCurrentSpeed().catch(() => null), readHwmon()]);
+  const [base, speed, mon] = await Promise.all([staticHardware(), bounded(si.cpuCurrentSpeed(), SOURCE_MS, null), readHwmon()]);
   const hw: HardwareTelemetry = { ...base };
   if (hw.cpu) hw.cpu = { ...hw.cpu, ghz: speed?.avg || null };
   if (mon.fans.length) hw.fans = mon.fans;
@@ -48,11 +53,11 @@ async function hardware(): Promise<HardwareTelemetry> {
 async function staticInfo(): Promise<Static> {
   if (g.__labpalStatic) return g.__labpalStatic;
   const [sysR, chassisR, osR, cpuR, ifaces] = await Promise.all([
-    si.system().catch(() => null),
-    si.chassis().catch(() => null),
-    si.osInfo().catch(() => null),
-    si.cpu().catch(() => null),
-    si.networkInterfaces('default').catch(() => null),
+    bounded(si.system(), SOURCE_MS, null),
+    bounded(si.chassis(), SOURCE_MS, null),
+    bounded(si.osInfo(), SOURCE_MS, null),
+    bounded(si.cpu(), SOURCE_MS, null),
+    bounded(si.networkInterfaces('default'), SOURCE_MS, null),
   ]);
   const sys = { manufacturer: sysR?.manufacturer ?? '', model: sysR?.model ?? '' };
   const chassis = { type: chassisR?.type ?? '' };
@@ -61,7 +66,7 @@ async function staticInfo(): Promise<Static> {
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const model = [sys.manufacturer, sys.model].filter((x) => x && !/to be filled|default string|system product name/i.test(x)).join(' ').trim();
   const hostname = os.hostname || 'localhost';
-  g.__labpalStatic = {
+  const info: Static = {
     hostId: hostIdFrom(hostname),
     name: hostname,
     archetype: detectArchetype({ manufacturer: sys.manufacturer, model: sys.model, chassisType: chassis.type, arch: os.arch, hostname }),
@@ -70,21 +75,23 @@ async function staticInfo(): Promise<Static> {
     arch: os.arch || process.arch,
     ip: (iface && 'ip4' in iface ? iface.ip4 : '') || '',
   };
-  return g.__labpalStatic;
+  if (osR) g.__labpalStatic = info; // without the hostname, try again next time
+  return info;
 }
 
 const IGNORED_FS = /^(tmpfs|devtmpfs|overlay|squashfs|ramfs|proc|sysfs|efivarfs|fuse\.snapfuse|nsfs|autofs)$/i;
 
 export async function collectTelemetry(): Promise<Telemetry> {
   const [load, mem, temp, net, fs, time, hw, storage] = await Promise.all([
-    si.currentLoad().catch(() => null),
-    si.mem().catch(() => null),
-    si.cpuTemperature().catch(() => null),
-    si.networkStats().catch(() => []),
-    si.fsSize().catch(() => []),
-    si.time().catch(() => null),
-    hardware().catch(() => undefined),
-    readStorage().catch(() => undefined),
+    bounded(si.currentLoad(), SOURCE_MS, null),
+    bounded(si.mem(), SOURCE_MS, null),
+    bounded(si.cpuTemperature(), SOURCE_MS, null),
+    bounded(si.networkStats(), SOURCE_MS, []),
+    bounded(si.fsSize(), SOURCE_MS, []),
+    bounded(si.time(), SOURCE_MS, null),
+    bounded(hardware(), SOURCE_MS, undefined),
+    // The first storage read waits for smartctl on every drive; later ones are cached.
+    bounded(readStorage(), STORAGE_MS, undefined),
   ]);
   const n = net[0];
   const seen = new Set<string>();
