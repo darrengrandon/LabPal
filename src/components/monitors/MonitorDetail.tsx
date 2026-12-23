@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { MonitorView, MonitorType } from '@/lib/types';
-import { ago, dateTime, duration, ms, pct } from '@/lib/format';
+import { ago, duration, ms, pct } from '@/lib/format';
 import { apiFetch, usePoll, useNow } from '../client';
+import { LocalTime } from '../LocalTime';
 import { ConfirmDialog, Empty, Notice, Stat, StatusLabel, TableWrap } from '../ui';
 import { Beats, LineChart } from '../charts';
 import { IconChevron, IconEdit, IconPause, IconPlay, IconRefresh, IconTrash } from '../icons';
@@ -18,13 +19,15 @@ type Detail = {
   latency: { ts: number; latencyMs: number | null; status: string }[];
   incidents: { id: number; startedAt: number; resolvedAt: number | null; cause: string }[];
   channelIds: number[];
+  /** Server time when this payload was built (keeps relative times hydration-safe). */
+  now: number;
 };
 type Opt = { id: string | number; name: string };
 
 export function MonitorDetailView({ id, initial, options }: { id: number; initial: Detail; options: { hosts: Opt[]; channels: Opt[]; containers: string[] } }) {
   const router = useRouter();
   const { data, error, refresh } = usePoll<Detail>(`/api/monitors/${id}`, 10_000, initial);
-  const now = useNow(10_000);
+  const now = useNow(10_000, initial.now);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -157,7 +160,7 @@ export function MonitorDetailView({ id, initial, options }: { id: number; initia
               <tbody>
                 {d.incidents.map((i) => (
                   <tr key={i.id}>
-                    <td className="num nowrap">{dateTime(i.startedAt)}</td>
+                    <td className="num nowrap"><LocalTime ts={i.startedAt} /></td>
                     <td className="num nowrap">
                       {i.resolvedAt ? duration((i.resolvedAt - i.startedAt) / 1000) : <StatusLabel s="down" label="Ongoing" />}
                     </td>

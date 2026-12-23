@@ -1,5 +1,6 @@
 import type { MonitorStatus } from '@/lib/types';
-import { dateTime, ms } from '@/lib/format';
+import { dateTime, dateTimeUTC, ms } from '@/lib/format';
+import { useHydrated } from './client';
 
 /** Tiny response-time sparkline (SVG, currentColor). Gaps for failed checks. */
 export function Sparkline({ values, label, width = 96, height = 24 }: { values: (number | null)[]; label: string; width?: number; height?: number }) {
@@ -31,10 +32,12 @@ export function Sparkline({ values, label, width = 96, height = 24 }: { values: 
 /** Heartbeat strip: one bar per check, status in aria-label and title. */
 export function Beats({ beats, label }: { beats: { ts: number; status: MonitorStatus; latencyMs: number | null }[]; label: string }) {
   const up = beats.filter((b) => b.status === 'up').length;
+  const hydrated = useHydrated();
+  const fmtBeat = (ts: number) => (hydrated ? dateTime(ts) : `${dateTimeUTC(ts)} UTC`);
   return (
     <div className="beats" role="img" aria-label={`${label}: last ${beats.length} checks, ${up} up`}>
       {beats.map((b) => (
-        <span key={b.ts} data-s={b.status} title={`${dateTime(b.ts)} · ${b.status}${b.latencyMs !== null ? ` · ${ms(b.latencyMs)} ms` : ''}`} />
+        <span key={b.ts} data-s={b.status} title={`${fmtBeat(b.ts)} · ${b.status}${b.latencyMs !== null ? ` · ${ms(b.latencyMs)} ms` : ''}`} />
       ))}
     </div>
   );
@@ -57,6 +60,7 @@ export function LineChart({
   const W = 600;
   const H = height;
   const vals = points.map((p) => p.v).filter((v): v is number => v !== null);
+  const hydrated = useHydrated();
   if (vals.length < 2) return <p className="small muted">Not enough data yet.</p>;
   const max = fixedMax ?? niceCeil(Math.max(...vals) * 1.05);
   const t0 = points[0]!.ts;
@@ -76,7 +80,8 @@ export function LineChart({
   const ticks = [0, 0.5, 1].map((f) => f * max);
   const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
   // Long ranges cross midnight: show the date on the left edge so the axis reads left to right.
-  const left = t1 - t0> 12 * 3600_000 ? dateTime(t0).slice(5) : dateTime(t0).slice(11);
+  const fmt = hydrated ? dateTime : dateTimeUTC;
+  const left = t1 - t0> 12 * 3600_000 ? fmt(t0).slice(5) : fmt(t0).slice(11);
   // The SVG stretches to the container (preserveAspectRatio="none"); labels are HTML so text never distorts.
   return (
     <div className="chart-wrap" role="img" aria-label={`${label}: average ${ms(avg)} ${unit}, max ${ms(Math.max(...vals))} ${unit}`}>
@@ -95,7 +100,7 @@ export function LineChart({
       </div>
       <div className="chart-x" aria-hidden="true">
         <span>{left}</span>
-        <span>{dateTime(t1).slice(11)}</span>
+        <span>{fmt(t1).slice(11)}{hydrated ? '' : ' UTC'}</span>
       </div>
     </div>
   );

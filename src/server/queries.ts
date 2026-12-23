@@ -96,7 +96,7 @@ export function monitorDetail(db: DB, id: number, now = Date.now()) {
   const latency = series.filter((_, i) => i % step === 0);
   const inc = db.select().from(incidents).where(eq(incidents.monitorId, id)).orderBy(desc(incidents.startedAt)).limit(50).all();
   const channelIds = db.select({ id: monitorChannels.channelId }).from(monitorChannels).where(eq(monitorChannels.monitorId, id)).all().map((r) => r.id);
-  return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, latency, incidents: inc, channelIds };
+  return { monitor: view, config: parseJson<Record<string, unknown>>(m.config, {}), timeoutMs: m.timeoutMs, latency, incidents: inc, channelIds, now };
 }
 
 export function listIncidents(db: DB, limit = 100) {

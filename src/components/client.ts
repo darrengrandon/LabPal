@@ -68,13 +68,35 @@ export function usePoll<T>(url: string | null, intervalMs: number, initial?: T) 
   return { data: state.data, error: state.error, loading: !!url && !fresh && state.data === undefined, refresh, setData };
 }
 
-export function useNow(intervalMs = 5000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
+// One shared client clock. Hooks tick it at their own interval; the snapshot is stable between ticks.
+let clockNow = 0;
+const readClock = () => (clockNow ||= Date.now());
+
+/**
+ * Current time, re-rendering every `intervalMs`. Hydration-safe: the server render and the
+ * hydration pass both use `serverNow` (pass the time the server rendered with, e.g. from the
+ * page's initial data), then the client switches to its own clock.
+ */
+export function useNow(intervalMs = 5000, serverNow?: number) {
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const tick = () => {
+        clockNow = Date.now();
+        cb();
+      };
+      tick();
+      const t = setInterval(tick, intervalMs);
+      return () => clearInterval(t);
+    },
+    [intervalMs],
+  );
+  return useSyncExternalStore(subscribe, readClock, () => serverNow ?? Date.now());
+}
+
+const noSubscribe = () => () => {};
+/** False during the server render and the hydration pass, true afterwards. */
+export function useHydrated() {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
 }
 
 function subscribeMedia(query: string) {

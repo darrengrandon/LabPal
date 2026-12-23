@@ -7,6 +7,9 @@ const root = path.resolve(__dirname);
 const standalone = path.join(root, '.next/standalone');
 const dataDir = (name: string) => path.join(root, 'test-results', `data-${name}`);
 
+// Servers run in UTC (as in the Docker image); browsers use other zones, so any timestamp that
+// is formatted on the server and again on the client shows up as a hydration error.
+
 // WebGL in headless Chromium runs on SwiftShader.
 const launchOptions = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 
@@ -24,12 +27,12 @@ export default defineConfig({
     {
       name: 'desktop',
       testIgnore: /setup\.spec/,
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'dark' },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'dark', timezoneId: 'America/New_York' },
     },
     {
       name: 'mobile',
       testIgnore: /setup\.spec/,
-      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'light' },
+      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, baseURL: `http://localhost:${DEMO_PORT}`, colorScheme: 'light', timezoneId: 'Asia/Kolkata' },
     },
     {
       name: 'setup',
@@ -42,7 +45,7 @@ export default defineConfig({
       command: `rm -rf "${dataDir('demo')}" && node server.js`,
       cwd: standalone,
       url: `http://localhost:${DEMO_PORT}/api/health`,
-      env: { PORT: String(DEMO_PORT), HOSTNAME: '127.0.0.1', DEMO_MODE: 'true', DATA_DIR: dataDir('demo') },
+      env: { PORT: String(DEMO_PORT), HOSTNAME: '127.0.0.1', DEMO_MODE: 'true', DATA_DIR: dataDir('demo'), TZ: 'UTC' },
       reuseExistingServer: false,
       timeout: 60_000,
     },
@@ -50,7 +53,7 @@ export default defineConfig({
       command: `rm -rf "${dataDir('fresh')}" && node server.js`,
       cwd: standalone,
       url: `http://localhost:${FRESH_PORT}/api/health`,
-      env: { PORT: String(FRESH_PORT), HOSTNAME: '127.0.0.1', DATA_DIR: dataDir('fresh'), DOCKER_SOCKET: '/nonexistent/docker.sock' },
+      env: { PORT: String(FRESH_PORT), HOSTNAME: '127.0.0.1', DATA_DIR: dataDir('fresh'), DOCKER_SOCKET: '/nonexistent/docker.sock', TZ: 'UTC' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

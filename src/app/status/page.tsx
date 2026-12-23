@@ -1,7 +1,8 @@
 import { getDb } from '@/server/db';
 import { getSetting } from '@/server/db/settings';
 import { statusPageData } from '@/server/queries';
-import { dateTime, duration, ms, pct } from '@/lib/format';
+import { dateUTC, duration, ms, pct } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
 import { BrandMark, IconDown, IconUp, IconWarn, IconWrench, IconClock } from '@/components/icons';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -68,7 +69,7 @@ export default function StatusPage() {
                   </div>
                   <div className="days" role="img" aria-label={`${m.name} daily uptime, last 30 days: ${m.days.filter((d) => d.status === 'down').length} days with outages`}>
                     {m.days.map((d) => (
-                      <span key={d.day} data-s={d.status} title={`${dateTime(d.day).slice(0, 10)} · ${d.uptime === null ? 'no data' : `${pct(d.uptime, 2)}%`}`} />
+                      <span key={d.day} data-s={d.status} title={`${dateUTC(d.day)} (UTC) · ${d.uptime === null ? 'no data' : `${pct(d.uptime, 2)}%`}`} />
                     ))}
                   </div>
                 </li>
@@ -91,7 +92,7 @@ export default function StatusPage() {
             {incidents.map((i) => (
               <li key={i.id} className="list-row wrap">
                 <span style={{ flex: '1 1 200px' }}>{i.monitorName}</span>
-                <span className="num small muted">{dateTime(i.startedAt)}</span>
+                <LocalTime ts={i.startedAt} className="num small muted" />
                 {i.resolvedAt ? (
                   <span className="status" data-s="up"><IconUp />Resolved after {duration((i.resolvedAt - i.startedAt) / 1000)}</span>
                 ) : (

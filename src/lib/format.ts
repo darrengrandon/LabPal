@@ -53,6 +53,15 @@ export function dateTime(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+/** Same layout as dateTime, in UTC. Used before hydration, where the viewer's zone is unknown. */
+export function dateTimeUTC(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+/** UTC calendar date (YYYY-MM-DD), e.g. for UTC day buckets. */
+export function dateUTC(ts: number): string {
+  return dateTimeUTC(ts).slice(0, 10);
+}
 export function time(ts: number): string {
   const d = new Date(ts);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
