@@ -286,3 +286,23 @@ Commit after passing verification. No new dependencies; tokens test green; lean 
 - [x] 101. Unit tests (`tests/qr.test.ts` with GF(256) RS syndrome + round-trip decoder,
       expanded `tests/pair.test.ts`) and Playwright specs (`e2e/discovery.spec.ts`,
       `e2e/join.spec.ts`); verified with lint, typecheck, and Vitest (62/932).
+
+## Phase 12 — Refactor, Dead-Code & Edge-Case Hardening
+Commit after passing verification. No new dependencies; tokens test green; lean standalone build.
+- [x] 102. Real-world edge cases: HTTP LAN `execCommand('copy')` fallback (with focus), SQLite
+      `WAL` / `busy_timeout = 5000` verification + scheduled `prunePairTokens`, hardened
+      `resolvePairServerUrl` (RFC 7239 `Forwarded`, `X-Forwarded-*`, default port stripping,
+      `0.0.0.0` fallback, `serverUrl` in `POST /api/pair` + localhost hint).
+- [x] 103. Dirty DMI, shell escaping & stale one-shot snapshots: `cleanDmi` across `archetype.ts`,
+      `hostfs.ts`, `collector.ts`, `/api/ingest`; POSIX `json_esc` + `clean_dmi` and PowerShell
+      null-guards + `Win32_BaseBoard` fallback; `snapshot` flag on `Telemetry`/`HostView` so
+      one-shot paired devices show calm `"Snapshot · Last seen …"` instead of red `Down`.
+- [x] 104. Structural refactor & dead-code sweep: extracted `src/components/rack/webgl.tsx`
+      (shared `bindWebglContextLoss`, `Retry 3D` button on transient context loss), decomposed
+      `AddDeviceDrawer.tsx` (`buildMonitorPayload`, `DiscoveredList`, `PairPanel`), un-exported
+      module-internal helpers (`MiniStats`, `toJsonRows`, `parseConfigFile`, `kindLabel`,
+      `matchText`, `PartDetails`, `PartsList`).
+- [x] 105. Regression tests (`tests/db.test.ts`, `tests/hostfs.test.ts`, `tests/pair.test.ts`)
+      and full `./check.sh` verification: lint, typecheck, Vitest (62/938), build (64 MB
+      standalone), Playwright + Axe (211/211 incl. `e2e/discovery.spec.ts` `{ exact: true }`
+      rerun).

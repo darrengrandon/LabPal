@@ -1889,3 +1889,43 @@ summary commit (97).
   (`e2e/discovery.spec.ts`, `e2e/join.spec.ts`) updated/added and run in full `./check.sh`
   at the end of Phase 12. No new dependencies. Not pushed.
 
+## M56 — Phase 12: Refactor & Edge-Case Audit Summary (tasks 102–105)
+Commits: `c9ec402` (Phase 11), `e36b3d2` (edge-case hardening), `963e21a` (refactor & dead-code
+cleanup), and this docs commit.
+- Edge cases hardened (`e36b3d2`):
+  - **SQLite hygiene:** confirmed `openDb` enables `journal_mode = WAL`, `busy_timeout = 5000`,
+    and `foreign_keys = ON` (regression test in `tests/db.test.ts`); extracted `prunePairTokens`
+    and wired it into the hourly `sweep()` job in `src/server/runtime.ts`.
+  - **Proxy/LAN origin safety:** hardened `resolvePairServerUrl` to parse RFC 7239 `Forwarded`
+    and `X-Forwarded-Proto`/`Host`, validate hosts strictly, strip default `:80`/`:443`, and
+    substitute a LAN IPv4 for `0.0.0.0`; returned `serverUrl` from `POST /api/pair` and added a
+    calm localhost hint in `AddDeviceDrawer.tsx`.
+  - **Dirty DMI & shell escaping:** expanded `JUNK` and added `cleanDmi` (strips NUL/control
+    chars and OEM placeholders) across `archetype.ts`, `hostfs.ts`, `collector.ts`, and
+    `/api/ingest` (no longer restores junk models). Hardened POSIX `json_esc` + `clean_dmi`
+    (verified by executing extracted functions in `sh` with quotes, backslashes, `$(id)`,
+    newlines, control chars, and OEM junk) and added PowerShell null-guards + `Win32_BaseBoard`
+    fallback.
+  - **Stale one-shot devices:** added optional `snapshot` boolean to `Telemetry`, `HostView`,
+    and `telemetrySchema` (set on one-shot pairing ingest & `/api/pair/browser`, cleared on
+    permanent agent pushes). Updated `hostStatus` so stale snapshots stay `'up'` (degrading if a
+    linked monitor is down) and display `"Snapshot · Last seen …"` calmly in `Drawer.tsx`,
+    `HostBits.tsx`, and `RackView.tsx`.
+- Refactor & dead-code sweep (`963e21a`):
+  - Extracted `src/components/rack/webgl.tsx` (`SceneBoundary`, `useWebglAvailable`,
+    `useRackMode`, `useStudioBackdrop`, shared `bindWebglContextLoss` with listener cleanup and
+    `webglcontextrestored` reset). Wired into `Scene.tsx`, `Inspector.tsx`, and `RackView.tsx`
+    with a one-click **Retry 3D** action on transient context loss.
+  - Decomposed `AddDeviceDrawer.tsx` into `buildMonitorPayload`, `isLocalhostOrigin`,
+    `DiscoveredList`, and `PairPanel`.
+  - Un-exported module-internal helpers (`MiniStats`, `toJsonRows`, `parseConfigFile`,
+    `kindLabel`, `matchText`, `PartDetails`, `PartsList`). Audited all API routes: zero raw
+    `req.json()` calls, all mutating handlers validated and guarded (verified via
+    `tests/routes.test.ts`).
+- Verification: `lint` ok, `typecheck` ok, Vitest **62 files / 938 tests passed**, production
+  build ok (**64 MB** standalone, zero stray files). Full Playwright + Axe run passed **209/211**
+  (31 skipped); the only failures were strict-mode `getByLabel('Pairing code')` in the new
+  `e2e/discovery.spec.ts` (desktop & mobile), fixed with `{ exact: true }` and rerun **2/2
+  passed** (12.3 s). No new dependencies. Not pushed.
+- Next: ready to push and test short-code/QR pairing and `/join` on LAN devices.
+
