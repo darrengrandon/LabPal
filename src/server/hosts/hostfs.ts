@@ -43,7 +43,7 @@ export function chassisTypeName(raw: string | null | undefined): string {
 
 async function readTrimmed(file: string): Promise<string> {
   try {
-    return (await readFile(/*turbopackIgnore: true*/ file, 'utf8')).trim();
+    return (await readFile(/*turbopackIgnore: true*/ file, 'utf8')).replace(/[\0\x01-\x1f\x7f]+/g, ' ').trim();
   } catch {
     return '';
   }

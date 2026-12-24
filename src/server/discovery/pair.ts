@@ -19,10 +19,15 @@ function generatePairCode(): string {
   return out;
 }
 
+/** Deletes expired pairing tokens past the grace window so the table stays bounded. */
+export function prunePairTokens(db: DB, now = Date.now(), graceMs = 3_600_000): number {
+  return db.delete(pairTokens).where(lt(pairTokens.expiresAt, now - graceMs)).run().changes;
+}
+
 /** Creates a short-lived (10 min), single-use pairing token and 6-char code stored hashed in SQLite. */
 export function createPairToken(db: DB, opts: { label?: string; targetIp?: string } = {}, now = Date.now()): { id: string; token: string; code: string; expiresAt: number } {
   // Prune old expired rows opportunistically so the table stays tiny.
-  db.delete(pairTokens).where(lt(pairTokens.expiresAt, now - 3_600_000)).run();
+  prunePairTokens(db, now);
   const id = randomBytes(9).toString('base64url');
   const raw = randomBytes(24).toString('base64url');
   let code = generatePairCode();

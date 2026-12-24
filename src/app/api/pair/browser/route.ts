@@ -65,6 +65,7 @@ export const POST = api(async (req) => {
     arch: summary.arch,
     ip,
     telemetry: {
+      snapshot: true,
       cpu: 0,
       memUsed: 0,
       memTotal: input.deviceMemoryGb ? Math.round(input.deviceMemoryGb * 1024 * 1024 * 1024) : 0,

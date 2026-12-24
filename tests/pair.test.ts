@@ -5,9 +5,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, type DB } from '@/server/db';
 import { shared } from '@/server/global';
-import { consumePairCode, consumePairToken, createPairToken, findValidPairCode, findValidPairToken, getPairStatus, PAIR_TTL_MS } from '@/server/discovery/pair';
-import { renderPosixPairScript, renderPowerShellPairScript } from '@/server/discovery/scripts';
+import { consumePairCode, consumePairToken, createPairToken, findValidPairCode, findValidPairToken, getPairStatus, PAIR_TTL_MS, prunePairTokens } from '@/server/discovery/pair';
+import { renderPosixPairScript, renderPowerShellPairScript, resolvePairServerUrl } from '@/server/discovery/scripts';
 import { upsertTelemetry } from '@/server/hosts/ingest';
+import { hostStatus, STALE_MS } from '@/server/hosts/status';
 import { detectArchetype } from '@/server/hosts/archetype';
 import { chassisTypeName } from '@/server/hosts/hostfs';
 import { describeBrowserDevice } from '@/lib/browser-device';
@@ -265,6 +266,97 @@ describe('pairing script renderers', () => {
     expect(() => renderPosixPairScript({ serverUrl: 'http://x;id', token })).toThrow();
     expect(() => renderPosixPairScript({ serverUrl: 'http://10.0.0.1:3000', token: 'bad token' })).toThrow();
     expect(() => renderPowerShellPairScript({ serverUrl: "http://x';rm", token })).toThrow();
+  });
+
+  it('prunePairTokens removes only expired rows past the grace window', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labpal-prune-'));
+    const o = openDb(path.join(dir, 't.db'));
+    try {
+      const t0 = 10_000_000;
+      const old = createPairToken(o.db, { label: 'old' }, t0);
+      const later = t0 + 2_000_000; // within grace window (expired 23 min ago)
+      const fresh = createPairToken(o.db, { label: 'fresh' }, later);
+      expect(getPairStatus(o.db, old.id, later)).not.toBeNull();
+      const afterGrace = t0 + 7_200_000;
+      const removed = prunePairTokens(o.db, afterGrace, 3_600_000);
+      expect(removed).toBe(2); // both old and fresh are past grace at afterGrace
+      expect(getPairStatus(o.db, old.id, afterGrace)).toBeNull();
+      expect(getPairStatus(o.db, fresh.id, afterGrace)).toBeNull();
+
+      // Active token is retained while expired token is pruned
+      const stale = createPairToken(o.db, { label: 'stale' }, afterGrace);
+      const activeAt = afterGrace + 5_000_000; // stale expired ~73 min ago
+      const active = createPairToken(o.db, { label: 'active' }, afterGrace + 2_000_000);
+      expect(prunePairTokens(o.db, activeAt, 3_600_000)).toBe(1);
+      expect(getPairStatus(o.db, stale.id, activeAt)).toBeNull();
+      expect(getPairStatus(o.db, active.id, activeAt)).not.toBeNull();
+    } finally {
+      o.sqlite.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolvePairServerUrl respects proxy headers, RFC 7239 Forwarded, and never emits 0.0.0.0', () => {
+    expect(
+      resolvePairServerUrl(
+        new Request('http://localhost:3000/api/pair', {
+          headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'labpal.tailnet.ts.net:443' },
+        }),
+      ),
+    ).toBe('https://labpal.tailnet.ts.net');
+    expect(
+      resolvePairServerUrl(
+        new Request('http://127.0.0.1:3000/api/pair', {
+          headers: { forwarded: 'for=10.0.0.5;proto=https;host="lab.example.com:8443"' },
+        }),
+      ),
+    ).toBe('https://lab.example.com:8443');
+    expect(
+      resolvePairServerUrl(
+        new Request('http://localhost:3000/api/pair', {
+          headers: { host: '192.168.1.20:80' },
+        }),
+      ),
+    ).toBe('http://192.168.1.20');
+    expect(
+      resolvePairServerUrl(
+        new Request('http://0.0.0.0:3000/api/pair', {
+          headers: { 'x-forwarded-host': 'evil;id' },
+        }),
+        { fallbackIp: '10.0.0.42' },
+      ),
+    ).toBe('http://10.0.0.42:3000');
+  });
+
+  it('POSIX json_esc and clean_dmi handle quotes, backslashes, control chars, $(...), and OEM junk safely', () => {
+    const script = renderPosixPairScript({ serverUrl: 'http://10.0.0.10:3000', token });
+    expect(script).toContain('clean_dmi()');
+    const jsonEscFn = /json_esc\(\) \{[\s\S]*?\n\}/.exec(script)?.[0];
+    const cleanDmiFn = /clean_dmi\(\) \{[\s\S]*?\n\}/.exec(script)?.[0];
+    expect(jsonEscFn).toBeTruthy();
+    expect(cleanDmiFn).toBeTruthy();
+    const tricky = 'my "box" \\ $(id) `uname`\n\t\x07';
+    const escaped = execFileSync('sh', ['-c', `${jsonEscFn}\njson_esc "$1"`, '--', tricky], { encoding: 'utf8' });
+    const parsed = JSON.parse(`{"v":"${escaped}"}`) as { v: string };
+    expect(parsed.v).toContain('my "box" \\ $(id) `uname`');
+    expect(parsed.v).not.toContain('uid=');
+    expect(execFileSync('sh', ['-c', `${cleanDmiFn}\nclean_dmi "$1"`, '--', 'To Be Filled By O.E.M.'], { encoding: 'utf8' })).toBe('');
+    expect(execFileSync('sh', ['-c', `${cleanDmiFn}\nclean_dmi "$1"`, '--', 'Default string'], { encoding: 'utf8' })).toBe('');
+    expect(execFileSync('sh', ['-c', `${cleanDmiFn}\nclean_dmi "$1"`, '--', 'OptiPlex 3060'], { encoding: 'utf8' })).toBe('OptiPlex 3060');
+
+    const ps = renderPowerShellPairScript({ serverUrl: 'http://10.0.0.10:3000', token });
+    expect(ps).toContain('Win32_BaseBoard');
+    expect(ps).toContain('Clean-Dmi');
+  });
+
+  it('hostStatus treats stale one-shot snapshot hosts calmly as up instead of down', () => {
+    const now = 10_000_000;
+    const old = now - 2 * 3_600_000;
+    const baseTel = { cpu: 5, memUsed: 100, memTotal: 1000, temp: null, rx: 0, tx: 0, linkUp: true, uptimeSec: 60, load: null, disks: [] };
+    expect(hostStatus(baseTel, now - STALE_MS - 1000, [], now)).toBe('down');
+    expect(hostStatus({ ...baseTel, snapshot: true }, old, [], now)).toBe('up');
+    expect(hostStatus({ ...baseTel, snapshot: true }, old, ['down'], now)).toBe('degraded');
+    expect(hostStatus(null, old, [], now)).toBe('down');
   });
 });
 

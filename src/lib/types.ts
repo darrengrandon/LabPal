@@ -35,6 +35,8 @@ export type Telemetry = {
   hw?: HardwareTelemetry;
   /** Physical drives, partitions and arrays. Optional: older agents do not send it. */
   storage?: StorageReport;
+  /** True when reported by a one-shot pairing script or browser join (no continuous agent). */
+  snapshot?: boolean;
 };
 
 export type HardwareTelemetry = {
@@ -71,6 +73,8 @@ export type HostView = {
   switchModel: string | null;
   lastSeen: number;
   status: HostStatus;
+  /** True for one-shot paired devices (no continuous agent heartbeat). */
+  snapshot?: boolean;
   heat: number; // 0..1 thermal tint
   telemetry: Telemetry | null;
   witnessLatencyMs: number | null;

@@ -255,6 +255,7 @@ export const telemetrySchema = z.object({
       filesRoot: z.string().max(1024).nullable().optional(),
     })
     .optional(),
+  snapshot: z.boolean().optional(),
 });
 
 export const archetypeSchema = z.enum(['sbc', 'minipc', 'nas', 'tower', 'rack1u', 'rack2u', 'rack4u', 'switch']);

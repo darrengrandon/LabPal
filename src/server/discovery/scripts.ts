@@ -1,21 +1,69 @@
 import 'server-only';
+import os from 'node:os';
 import { PAIR_CODE_RE } from '@/lib/pair-code';
 import { PAIR_TOKEN_RE } from './pair';
 
 const SERVER_URL_RE = /^https?:\/\/[A-Za-z0-9._:[\]-]+$/;
+const HOST_HEADER_RE = /^[A-Za-z0-9._:[\]-]+$/;
+
+function parseForwarded(header: string | null): { proto?: string; host?: string } {
+  if (!header) return {};
+  const first = header.split(',')[0] ?? '';
+  let proto: string | undefined;
+  let host: string | undefined;
+  for (const part of first.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    const k = part.slice(0, eq).trim().toLowerCase();
+    const v = part.slice(eq + 1).trim().replace(/^"|"$/g, '');
+    if (k === 'proto' && (v === 'http' || v === 'https')) proto = v;
+    else if (k === 'host' && HOST_HEADER_RE.test(v)) host = v;
+  }
+  return { proto, host };
+}
+
+function firstLanIpv4(): string | undefined {
+  const nets = os.networkInterfaces();
+  for (const list of Object.values(nets)) {
+    for (const addr of list ?? []) {
+      if (addr.family === 'IPv4' && !addr.internal && addr.address !== '0.0.0.0') return addr.address;
+    }
+  }
+  return undefined;
+}
+
+function safeHost(raw: string | null | undefined): string | undefined {
+  const candidate = raw?.split(',')[0]?.trim();
+  if (!candidate || !HOST_HEADER_RE.test(candidate)) return undefined;
+  return candidate;
+}
+
+function stripDefaultPort(host: string, scheme: 'http' | 'https'): string {
+  if (scheme === 'https' && host.endsWith(':443')) return host.slice(0, -4);
+  if (scheme === 'http' && host.endsWith(':80')) return host.slice(0, -3);
+  return host;
+}
 
 function assertInputs(serverUrl: string, rawToken: string) {
   if (!SERVER_URL_RE.test(serverUrl)) throw new Error('Invalid server URL');
   if (!PAIR_TOKEN_RE.test(rawToken) && !PAIR_CODE_RE.test(rawToken)) throw new Error('Invalid pairing token');
 }
 
-/** Resolves the server base URL from forwarded headers or the request URL. */
-export function resolvePairServerUrl(req: Request): string {
+/** Resolves the server base URL from proxy headers or request host (never emitting 0.0.0.0 or leaking localhost behind a proxy). */
+export function resolvePairServerUrl(req: Request, opts?: { fallbackIp?: string }): string {
   const u = new URL(req.url);
-  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || u.protocol.replace(':', '');
-  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || u.host;
-  const scheme = proto === 'https' ? 'https' : 'http';
-  return `${scheme}://${host}`;
+  const fwd = parseForwarded(req.headers.get('forwarded'));
+  const xfProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  const proto = xfProto === 'https' || xfProto === 'http' ? xfProto : fwd.proto ?? u.protocol.replace(':', '');
+  const scheme: 'http' | 'https' = proto === 'https' ? 'https' : 'http';
+
+  let host = safeHost(req.headers.get('x-forwarded-host')) ?? fwd.host ?? safeHost(req.headers.get('host')) ?? u.host;
+  if (host === '0.0.0.0' || host.startsWith('0.0.0.0:')) {
+    const port = host.includes(':') ? host.slice(host.indexOf(':')) : '';
+    const lanIp = opts?.fallbackIp ?? firstLanIpv4();
+    if (lanIp && HOST_HEADER_RE.test(lanIp)) host = `${lanIp}${port}`;
+  }
+  return `${scheme}://${stripDefaultPort(host, scheme)}`;
 }
 
 /** Builds the HTTP Response serving either the PowerShell (`?os=windows`) or POSIX pairing script. */
@@ -44,12 +92,25 @@ AUTH_KEY="${pairKey}"
 
 read_file() {
   if [ -r "$1" ]; then
-    tr -d '\\r\\n' < "$1" 2>/dev/null || true
+    tr -d '\\000-\\037\\177' < "$1" 2>/dev/null | sed -e 's/^ *//' -e 's/ *$//' || true
   fi
 }
 
+clean_dmi() {
+  val="$(printf '%s' "$1" | tr '\\r\\n\\t' '   ' | tr -d '\\000-\\037\\177' | sed -e 's/  */ /g' -e 's/^ *//' -e 's/ *$//')"
+  low="$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')"
+  case "$low" in
+    ""|"to be filled"*|"default string"|"system manufacturer"|"system product name"|"system version"|"chassis manufacture"|"not specified"|"not applicable"|"unknown"|"none"|"n/a"|"oem"|"tbd"|"empty"|"invalid"|"all series"|"type1productconfigid"|"0"|"1.0"|"x.x"|000000*|ffffff*)
+      printf ''
+      ;;
+    *)
+      printf '%s' "$val"
+      ;;
+  esac
+}
+
 json_esc() {
-  printf '%s' "$1" | sed -e 's/\\\\/\\\\\\\\/g' -e 's/"/\\\\"/g' | tr '\\r\\n\\t' '   '
+  printf '%s' "$1" | tr '\\r\\n\\t' '   ' | tr -d '\\000-\\037\\177' | sed -e 's/\\\\/\\\\\\\\/g' -e 's/"/\\\\"/g'
 }
 
 HOST="$(hostname 2>/dev/null || read_file /etc/hostname || printf 'host')"
@@ -63,12 +124,12 @@ if [ -r /etc/os-release ]; then
 fi
 ARCH="$(uname -m 2>/dev/null || printf 'unknown')"
 
-VENDOR="$(read_file /sys/class/dmi/id/sys_vendor)"
-PRODUCT="$(read_file /sys/class/dmi/id/product_name)"
-VERSION="$(read_file /sys/class/dmi/id/product_version)"
-BOARD="$(read_file /sys/class/dmi/id/board_name)"
+VENDOR="$(clean_dmi "$(read_file /sys/class/dmi/id/sys_vendor)")"
+PRODUCT="$(clean_dmi "$(read_file /sys/class/dmi/id/product_name)")"
+VERSION="$(clean_dmi "$(read_file /sys/class/dmi/id/product_version)")"
+BOARD="$(clean_dmi "$(read_file /sys/class/dmi/id/board_name)")"
 CHASSIS="$(read_file /sys/class/dmi/id/chassis_type)"
-DT_MODEL="$(tr -d '\\0\\r\\n' < /proc/device-tree/model 2>/dev/null || true)"
+DT_MODEL="$(clean_dmi "$(tr -d '\\0\\r\\n' < /proc/device-tree/model 2>/dev/null || true)")"
 
 MODEL=""
 if [ -n "$DT_MODEL" ]; then
@@ -223,13 +284,24 @@ export function renderPowerShellPairScript(opts: { serverUrl: string; token: str
 $Server = '${serverUrl}'
 $AuthKey = '${pairKey}'
 
-$cs = Get-CimInstance Win32_ComputerSystem
-$enc = Get-CimInstance Win32_SystemEnclosure | Select-Object -First 1
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-$os = Get-CimInstance Win32_OperatingSystem
-$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" | Select-Object -First 1
+$cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+$bb = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue | Select-Object -First 1
+$enc = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue | Select-Object -First 1
+$cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+$os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction SilentlyContinue | Select-Object -First 1
+
+function Clean-Dmi([string]$v) {
+  if (-not $v) { return '' }
+  $s = ($v -replace '[\\x00-\\x1f\\x7f]+', ' ' -replace '\\s+', ' ').Trim()
+  if ($s -match '^(to be filled|default string|system manufacturer|system product name|system version|chassis manufacture|not specified|not applicable|unknown|none|n/a|oem|tbd|empty|invalid|all series|type1productconfigid|0+|1\\.0|x\\.x|f{6,})$' -or $s -match 'o\\.e\\.m\\.') {
+    return ''
+  }
+  return $s
+}
 
 $hostName = $env:COMPUTERNAME
+if (-not $hostName) { $hostName = 'windows-host' }
 $hostId = ($hostName.ToLower() -replace '[^a-z0-9-]+', '-').Trim('-')
 if (-not $hostId) { $hostId = 'host' }
 if ($hostId.Length -gt 63) { $hostId = $hostId.Substring(0, 63) }
@@ -239,14 +311,20 @@ $ipObj = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
   Select-Object -First 1
 $ip = if ($ipObj) { $ipObj.IPAddress } else { '' }
 
-$memTotal = [int64]$cs.TotalPhysicalMemory
-$memFree = [int64]$os.FreePhysicalMemory * 1024
+$memTotal = if ($cs -and $cs.TotalPhysicalMemory) { [int64]$cs.TotalPhysicalMemory } else { [int64]0 }
+$memFree = if ($os -and $os.FreePhysicalMemory) { [int64]$os.FreePhysicalMemory * 1024 } else { [int64]0 }
 $memUsed = [Math]::Max([int64]0, $memTotal - $memFree)
-$uptimeSec = [int64]((Get-Date) - $os.LastBootUpTime).TotalSeconds
+$uptimeSec = if ($os -and $os.LastBootUpTime) { [int64]((Get-Date) - $os.LastBootUpTime).TotalSeconds } else { [int64]0 }
 $chassis = if ($enc -and $enc.ChassisTypes -and $enc.ChassisTypes.Count -gt 0) { [string]$enc.ChassisTypes[0] } else { '' }
-$diskSize = if ($disk) { [int64]$disk.Size } else { 0 }
-$diskUsed = if ($disk) { [int64]($disk.Size - $disk.FreeSpace) } else { 0 }
-$model = ("$($cs.Manufacturer) $($cs.Model)").Trim()
+$diskSize = if ($disk -and $disk.Size) { [int64]$disk.Size } else { [int64]0 }
+$diskUsed = if ($disk -and $disk.Size -and $disk.FreeSpace -ne $null) { [int64]($disk.Size - $disk.FreeSpace) } else { [int64]0 }
+$mfr = Clean-Dmi (if ($cs) { $cs.Manufacturer } else { '' })
+$prod = Clean-Dmi (if ($cs) { $cs.Model } else { '' })
+if (-not $mfr -and $bb) { $mfr = Clean-Dmi $bb.Manufacturer }
+if (-not $prod -and $bb) { $prod = Clean-Dmi $bb.Product }
+$model = (@($mfr, $prod) | Where-Object { $_ }) -join ' '
+$cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '[\\x00-\\x1f\\x7f]+', ' ').Trim() } else { '' }
+$osCaption = if ($os -and $os.Caption) { $os.Caption } else { 'Windows' }
 
 $payload = @{
   hostId = $hostId
@@ -254,11 +332,11 @@ $payload = @{
   archetype = 'auto'
   chassisType = $chassis
   model = $model
-  os = $os.Caption
+  os = $osCaption
   arch = $env:PROCESSOR_ARCHITECTURE
   ip = $ip
   telemetry = @{
-    cpu = [double]($cpu.LoadPercentage | ForEach-Object { if ($_ -ne $null) { $_ } else { 0 } })
+    cpu = if ($cpu -and $cpu.LoadPercentage -ne $null) { [double]$cpu.LoadPercentage } else { [double]0 }
     memUsed = $memUsed
     memTotal = $memTotal
     temp = $null
@@ -272,12 +350,12 @@ $payload = @{
     )
     hw = @{
       cpu = @{
-        model = ($cpu.Name).Trim()
-        cores = [int]$cpu.NumberOfCores
-        threads = [int]$cpu.NumberOfLogicalProcessors
+        model = $cpuName
+        cores = if ($cpu -and $cpu.NumberOfCores) { [int]$cpu.NumberOfCores } else { 0 }
+        threads = if ($cpu -and $cpu.NumberOfLogicalProcessors) { [int]$cpu.NumberOfLogicalProcessors } else { 0 }
         sockets = 1
         ghz = $null
-        maxGhz = if ($cpu.MaxClockSpeed) { [Math]::Round($cpu.MaxClockSpeed / 1000, 2) } else { $null }
+        maxGhz = if ($cpu -and $cpu.MaxClockSpeed) { [Math]::Round($cpu.MaxClockSpeed / 1000, 2) } else { $null }
       }
     }
   }

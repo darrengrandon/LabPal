@@ -12,6 +12,7 @@ import { runMonitor } from './monitor/runner';
 import { collectPayload } from './hosts/collector';
 import { pruneMetrics, upsertTelemetry } from './hosts/ingest';
 import { startAgent } from './agent';
+import { prunePairTokens } from './discovery/pair';
 import { Uploads } from './files/uploads';
 import { seedDemo, tickDemoHosts } from './demo/seed';
 import { DAY } from './monitor/uptime';
@@ -67,11 +68,12 @@ export async function startBackground() {
   setInterval(collect, e.demo ? 5000 : 15_000).unref();
 
   // Housekeeping, hourly and a minute after start: history per the retention setting
-  // (`retention.ts`), 24 h of host metrics, stale uploads.
+  // (`retention.ts`), 24 h of host metrics, expired pairing tokens, stale uploads.
   const sweep = async () => {
     const now = Date.now();
     runRetention(db, now);
     pruneMetrics(db, now - DAY);
+    prunePairTokens(db, now);
     await uploads().sweep();
   };
   const housekeeping = () => void sweep().catch((err) => console.error('[labpal] housekeeping failed', err));

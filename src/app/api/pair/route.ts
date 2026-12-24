@@ -1,6 +1,7 @@
 import { api, HttpError, json, readJsonOptional } from '@/server/api';
 import { getDb } from '@/server/db';
 import { createPairToken, getPairStatus } from '@/server/discovery/pair';
+import { resolvePairServerUrl } from '@/server/discovery/scripts';
 import { logEvent } from '@/server/events';
 import { pairCreateSchema } from '@/lib/schemas';
 
@@ -10,7 +11,7 @@ export const POST = api(async (req) => {
   const db = getDb();
   const created = createPairToken(db, input);
   logEvent(db, 'info', 'agent', `Pairing token created${input.label ? ` for ${input.label}` : ''}`);
-  return json(created, 201);
+  return json({ ...created, serverUrl: resolvePairServerUrl(req) }, 201);
 });
 
 export const GET = api(async (req) => {

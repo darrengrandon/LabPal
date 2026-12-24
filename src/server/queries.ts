@@ -231,6 +231,7 @@ export function listHosts(db: DB, now = Date.now()): HostView[] {
       switchModel: h.switchModel ?? null,
       lastSeen: h.lastSeen,
       status: hostStatus(t, h.lastSeen, linked.map((m) => m.status), now),
+      snapshot: Boolean(t?.snapshot),
       heat: heatLevel(t),
       telemetry: t,
       witnessLatencyMs: h.witnessLatencyMs,

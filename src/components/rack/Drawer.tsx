@@ -38,7 +38,13 @@ export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_
           <div className="stack-sm gap-1 min-0">
             <div className="row">
               <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{host?.name ?? ''}</h2>
-              {host ? <StatusLabel s={host.status} /> : null}
+              {host ? (
+                host.snapshot && host.status !== 'degraded' && now - host.lastSeen > 60_000 ? (
+                  <StatusLabel s="unknown" label={`Snapshot · Last seen ${ago(host.lastSeen, now)}`} />
+                ) : (
+                  <StatusLabel s={host.status} />
+                )
+              ) : null}
             </div>
             <span className="xsmall muted truncate">{host ? hostLine(host) : ''}</span>
           </div>
@@ -137,7 +143,7 @@ function Metrics({ h, now, power }: { h: HostView; now: number; power: PowerSett
         <dt className="muted">Arch</dt>
         <dd className="mono m-0">{h.arch || '—'}</dd>
         <dt className="muted">Source</dt>
-        <dd className="m-0">{h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
+        <dd className="m-0">{h.snapshot ? 'One-shot snapshot' : h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
         <dt className="muted">Last seen</dt>
         <dd className="num m-0">{ago(h.lastSeen, now)}</dd>
         {h.rackU ? (

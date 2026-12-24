@@ -20,7 +20,7 @@ test('Add device drawer lists LAN candidates, pairs via short code & QR, and han
   await expect(drawer.getByRole('heading', { name: 'Pair & read hardware' })).toBeVisible();
   // QR code SVG + formatted 6-character code + countdown timer
   await expect(drawer.getByRole('img', { name: /QR code to link/ })).toBeVisible();
-  const codeText = ((await drawer.getByLabel('Pairing code').textContent()) ?? '').trim();
+  const codeText = ((await drawer.getByLabel('Pairing code', { exact: true }).textContent()) ?? '').trim();
   expect(codeText).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}$/);
   await expect(drawer.getByText(/Expires in \d+:\d{2}/)).toBeVisible();
 

@@ -4,7 +4,7 @@ import { bounded } from '@/lib/timeout';
 import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
-import { detectArchetype, hostIdFrom, systemModel } from './archetype';
+import { cleanDmi, detectArchetype, hostIdFrom, systemModel } from './archetype';
 import { readDmi, readHostName } from './hostfs';
 import { pickCpuTemp, readHwmon } from './hwmon';
 import { readPci, readUsb } from './pci';
@@ -74,10 +74,10 @@ async function staticInfo(): Promise<Static> {
     bounded(si.networkInterfaces('default'), SOURCE_MS, null),
   ]);
   const sys = {
-    manufacturer: dmi?.manufacturer || sysR?.manufacturer || '',
-    model: dmi?.model || sysR?.model || '',
-    version: dmi?.version || sysR?.version || '',
-    boardName: dmi?.boardName || '',
+    manufacturer: cleanDmi(dmi?.manufacturer) || cleanDmi(sysR?.manufacturer),
+    model: cleanDmi(dmi?.model) || cleanDmi(sysR?.model),
+    version: cleanDmi(dmi?.version) || cleanDmi(sysR?.version),
+    boardName: cleanDmi(dmi?.boardName),
   };
   const chassisType = dmi?.chassisType || chassisR?.type || '';
   const os = { hostname: hostName || osR?.hostname || 'localhost', distro: osR?.distro ?? '', release: osR?.release ?? '', arch: osR?.arch ?? process.arch };
@@ -88,7 +88,7 @@ async function staticInfo(): Promise<Static> {
   const info: Static = {
     hostId: hostIdFrom(hostname),
     name: hostname,
-    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: [sys.model, sys.version, dmi?.boardName ?? ''].join(' '), chassisType, arch: os.arch, hostname }),
+    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: [sys.model, sys.version, sys.boardName].filter(Boolean).join(' '), chassisType, arch: os.arch, hostname }),
     model: model || cpu.brand || '',
     os: [os.distro, os.release].filter(Boolean).join(' '),
     arch: os.arch || process.arch,

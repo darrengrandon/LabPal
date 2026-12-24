@@ -42,7 +42,13 @@ export function detectArchetype(info: HardwareInfo): Archetype {
   return 'tower';
 }
 
-const JUNK = /to be filled|default string|system (product name|version)|docker container|^(not specified|none|n\/a|0|1\.0|x\.x)$/i;
+const JUNK = /to be filled|o\.e\.m\.|default string|system (manufacturer|product name|version)|chassis manufacture|docker container|type1productconfigid|^(not specified|not applicable|unknown|none|n\/a|oem|tbd|empty|invalid|all series|0+|f{6,}|1\.0|x\.x)$/i;
+
+/** Strips NUL/control characters, collapses whitespace, and returns `''` for OEM placeholder strings. Pure. */
+export function cleanDmi(value: string | undefined): string {
+  const s = (value ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s && !JUNK.test(s) ? s : '';
+}
 
 /**
  * The model string a host reports: manufacturer, product name and, when it is a name rather than
@@ -50,14 +56,10 @@ const JUNK = /to be filled|default string|system (product name|version)|docker c
  * "ThinkCentre M720q"); Pi revision codes and "1.0" style versions are left out. Pure.
  */
 export function systemModel(sys: { manufacturer?: string; model?: string; version?: string; boardName?: string }): string {
-  const clean = (x: string | undefined) => {
-    const s = (x ?? '').trim();
-    return s && !JUNK.test(s) ? s : '';
-  };
-  const mfr = clean(sys.manufacturer);
-  const prod = clean(sys.model) || clean(sys.boardName);
+  const mfr = cleanDmi(sys.manufacturer);
+  const prod = cleanDmi(sys.model) || cleanDmi(sys.boardName);
   const parts = [mfr, prod].filter(Boolean);
-  const version = clean(sys.version);
+  const version = cleanDmi(sys.version);
   if (version && /[a-z]{3,}/i.test(version) && !parts.some((p) => p.toLowerCase().includes(version.toLowerCase()))) parts.push(version);
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }

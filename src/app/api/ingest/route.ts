@@ -39,7 +39,7 @@ export const POST = api(async (req) => {
   const existing = db.select({ source: hosts.source }).from(hosts).where(eq(hosts.id, raw.hostId)).get();
   if (existing && existing.source !== 'agent') throw new HttpError(409, 'Host id belongs to a non-agent host');
 
-  const resolvedModel = systemModel({ model: raw.model }) || raw.model;
+  const resolvedModel = systemModel({ model: raw.model });
   const resolvedArchetype =
     raw.archetype === 'auto'
       ? detectArchetype({
@@ -50,7 +50,12 @@ export const POST = api(async (req) => {
         })
       : raw.archetype;
 
-  const payload: IngestPayload = { ...raw, model: resolvedModel, archetype: resolvedArchetype };
+  const payload: IngestPayload = {
+    ...raw,
+    model: resolvedModel,
+    archetype: resolvedArchetype,
+    telemetry: isPair ? { ...raw.telemetry, snapshot: true } : raw.telemetry,
+  };
 
   if (isPair && !consumePairToken(db, got, payload.hostId)) {
     throw new HttpError(401, 'Pairing token expired or already used');

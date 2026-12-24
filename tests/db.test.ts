@@ -35,6 +35,17 @@ function addMonitor(extra: Partial<typeof monitors.$inferInsert> = {}) {
 }
 
 describe('drizzle schema + migrations', () => {
+  it('enables WAL mode, busy_timeout = 5000, and foreign keys on startup', () => {
+    const o = openDb(path.join(dir, 'pragmas.db'));
+    try {
+      expect(o.sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
+      expect(o.sqlite.pragma('busy_timeout', { simple: true })).toBe(5000);
+      expect(o.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+    } finally {
+      o.sqlite.close();
+    }
+  });
+
   it('creates all tables and enforces foreign keys with cascade', () => {
     const m = addMonitor();
     db.insert(heartbeats).values({ monitorId: m.id, ts: 1, status: 'up' }).run();

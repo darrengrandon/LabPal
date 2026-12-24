@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { chassisTypeName, readDmi, readHostName } from '@/server/hosts/hostfs';
-import { detectArchetype, systemModel } from '@/server/hosts/archetype';
+import { detectArchetype, cleanDmi, systemModel } from '@/server/hosts/archetype';
 import { pickCpuTemp } from '@/server/hosts/hwmon';
 import { resolveProfile } from '@/lib/hardware/registry';
 
@@ -68,6 +68,27 @@ describe('hostfs Docker mounts', () => {
     }
     expect(detectArchetype({ manufacturer: 'Dell Inc.', model: 'OptiPlex 3060 Tower', chassisType: 'Mini Tower' })).toBe('tower');
     expect(systemModel({ model: 'Docker Container' })).toBe('');
+  });
+
+  it('cleanDmi and systemModel filter OEM placeholder strings and control characters', () => {
+    for (const junk of [
+      'To Be Filled By O.E.M.',
+      'Default string',
+      'System manufacturer',
+      'System Product Name',
+      'Chassis Manufacture',
+      'Not Applicable',
+      'Unknown',
+      'TBD',
+      '00000000',
+      'FFFFFF',
+      '   \x00\t\n  ',
+    ]) {
+      expect(cleanDmi(junk), junk).toBe('');
+      expect(systemModel({ manufacturer: junk, model: junk }), junk).toBe('');
+    }
+    expect(cleanDmi('Dell\x00 Inc.\n  OptiPlex\t3060')).toBe('Dell Inc. OptiPlex 3060');
+    expect(systemModel({ manufacturer: 'System manufacturer', model: 'To Be Filled By O.E.M.', boardName: 'B550M PRO' })).toBe('B550M PRO');
   });
 
   it('pickCpuTemp chooses CPU package/zone sensors and ignores NVMe/NIC chips', () => {
