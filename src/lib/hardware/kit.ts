@@ -1,4 +1,4 @@
-import { box, cyl, ink, lettering, type Mat, type Shape, type V3 } from './shapes';
+import { box, cyl, ink, lettering, rbox, type Mat, type Shape, type V3 } from './shapes';
 import type { GpuProfile } from './branding';
 import type { Cage, CardProfile } from './cards';
 
@@ -102,7 +102,10 @@ export const SLOT_MM = 20.32;
  * below the PCB (fans face -y). `slot` is the PCIe slot centre on the board face (x, y).
  * Returns the card's shapes, with the edge that faces the side window at x = slot x + height.
  */
-export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'> & Partial<Pick<GpuProfile, 'brand' | 'model' | 'vram' | 'font' | 'lowProfile'>>, slot: [number, number], bracketZ: number): Shape[] {
+type CardSpec = Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'> & Partial<Pick<GpuProfile, 'brand' | 'model' | 'vram' | 'font' | 'lowProfile'>>;
+
+export function gpuCard(g: CardSpec, slot: [number, number], bracketZ: number): Shape[] {
+  if (g.shroud === 'founders-passthrough') return foundersCard(g, slot, bracketZ);
   const [sx, sy] = slot;
   // Half-height cards: 68.9 mm bracket, ~64 mm PCB.
   const height = g.lowProfile ? 64 : g.shroud === 'triple-fan' ? 128 : 112;
@@ -139,16 +142,6 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
       for (let i = 0; i < n; i++) out.push(...fanAt(z0 + pitch * (i + 0.5), r));
       break;
     }
-    case 'founders-passthrough': {
-      // One fan under the PCB at the bracket end; the far end is a fin stack air flows straight
-      // through, with the second fan on the backplate side.
-      const r = height * 0.4;
-      out.push(...fanAt(z0 + L * 0.27, r));
-      const fz = z0 + L * 0.76;
-      for (let i = 0; i < 14; i++) out.push(box([x, sy - T / 2, fz - 40 + i * 6], [height - 10, T + 4, 1], 'metal'));
-      out.push(...fanAt(fz, r, sy + 4.6, 1.6));
-      break;
-    }
     case 'blower': {
       // Radial fan at the far end, sealed shroud, exhaust through the bracket.
       out.push(...fanAt(z0 + L - 40, Math.min(32, height * 0.3)));
@@ -160,6 +153,106 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
       for (let i = 0; i < 18; i++) out.push(box([sx + 8 + i * ((height - 16) / 17), sy - T / 2, zc], [1, T - 4, L - 30], 'metal'));
       break;
     }
+  }
+  return out;
+}
+
+/** Axial fan facing ±y: `blades` swept blades round a hub, a tip hoop, centre cap. */
+function fanY(c: V3, r: number, side: 1 | -1, blades = 7): Shape[] {
+  const [x, y, z] = c;
+  const hub = r * 0.32;
+  const len = r - hub - 1;
+  const out: Shape[] = [cyl([x, y, z], hub, 3, 'fan', 'y'), cyl([x, y + side * 1.6, z], hub * 0.82, 0.6, 'anodized', 'y')];
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2;
+    const m = hub + len / 2;
+    // Each blade is a flat paddle, skewed off the radius so the set reads as swept.
+    out.push({ t: 'box', p: [x + Math.cos(a) * m, y, z + Math.sin(a) * m], s: [len, 1.2, r * 0.42], m: 'fan', ry: -a + 0.5 });
+  }
+  // The hoop joining the blade tips: short segments round the rim.
+  const seg = 24;
+  for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
+    out.push({ t: 'box', p: [x + Math.cos(a) * (r - 1), y, z + Math.sin(a) * (r - 1)], s: [2, 2.4, ((2 * Math.PI * r) / seg) * 1.05], m: 'fan', ry: -a });
+  }
+  return out;
+}
+
+/**
+ * NVIDIA Founders Edition flow-through card (40 series, RTX 4070 SUPER as published: 244 × 112 mm,
+ * two slots, two 90 mm fans in push-pull). Oriented like `gpuCard`: PCB flat at the slot's y,
+ * standing out along +x, running along +z from the bracket; the fan face looks -y, the backplate
+ * +y. The PCB stops just past the middle; the far half is a fin stack the air passes straight
+ * through, its second fan on the backplate side. A metal frame wraps both faces and the ends,
+ * leaving the fins open on the top and bottom edges. The 16-pin connector sits recessed in the
+ * top edge where the PCB ends. Bracket: three DisplayPort, one HDMI, four vents.
+ */
+export function foundersCard(g: CardSpec, slot: [number, number], bracketZ: number): Shape[] {
+  const [sx, sy] = slot;
+  const H = 112;
+  const bracketH = H + 8;
+  const L = g.lengthMm;
+  const T = g.slots * SLOT_MM - 4; // cooler depth below the PCB
+  const x = sx + H / 2;
+  const z0 = bracketZ + 4;
+  const pcbLen = L * 0.56;
+  const split = z0 + pcbLen; // where the PCB ends and the flow-through fin stack begins
+  const { shroud, backplate } = g.colourway;
+  const fins: Mat = shroud === 'anodized' ? 'metalDark' : 'metal';
+  const front = sy - T; // the fan face
+  const back = sy + 3.6; // outer face of the backplate
+  const frontFan = z0 + L * 0.27;
+  const backFan = z0 + L * 0.77;
+  const R = 45;
+  const rail = 7; // frame rail width along the top and bottom edges of each face
+  const out: Shape[] = [
+    // PCB (bracket half) with the GPU die and its memory under the cold plate, edge connector.
+    box([x, sy + 0.8, z0 + pcbLen / 2], [H - 4, 1.6, pcbLen], 'pcb'),
+    box([sx + 2, sy - 1, z0 + 45], [4, 2, 85], 'gold'),
+    box([sx + 54, sy - 2.6, z0 + 62], [42, 3, 42], 'copper'), // vapour-chamber cold plate
+    // Backplate, bracket half: one plate; far half: rails round the back fan.
+    rbox([x, sy + 2.6, z0 + pcbLen / 2], [H, 2, pcbLen], backplate, 0.8),
+    rbox([sx + rail / 2, sy + 2.6, (split + z0 + L) / 2], [rail, 2, L - pcbLen], backplate, 0.8),
+    rbox([sx + H - rail / 2, sy + 2.6, (split + z0 + L) / 2], [rail, 2, L - pcbLen], backplate, 0.8),
+    // Front plate, bracket half: rails along both edges and bars either side of the fan opening.
+    rbox([sx + rail / 2, front + 1.5, z0 + pcbLen / 2], [rail, 3, pcbLen], shroud, 1),
+    rbox([sx + H - rail / 2, front + 1.5, z0 + pcbLen / 2], [rail, 3, pcbLen], shroud, 1),
+    rbox([x, front + 1.5, (z0 + frontFan - R) / 2], [H, 3, frontFan - R - z0], shroud, 1),
+    rbox([x, front + 1.5, (frontFan + R + split) / 2], [H, 3, split - frontFan - R], shroud, 1),
+    // Far half of the front face: rails only, the fins show between them.
+    rbox([sx + rail / 2, front + 1.5, (split + z0 + L) / 2], [rail, 3, L - pcbLen], shroud, 1),
+    rbox([sx + H - rail / 2, front + 1.5, (split + z0 + L) / 2], [rail, 3, L - pcbLen], shroud, 1),
+    // Edge walls of the bracket half (top edge faces the side window), and the far end cap.
+    rbox([sx + H - 1.2, sy - T / 2, z0 + pcbLen / 2 - 6], [2.4, T, pcbLen - 12], shroud, 0.8),
+    rbox([sx + 1.6, sy - T / 2 - 2, z0 + pcbLen / 2], [3.2, T - 4, pcbLen], shroud, 0.8),
+    rbox([x, sy - T / 2 + 2, z0 + L - 2.5], [H, T + 6, 5], shroud, 1.2),
+    // Dark interior behind the front fan opening.
+    box([x, front + 4, frontFan], [H - 2 * rail, 1, 2 * R], 'slot'),
+    // Bracket, tinted.
+    box([sx + bracketH / 2, sy - T / 2, bracketZ + 0.8], [bracketH, T + 8, 1.6], 'metalDark'),
+  ];
+  // Fin stack of the flow-through half: plates across the card, air passes along y.
+  for (let z = split + 2; z < z0 + L - 6; z += 2.1) out.push(box([x, sy - T / 2 + 1, z], [H - 6, T - 2, 0.45], fins));
+  // Fins under the front fan (on the cold plate), visible through its opening.
+  for (let z = frontFan - R + 4; z < frontFan + R - 2; z += 2.4) out.push(box([x, sy - T / 2 - 3, z], [H - 2 * rail - 4, T - 10, 0.4], fins));
+  // Heat pipes from the cold plate out into the fin stack.
+  for (const [dx, dy] of [[-30, -8], [-10, -12], [10, -8], [30, -12]] as const) out.push(cyl([x + dx, sy + dy, (z0 + 62 + z0 + L - 8) / 2], 3, z0 + L - 8 - (z0 + 62), 'copper', 'z'));
+  out.push(...fanY([x, front + 1.2, frontFan], R, -1), ...fanY([x, back - 1.6, backFan], R, 1));
+  // 16-pin 12V-2x6 connector, recessed into the top edge where the PCB ends.
+  const pz = split - 9;
+  out.push(rbox([sx + H - 6, sy - 6, pz], [10, 8, 21], 'plastic', 0.6), box([sx + H - 0.6, sy - 6, pz], [0.1, 7, 19.5], 'slot'));
+  for (let i = 0; i < 8; i++) for (const dy of [-1.9, 1.9]) out.push(box([sx + H - 0.5, sy - 6 + dy, pz - 8.4 + i * 2.4], [0.1, 1.6, 1.6], 'plastic'));
+  // Bracket ports (component side, just under the PCB): HDMI nearest the board, then three DP.
+  const portY = sy - 1.6 - 3.5;
+  const ports: [number, number, number][] = [[sx + 14, 14, 5.5], [sx + 36, 16, 6.4], [sx + 58, 16, 6.4], [sx + 80, 16, 6.4]];
+  for (const [px, w, h] of ports) out.push(box([px, portY, bracketZ + 4], [w + 2, h + 1.6, 8], 'steel'), box([px, portY, bracketZ - 0.05], [w, h, 0.1], 'slot'));
+  // Four large vents in the second slot row.
+  for (let i = 0; i < 4; i++) out.push(rbox([sx + 18 + i * 24, sy - T + 8, bracketZ - 0.05], [20, 11, 0.1], 'slot', 0.04));
+  // Lettering: GEFORCE RTX on the top edge (unlit), followed here by the reported model and VRAM
+  // so the side window names the card; the model again on the backplate.
+  if (g.font && g.model) {
+    out.push(lettering([sx + H + 0.05, sy - T / 2, z0 + pcbLen * 0.45], pcbLen * 0.72, T * 0.46, `${g.brand ?? ''} ${g.model}`.trim(), T * 0.16, { font: g.font, face: '+x', sub: g.vram, m: ink(shroud) }));
+    if (g.model) out.push(lettering([x, sy + 3.62, z0 + pcbLen * 0.5], 70, 16, `RTX ${g.model}`, 6.4, { font: g.font, rot: 90, sub: g.vram, m: ink(backplate) }));
   }
   return out;
 }

@@ -81,7 +81,10 @@ export function classifyGpu(g: GpuInput): GpuProfile | null {
     if (founders) {
       const top = t >= 80;
       // The 3090 and 4090 Founders Editions are triple-slot; the 50 series went back to two.
-      return { ...base, vendor: 'nvidia', line: 'founders', shroud: 'founders-passthrough', fans: 2, lengthMm: top ? 304 : t >= 70 ? 244 : 242, slots: t >= 90 && gen < 5 ? 3 : 2, colourway: { shroud: 'metal', accent: 'metalDark', backplate: 'metal' }, brand: 'GEFORCE RTX', model: modelLabel, name: `${name} Founders Edition`, font: 'nvidia' };
+      // The 40 SUPER Founders Editions are blacked out (shroud, frame, fins, fans); the others silver.
+      const black = gen === 4 && /super/i.test(suffix);
+      const colourway: GpuProfile['colourway'] = black ? { shroud: 'anodized', accent: 'anodized', backplate: 'anodized' } : { shroud: 'metal', accent: 'metalDark', backplate: 'metal' };
+      return { ...base, vendor: 'nvidia', line: 'founders', shroud: 'founders-passthrough', fans: 2, lengthMm: top ? 304 : t >= 70 ? 244 : 242, slots: t >= 90 && gen < 5 ? 3 : 2, colourway, brand: 'GEFORCE RTX', model: modelLabel, name: `${name} Founders Edition`, font: 'nvidia' };
     }
     const big = t >= 80 || (t === 70 && /ti|super/i.test(suffix));
     return { ...base, vendor: 'nvidia', line: 'geforce', shroud: big ? 'triple-fan' : 'dual-fan', fans: big ? 3 : 2, lengthMm: big ? 320 : 250, slots: big ? 3 : 2, colourway: { shroud: 'chassis', accent: 'metalDark', backplate: 'metalDark' }, brand: `GEFORCE ${series}`, model: modelLabel, name, font: 'nvidia' };

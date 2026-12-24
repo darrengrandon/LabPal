@@ -7,7 +7,9 @@ describe('classifyGpu', () => {
   it('GeForce RTX: Founders Edition when NVIDIA built the card, partner coolers by tier', () => {
     const fe = classifyGpu({ vendor: 'NVIDIA Corporation', subVendor: 'NVIDIA Corporation', model: 'AD104 [GeForce RTX 4070 SUPER]', vramMb: 12282 });
     expect(fe).toMatchObject({ vendor: 'nvidia', line: 'founders', shroud: 'founders-passthrough', fans: 2, slots: 2, brand: 'GEFORCE RTX', model: '4070 SUPER', vram: '12 GB', font: 'nvidia', name: 'NVIDIA GeForce RTX 4070 SUPER Founders Edition' });
-    expect(fe!.colourway.shroud).toBe('metal');
+    // Spec change (task 74): the 4070 SUPER FE is blacked out (LanOC, eteknix reviews); the 4090 FE stays silver.
+    expect(fe!.colourway.shroud).toBe('anodized');
+    expect(classifyGpu({ vendor: 'NVIDIA Corporation', subVendor: 'NVIDIA Corporation', model: 'AD102 [GeForce RTX 4090]' })!.colourway.shroud).toBe('metal');
     expect(classifyGpu({ vendor: 'NVIDIA Corporation', subVendor: 'NVIDIA Corporation', model: 'AD102 [GeForce RTX 4090]', vramMb: 24564 })).toMatchObject({ shroud: 'founders-passthrough', slots: 3, lengthMm: 304, vram: '24 GB' });
     expect(classifyGpu({ vendor: 'NVIDIA Corporation', subVendor: 'Micro-Star International Co., Ltd. [MSI]', model: 'GeForce RTX 4090', vramMb: 24564 })).toMatchObject({ line: 'geforce', shroud: 'triple-fan', fans: 3, slots: 3 });
     expect(classifyGpu({ vendor: 'NVIDIA Corporation', subVendor: 'ASUSTeK Computer Inc.', model: 'GA106 [GeForce RTX 3060]', vramMb: 12288 })).toMatchObject({ shroud: 'dual-fan', fans: 2, model: '3060' });

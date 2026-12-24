@@ -193,7 +193,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       lights, PMREM room reflections; metalness / roughness per finish, procedural bump and
       roughness maps (solder-mask traces, brushed aluminium, bead-blasted shroud), bevelled hero
       parts. No new dependencies; tokens test green.
-- [ ] 74. Reference rebuilds: Raspberry Pi 5 from the official mechanical drawing
+- [x] 74. Reference rebuilds: Raspberry Pi 5 from the official mechanical drawing
       (RP-008347-DS), RTX 4070 SUPER Founders Edition from published specs and reviews; a lazy
       Draco GLB loader for future licensed replicas in `public/models/`. Screenshot review loop.
 - [ ] 75. Final: screenshots at 1280x800, 1920x1080, 390x844; full check; log and summary.

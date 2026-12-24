@@ -1512,3 +1512,51 @@ build, Playwright with axe) before its commit.
   brushed metal reflect less. Neutral tone mapping and a softer key and rim brought the SoC lid
   from 240 to about 205.
 
+## M49 — Task 74: reference rebuilds and the replica loader
+
+- Raspberry Pi 5 (`rpi5.ts`), rebuilt from Raspberry Pi Ltd's mechanical drawing RP-008347-DS.
+  Positions were measured on the drawing at 300 dpi, 11.81 px/mm.
+  - The SoC sits at (33.0, 22.7), not (31, 32). It has a nickel lid with the raised band
+    between the two drawn ridges.
+  - The LPDDR4X sits above the SoC at (33.1, 39.0).
+  - RP1 is 12 × 12 at (58.3, 34.9). The Ethernet PHY is turned 45° at (63.8, 23.5). The PMIC is
+    at (11.1, 15.1), with its two pairs of inductors above it.
+  - The wireless can is 10.5 × 13.2 at (12.4, 42.3).
+  - Now drawn:
+    - the power button, 0.45 mm proud of the left edge;
+    - the status LEDs on the left edge;
+    - the RTC battery connector J5 between USB-C and HDMI0;
+    - the UART between the HDMIs;
+    - the 2 × 2 PoE header;
+    - the Active Cooler push-pin holes.
+  - The MIPI connectors are 15.6 long at x 48.65 / 54.85. The PCIe FFC is at (2.6, 30.6). The
+    vertical fan connector is at (66.55, 52.05).
+  - Ethernet and USB overhang the edge by 3 mm, as dimensioned. The board has its 3 mm
+    rounded corners.
+  - Silkscreen moved to the free band above the HDMI connectors.
+- RTX 4070 SUPER Founders Edition (`foundersCard` in `kit.ts`, used by every Founders
+  flow-through card). Sources: LanOC and hwcooling reviews, plus KitGuru's 244 × 112 mm, which
+  matches the profile. Built as:
+  - two 7-blade 90 mm fans with tip hoops in push-pull: the front one under the bracket half,
+    the back one on the backplate side at the far end;
+  - the PCB ending just past the middle, a copper cold plate and four heat pipes;
+  - an open fin stack in the far half, visible along both edges;
+  - frame rails on both faces and an end cap;
+  - the 16-pin connector recessed in the top edge where the PCB ends;
+  - a tinted bracket with HDMI and three DisplayPort, plus four vents.
+
+  The 40 SUPER Founders cards are blacked out (shroud, frame, backplate; dark fins). The window
+  edge keeps "GEFORCE RTX 4070 SUPER / 12 GB": the real card says only "GeForce RTX" there,
+  but the existing spec (`tests/textures.test.ts`) names the reported card on the visible
+  edge, and that spec stays.
+- Spec change to an existing test: `tests/branding.test.ts` expected the 4070 SUPER FE shroud
+  to be silver (`metal`). Per the reviews it is black (`anodized`). The test now also checks
+  that the 4090 FE stays silver.
+- Drop-in replicas: `src/lib/hardware/replicas.ts` (registry, empty) and
+  `components/inspector/ReplicaModel.tsx` (GLTFLoader + DRACOLoader from three's examples; no
+  new dependency). It loads lazily in its own chunk and falls back to the procedural model
+  while loading or on error. Nodes named after part ids stay pickable. No model files and no
+  decoder ship until an asset passes the licence checks. `public/models/LICENSES.md` gives
+  the steps, and `tests/replicas.test.ts` guards files, credits, decoder and strays.
+- Verification: lint, typecheck, Vitest 57 files / 864 tests, build, Playwright 198 passed /
+  30 skipped (full `./check.sh`). Standalone build 63 MB, unchanged; no new dependencies.
