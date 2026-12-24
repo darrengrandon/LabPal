@@ -88,9 +88,11 @@ Coming from Uptime Kuma? Settings, Backup and export, imports its JSON backup or
   docker compose -f docker-compose.yml -f deploy/socket-proxy.yml up -d
   ```
 
-  Without the proxy, Docker features need the socket's group:
-  `DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d`. If you do not need Docker
-  features, remove the socket mount.
+  Without the proxy, `docker-compose.yml` mounts the Docker socket read-only for container
+  discovery (add `DOCKER_GID=$(stat -c %g /var/run/docker.sock)` if your host requires the group).
+  Host DMI, hostname, and `hwmon` paths are also mounted read-only so LabPal identifies the
+  physical machine and its temperatures inside Docker. If you do not need Docker features, remove
+  the socket mount.
 - **Hardened by default.** It runs as an unprivileged user with every capability dropped and a
   read-only filesystem except its data folder. There is one admin account (scrypt, signed
   HTTP-only cookies) and rate-limited sign-in. The file hub is locked to one folder, and it never

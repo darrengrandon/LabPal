@@ -52,28 +52,29 @@ test('cross-site writes are refused before anything else, even public ones', asy
   expect((await request.get('/status/rss.xml', { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(200);
 });
 
-test('setup wizard: discover, name this machine, set the admin password', async ({ page }) => {
+test('setup wizard: auto-detected host, optional edit, set the admin password', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Set up LabPal' })).toBeVisible();
+  await expect(page.getByText(/Detected:/)).toBeVisible();
   await expect(page.getByText('Not mounted')).toBeVisible();
-  await expectAccessible(page, 'setup step 1');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'setup');
 
+  await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.getByLabel('Display name')).not.toHaveValue('');
   await page.getByLabel('Display name').fill('lab-server');
   await page.getByLabel('Hardware type').selectOption('minipc');
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByLabel('Display name')).toHaveValue('lab-server');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await expectAccessible(page, 'setup edited');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('lab-server')).toBeVisible();
+  await expect(page.getByText(/Mini PC/)).toBeVisible();
 
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Repeat password').fill('something-else');
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page.getByText(/do not match/i)).toBeVisible();
   await page.getByLabel('Repeat password').fill(PASSWORD);
-  await expectAccessible(page, 'setup step 3');
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rack' })).toBeVisible();
   await expect(page.getByText('lab-server').first()).toBeVisible({ timeout: 20_000 });
