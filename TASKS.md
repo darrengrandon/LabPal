@@ -239,3 +239,17 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
       `Dockerfile`, `docker-compose.yml`, `deploy/socket-proxy.yml`, `.github/workflows/ci.yml`,
       and `deploy/tailscale/serve.json`.
 - [x] 89. Final: full `./check.sh`, lean 63 MB standalone build, Phase 8 summary with commit hashes.
+
+## Phase 9 — Real-World Docker Deployment Polish
+Commit after each passing milestone. No new dependencies; tokens test green; lean standalone build.
+- [x] 90. Zero-env `docker compose up -d`: default `TS_AUTHKEY` to empty in `docker-compose.yml`,
+      add read-only host mounts (`/sys/class/dmi/id`, `/etc/hostname`, `/sys/class/hwmon`,
+      `/var/run/docker.sock:ro`), retain host mounts in `deploy/socket-proxy.yml`.
+- [x] 91. Host identity & thermal detection inside Docker: `src/server/hosts/hostfs.ts`
+      (`readHostName`, `readDmi`, `chassisTypeName`), `/host/sys/class/hwmon` fallback and
+      `pickCpuTemp` in `hwmon.ts`, `Dell OptiPlex 3060` exact profile & `archetype.ts` matching,
+      `systemModel` `boardName` fallback, unit tests (`tests/hostfs.test.ts`).
+- [x] 92. Streamlined `/setup`: single-page auto-detected host summary with optional **Edit**
+      toggle and admin password form; updated `e2e/setup.spec.ts` and `README.md`.
+- [x] 93. Final: lint, typecheck, Vitest (59/915), build, Playwright + Axe (205/205 incl. mobile
+      storage rerun), lean 63 MB standalone build, Phase 9 summary with commit hashes.

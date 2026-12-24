@@ -1771,3 +1771,39 @@ Commits: `2fd92ed` (83), `9c618f6` (84), `d5d259c` (85), `9363fea` (86), `1d36f1
   `peer.mjs`, `public`, `server.js`). No new dependencies. Not pushed.
 - Next: ready to push and deploy on Linux / Windows / Docker.
 
+## M53 — Phase 9: Real-world Docker deployment polish (tasks 90–93)
+Commits: `c30d748` (90), `803fa6f` (91), `3bb77e6` (92), and this summary commit (93).
+- 90 One-command `docker compose up -d`: changed `TS_AUTHKEY` in `docker-compose.yml` from
+  `${TS_AUTHKEY:?...}` to `${TS_AUTHKEY:-}` so Compose starts with zero env vars when the
+  `tailscale` profile is off; mounted `/sys/class/dmi/id:/host/sys/class/dmi/id:ro`,
+  `/etc/hostname:/host/etc/hostname:ro`, `/sys/class/hwmon:/host/sys/class/hwmon:ro`, and
+  `/var/run/docker.sock:/var/run/docker.sock:ro` by default (container mutating actions remain
+  opt-in/off). Retained the three host hardware mounts under `deploy/socket-proxy.yml`. Added
+  regression assertions in `tests/boundaries.test.ts`.
+- 91 Real hardware, hostname & thermal detection inside Docker:
+  - Added `src/server/hosts/hostfs.ts` (`import 'server-only'`, `/*turbopackIgnore: true*/` on
+    all runtime paths) with `chassisTypeName` (SMBIOS Type 3 decoder), `readHostName`, and
+    `readDmi`.
+  - Updated `src/server/hosts/hwmon.ts` to check `/host/sys/class/hwmon` before
+    `/sys/class/hwmon` and added `pickCpuTemp` (prefers `coretemp`/`k10temp`/`cpu_thermal`
+    package/Tctl/CPU readings, then `acpitz`; ignores NVMe/NIC chips).
+  - Updated `src/server/hosts/archetype.ts` (maps Dell OptiPlex models to `minipc` unless
+    explicitly `tower`/`mt`/`mini-tower`, matches `embedded` chassis, filters `Docker Container`
+    as junk, and falls back to `boardName` when `product_name` is junk even if `sys_vendor` is
+    present) and added exact `dell-optiplex-3060-micro` profile in `src/lib/hardware/catalog/minipc.ts`.
+  - Updated `src/server/hosts/collector.ts` to prefer `/host/etc/hostname`, `/host/sys/class/dmi/id`,
+    and `pickCpuTemp(hw?.temps)`. Added `pickCpuTemp` mock in `tests/telemetry-timeouts.test.ts`.
+  - Added `tests/hostfs.test.ts` covering hostname trimming, SMBIOS decoding, DMI/board_name
+    fallback, `Dell Inc.` + `OptiPlex 3060` → `minipc` / `dell-optiplex-3060-micro`, `OptiPlex 3060 Tower`
+    → `tower`, `Docker Container` filtering, and `pickCpuTemp`.
+- 92 Streamlined `/setup`: replaced the 3-step wizard in `src/components/auth/SetupWizard.tsx`
+  with a single-page flow showing `Detected: <model> · <type>`, Docker/File hub status, an
+  optional **Edit** toggle for Display name and Hardware type, and the admin password fields
+  with **Finish setup**. Updated `e2e/setup.spec.ts` and `README.md`.
+- 93 Verification: lint ok, typecheck ok, Vitest **59 files / 915 tests passed**, production
+  build ok, Playwright full run **204 passed / 31 skipped** (`e2e/setup.spec.ts` and
+  `e2e/build.spec.ts` passed; single mobile flake in `e2e/storage.spec.ts:10` where the drawer
+  `getAnimations()` 10 s poll timed out under software-GL load — passed **1/1** in 20.2 s on
+  immediate rerun). Standalone build **63 MB** (zero stray files). No new dependencies. Not pushed.
+- Next: ready to push and redeploy on the Dell OptiPlex 3060 Docker host.
+
