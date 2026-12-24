@@ -1,7 +1,9 @@
 'use client';
 import type { HostView } from '@/lib/types';
 import { archetypeInfo } from '@/lib/types';
-import { ago, pct, rate } from '@/lib/format';
+import { hostStatusInfo } from '@/lib/host-status';
+import { pct, rate } from '@/lib/format';
+import { useHydrated } from '../client';
 import { StatusLabel } from '../ui';
 
 export function hostLine(h: HostView) {
@@ -37,18 +39,20 @@ function MiniStats({ h }: { h: HostView }) {
 }
 
 export function CardGrid({ hosts, selectedId, onSelect, now }: { hosts: HostView[]; selectedId: string | null; onSelect: (id: string) => void; now: number }) {
+  const hydrated = useHydrated();
   return (
     <div className="card-grid" role="list" aria-label="Hardware">
       {hosts.map((h) => {
-        const staleSnap = Boolean(h.snapshot) && h.status !== 'degraded' && now - h.lastSeen > 60_000;
+        const st = hostStatusInfo(h, now, { utc: !hydrated });
         return (
           <div role="listitem" key={h.id}>
             <button type="button" className="hw-card w-full" aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
               <div className="row">
                 <strong className="truncate">{h.name}</strong>
                 <span className="spacer" />
-                {staleSnap ? <StatusLabel s="unknown" label={`Snapshot · Last seen ${ago(h.lastSeen, now)}`} /> : <StatusLabel s={h.status} />}
+                <StatusLabel s={st.kind} label={st.badge} />
               </div>
+              {st.reason ? <span className="xsmall muted break">{st.reason}</span> : null}
               <span className="small muted truncate">{hostLine(h)}</span>
               <MiniStats h={h} />
             </button>

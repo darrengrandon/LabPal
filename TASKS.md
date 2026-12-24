@@ -306,3 +306,8 @@ Commit after passing verification. No new dependencies; tokens test green; lean 
       and full `./check.sh` verification: lint, typecheck, Vitest (62/938), build (64 MB
       standalone), Playwright + Axe (211/211 incl. `e2e/discovery.spec.ts` `{ exact: true }`
       rerun).
+- [x] 106. Factual host status reasons & legacy single-sample detection: pure `hostStatusInfo`
+      helper (`src/lib/host-status.ts`), `singleSample` detection in `listHosts` / `hostStatus`,
+      surfaced cleanly in `Drawer.tsx`, `HostBits.tsx`, and `RackView.tsx` (UTC-safe pre-hydration).
+      Tests (`tests/host-status.test.ts`), full `./check.sh`: Vitest (63/944), Playwright + Axe
+      (211/211).

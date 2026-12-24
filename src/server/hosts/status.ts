@@ -3,10 +3,10 @@ import type { HostStatus, MonitorStatus, Telemetry } from '@/lib/types';
 
 export const STALE_MS = 60_000;
 
-/** Host LED state: down if telemetry is missing or stale (unless one-shot snapshot); degraded on high load/temp/mem or a linked monitor down. */
-export function hostStatus(t: Telemetry | null, lastSeen: number, monitorStatuses: MonitorStatus[], now: number): HostStatus {
+/** Host LED state: down if telemetry is missing or stale (unless one-shot snapshot or legacy single-sample); degraded on high load/temp/mem or a linked monitor down. */
+export function hostStatus(t: Telemetry | null, lastSeen: number, monitorStatuses: MonitorStatus[], now: number, opts?: { singleSample?: boolean }): HostStatus {
   if (!t) return 'down';
-  if (!t.snapshot && now - lastSeen > STALE_MS) return 'down';
+  if (!t.snapshot && !opts?.singleSample && now - lastSeen > STALE_MS) return 'down';
   const mem = t.memTotal > 0 ? (t.memUsed / t.memTotal) * 100 : 0;
   if (t.cpu >= 90 || (t.temp ?? 0) >= 80 || mem >= 95 || monitorStatuses.includes('down')) return 'degraded';
   return 'up';

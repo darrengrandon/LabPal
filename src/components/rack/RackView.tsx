@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
 import type { CameraPreset, CameraView } from '@/lib/layout';
-import { useIsPhone, usePoll, useNow, usePrefersReducedMotion } from '../client';
+import { useHydrated, useIsPhone, usePoll, useNow, usePrefersReducedMotion } from '../client';
+import { hostStatusInfo } from '@/lib/host-status';
 import { useSceneColors } from './colors';
 import { CardGrid, hostLine } from './HostBits';
 import { HostDrawer } from './Drawer';
@@ -22,7 +23,7 @@ import { AddDeviceDrawer } from './AddDeviceDrawer';
 import Link from 'next/link';
 import { PowerPanel } from '../power/PowerPanel';
 import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
-import { ago, pct } from '@/lib/format';
+import { pct } from '@/lib/format';
 import { replicaFor } from '@/lib/hardware/replicas';
 import { dockedAssembly } from '@/lib/hardware/dock';
 import { withPeripherals } from '@/lib/hardware/peripherals';
@@ -42,6 +43,7 @@ export function RackView({ initial }: { initial: Data }) {
   const colors = useSceneColors();
   const reduced = usePrefersReducedMotion();
   const now = useNow(5000, initial.now);
+  const hydrated = useHydrated();
   const mode = useRackMode();
   const hasGl = useWebglAvailable();
   const studio = useStudioBackdrop();
@@ -372,26 +374,20 @@ export function RackView({ initial }: { initial: Data }) {
             </div>
             <ul className="list">
               {hosts.map((h) => {
-                const staleSnap = Boolean(h.snapshot) && h.status !== 'degraded' && now - h.lastSeen > 60_000;
+                const st = hostStatusInfo(h, now, { utc: !hydrated });
                 return (
                   <li key={h.id}>
                     <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => select(h.id)}>
                       <span className="stack-sm gap-0 min-0 grow">
                         <span className="truncate w-medium">{h.name}</span>
                         <span className="xsmall muted truncate">{hostLine(h)}</span>
+                        {st.reason ? <span className="xsmall muted break">{st.reason}</span> : null}
                       </span>
                       <span className="stack-sm gap-0 items-end">
-                        {staleSnap ? (
-                          <>
-                            <StatusLabel s="unknown" label="Snapshot" />
-                            <span className="xsmall muted num">Last seen {ago(h.lastSeen, now)}</span>
-                          </>
-                        ) : (
-                          <>
-                            <StatusLabel s={h.status} />
-                            <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
-                          </>
-                        )}
+                        <StatusLabel s={st.kind} label={st.badge} />
+                        {st.kind !== 'unknown' && st.kind !== 'down' ? (
+                          <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
+                        ) : null}
                       </span>
                     </button>
                   </li>

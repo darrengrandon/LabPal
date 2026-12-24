@@ -1929,3 +1929,21 @@ cleanup), and this docs commit.
   passed** (12.3 s). No new dependencies. Not pushed.
 - Next: ready to push and test short-code/QR pairing and `/join` on LAN devices.
 
+## M57 — Factual host status reasons & legacy single-sample detection (task 106)
+- Added pure helper `hostStatusInfo` (`src/lib/host-status.ts`) returning `{ kind, badge, reason }`:
+  - Explicit `snapshot: true` hosts: `Snapshot · Last seen <relative> (one-time pair, no live agent)`.
+  - Legacy agent hosts paired before `snapshot: true` with only 1 sample (`lastSeen === createdAt`):
+    treated calmly as `Snapshot` past `HOST_STALE_MS` with
+    `Snapshot · Last seen <relative> (single sample received, no live agent)`.
+  - Down regular/agent hosts: `No telemetry for <duration> · Last seen <time>` (UTC before
+    hydration, local after) or `No telemetry received yet` when `lastSeen === 0`.
+  - Healthy `up` and `degraded` hosts keep `reason: null`.
+- Extended `HostView` (`singleSample?`), `hostStatus` (`opts?.singleSample`), and `listHosts`
+  (`src/server/queries.ts`).
+- Surfaced the reason line cleanly using existing matte hairline tokens (`xsmall muted break`) in
+  `Drawer.tsx` (plus `Single telemetry sample` in the `Source` row), `HostBits.tsx` (`CardGrid`),
+  and `RackView.tsx` (Devices list, dropping `% cpu` on `unknown`/`down` rows).
+- Verification: added `tests/host-status.test.ts`; full `./check.sh` passed — `lint` ok,
+  `typecheck` ok, Vitest **63 files / 944 tests passed**, build ok, Playwright + Axe
+  **211 passed / 31 skipped**. No new dependencies. Not pushed.
+

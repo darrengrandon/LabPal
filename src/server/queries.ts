@@ -216,6 +216,7 @@ export function listHosts(db: DB, now = Date.now()): HostView[] {
     const t = parseJson<Telemetry | null>(h.telemetry, null);
     const linked = mons.filter((m) => m.hostId === h.id).map(({ id, name, status }) => ({ id, name, status: status as MonitorStatus }));
     const history = metrics.filter((x) => x.hostId === h.id).slice(-60).map(({ ts, cpu, mem, temp }) => ({ ts, cpu, mem, temp }));
+    const singleSample = h.source === 'agent' && Boolean(t) && h.lastSeen > 0 && h.lastSeen === h.createdAt;
     return {
       id: h.id,
       name: h.name,
@@ -230,8 +231,9 @@ export function listHosts(db: DB, now = Date.now()): HostView[] {
       bayLayout: (h.bayLayout as BayLayout | null) ?? null,
       switchModel: h.switchModel ?? null,
       lastSeen: h.lastSeen,
-      status: hostStatus(t, h.lastSeen, linked.map((m) => m.status), now),
+      status: hostStatus(t, h.lastSeen, linked.map((m) => m.status), now, { singleSample }),
       snapshot: Boolean(t?.snapshot),
+      singleSample,
       heat: heatLevel(t),
       telemetry: t,
       witnessLatencyMs: h.witnessLatencyMs,

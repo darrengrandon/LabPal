@@ -75,6 +75,8 @@ export type HostView = {
   status: HostStatus;
   /** True for one-shot paired devices (no continuous agent heartbeat). */
   snapshot?: boolean;
+  /** True for agent hosts that have only ever reported a single telemetry sample. */
+  singleSample?: boolean;
   heat: number; // 0..1 thermal tint
   telemetry: Telemetry | null;
   witnessLatencyMs: number | null;

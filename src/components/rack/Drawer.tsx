@@ -6,14 +6,17 @@ import { ago, bytes, bytesStr, duration, pct, rate } from '@/lib/format';
 import { Empty, Meter, Stat, StatusLabel } from '../ui';
 import { IconClose, IconExternal, IconFolder, IconLayers } from '../icons';
 import { LineChart } from '../charts';
+import { hostStatusInfo } from '@/lib/host-status';
 import { hostLine } from './HostBits';
-import { apiFetch } from '../client';
+import { apiFetch, useHydrated } from '../client';
 import { energyCost, hostPower, money, POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 
 type Tab = 'metrics' | 'monitors' | 'files';
 
 export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_DEFAULT }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; now: number; power?: PowerSettings }) {
   const [tab, setTab] = useState<Tab>('metrics');
+  const hydrated = useHydrated();
+  const st = host ? hostStatusInfo(host, now, { utc: !hydrated }) : null;
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) closeRef.current?.focus({ preventScroll: true });
@@ -38,14 +41,9 @@ export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_
           <div className="stack-sm gap-1 min-0">
             <div className="row">
               <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{host?.name ?? ''}</h2>
-              {host ? (
-                host.snapshot && host.status !== 'degraded' && now - host.lastSeen > 60_000 ? (
-                  <StatusLabel s="unknown" label={`Snapshot · Last seen ${ago(host.lastSeen, now)}`} />
-                ) : (
-                  <StatusLabel s={host.status} />
-                )
-              ) : null}
+              {st ? <StatusLabel s={st.kind} label={st.badge} /> : null}
             </div>
+            {st?.reason ? <span className="xsmall muted break">{st.reason}</span> : null}
             <span className="xsmall muted truncate">{host ? hostLine(host) : ''}</span>
           </div>
           <span className="spacer" />
@@ -143,7 +141,7 @@ function Metrics({ h, now, power }: { h: HostView; now: number; power: PowerSett
         <dt className="muted">Arch</dt>
         <dd className="mono m-0">{h.arch || '—'}</dd>
         <dt className="muted">Source</dt>
-        <dd className="m-0">{h.snapshot ? 'One-shot snapshot' : h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
+        <dd className="m-0">{h.snapshot ? 'One-shot snapshot' : h.singleSample ? 'Single telemetry sample' : h.source === 'local' ? 'This server' : h.source === 'agent' ? 'Agent push' : 'Demo'}</dd>
         <dt className="muted">Last seen</dt>
         <dd className="num m-0">{ago(h.lastSeen, now)}</dd>
         {h.rackU ? (
