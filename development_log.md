@@ -1223,3 +1223,31 @@ updating the machine is the owner's call.
   - Every image has alt text, and the placeholders keep their sizes.
 
   Writing it caught a missing link to `deploy/labpal.service`.
+
+## Phase 4 Summary — Adoption Essentials & Launch Polish
+
+All of Phase 4 (tasks 56–63) is done. Every task passed `./check.sh` (lint, typecheck, Vitest,
+build, Playwright with axe) before its commit.
+
+| Task | Commit | What |
+| --- | --- | --- |
+| 56 | `014b9e2` | Audit of palette, backup and restore, Kuma import, exports, /status and the badge. Gaps filled: Kuma CSV import, the `/api/status/feed` RSS and Atom feed, and a status page notice. |
+| 57 | `778d9cc` | History retention of 7, 30, 90 or 365 days. Batched prune job, hourly and after a change, with a confirmation before shortening. |
+| 58 | `04fffed` | Notification audit log: every alert and Test Alert with its outcome, HTTP status, error and duration. Fixed: demo mode sent real monitor alerts. |
+| 59 | `cf1b6e6` | Quiet hours, global and per monitor, with time zones and DST; held alerts are sent when they end. Reminders while a monitor stays down. |
+| 60 | `89b06f2` | System self-check (database write, scheduler tick, smartmontools, Docker, retention) and an opt-in, non-blocking GitHub release check. |
+| 61 | `996ef6c` | `install.sh` and a hardened `labpal.service`. Fixed: file tracing shipped the whole checkout, including test databases and `.env`, in the standalone build (138 MB down to 59 MB). |
+| 62 | `13a5668` | README: quickstart, features, security in one minute, bare-metal install, screenshot placeholders. |
+| 63 | this commit | Final check and this summary. |
+
+- **Tests:** 470 Vitest tests and 178 Playwright passes, desktop and mobile with axe (20 skipped
+  by design: tests that change shared settings run on desktop only, plus device-specific
+  cases). `tests/tokens.test.ts` stayed green throughout; Phase 4 added no colours outside
+  `globals.css`.
+- **Bugs fixed, each with a failing test first:**
+  - Demo-mode alerts went out to real services (58).
+  - The standalone build shipped the source tree, local data and `.env` files (61).
+- **Known issues:** none.
+- **Still open for a release:** replace the screenshot placeholders in `docs/screenshots/` with
+  real captures; publish the first GitHub release, which the opt-in release check reports as
+  "no published release yet" until then.

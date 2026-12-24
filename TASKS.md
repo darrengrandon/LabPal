@@ -161,4 +161,4 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 61. Bare-metal `install.sh` + `labpal.service` (systemd) for Linux / Raspberry Pi.
 - [x] 62. README launch polish: 60-second quickstart, features, security note (Tailscale-first,
       socket proxy), screenshot placeholders (desktop, mobile, Raspberry Pi 5).
-- [ ] 63. Final: full check, Phase 4 summary with commit hashes.
+- [x] 63. Final: full check, Phase 4 summary with commit hashes.
