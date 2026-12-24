@@ -1020,6 +1020,10 @@ a.list-row:hover {
 }
 
 @media (max-width: 767px) {
+  .hide-mobile {
+    display: none;
+  }
+
   .drawer-global {
     top: auto;
     left: 0;

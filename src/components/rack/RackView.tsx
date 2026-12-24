@@ -252,14 +252,18 @@ export function RackView({ initial }: { initial: Data }) {
           {counts.down ? <StatusLabel s="down" label={`${counts.down} down`} /> : null}
         </div>
         <span className="spacer" />
-        <button type="button" className="btn btn-primary" onClick={() => { close(); setAddOpen(true); }}>
-          <IconPlus width={16} height={16} />
-          Add device
-        </button>
-        <Link href="/topology" className="btn">
-          <IconNetwork width={16} height={16} />
-          Network map
-        </Link>
+        {!inspected ? (
+          <>
+            <button type="button" className="btn btn-primary" onClick={() => { close(); setAddOpen(true); }}>
+              <IconPlus width={16} height={16} />
+              Add device
+            </button>
+            <Link href="/topology" className="btn" aria-label="Network map" title="Network map">
+              <IconNetwork width={16} height={16} />
+              <span className="hide-mobile">Network map</span>
+            </Link>
+          </>
+        ) : null}
         <div className="seg" role="group" aria-label="View mode">
           <button type="button" aria-pressed={show3d} onClick={() => setModePersist('3d')} disabled={noGl} title={noGl ? 'WebGL is not available in this browser' : undefined}>
             <IconCube width={16} height={16} />
