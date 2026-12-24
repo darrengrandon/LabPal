@@ -236,3 +236,33 @@ test('exploded and thermal views: toggles, readable temperatures, Esc resets the
   await expect(page.getByRole('button', { name: 'Exploded', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('region', { name: 'Temperatures' })).toHaveCount(0);
 });
+
+test('spec sheet export: Markdown and JSON downloads, serials masked unless asked for', async ({ page }) => {
+  await page.goto('/?device=vault&inspect=1');
+  const parts = await showParts(page, 'vault');
+  const sheet = parts.getByRole('region', { name: 'Spec sheet' });
+  await sheet.scrollIntoViewIfNeeded();
+  const read = async (name: 'Markdown' | 'JSON') => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name }).click()]);
+    const stream = await dl.createReadStream();
+    let text = '';
+    for await (const chunk of stream) text += chunk.toString();
+    return { name: dl.suggestedFilename(), text };
+  };
+  const md = await read('Markdown');
+  expect(md.name).toBe('labpal-vault-spec.md');
+  expect(md.text).toMatch(/^# vault: Synology DS923\+/);
+  expect(md.text).toContain('Serial numbers are masked.');
+  expect(md.text).toContain('## Storage');
+  const masked = await read('JSON');
+  expect(masked.name).toBe('labpal-vault-spec.json');
+  const j = JSON.parse(masked.text);
+  expect(j).toMatchObject({ schema: 'labpal.specsheet/1', serialsMasked: true, profile: { id: 'synology-ds923plus' } });
+  expect(j.storage.drives.length).toBeGreaterThan(0);
+  for (const d of j.storage.drives) if (d.serial) expect(d.serial).toMatch(/^•••• ••••/);
+  await sheet.getByRole('checkbox', { name: 'Include serial numbers' }).check();
+  const full = JSON.parse((await read('JSON')).text);
+  expect(full.serialsMasked).toBe(false);
+  expect(full.storage.drives.some((d: { serial: string | null }) => d.serial && !d.serial.startsWith('••••'))).toBe(true);
+  await expectAccessible(page, 'spec sheet export');
+});

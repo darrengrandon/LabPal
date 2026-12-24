@@ -1337,3 +1337,19 @@ build, Playwright with axe) before its commit.
   to the route sweep and the dead-link crawl.
 - Verification: lint, typecheck, Vitest 53 files / 843 tests, build, Playwright 184 passed /
   20 skipped.
+
+## M43 — Task 67: hardware spec sheet export
+
+- `src/lib/hardware/specsheet.ts` (pure): `specJson` (schema `labpal.specsheet/1`: device,
+  matched profile and match level, detected CPU / memory / network / power, every profile part
+  with its specs, drives with product line, health and temperature, partitions, arrays) and
+  `specMarkdown` (headed sections and escaped tables). Serial numbers go through
+  `maskSerial` unless `includeSerials` is set; the sheet says which. `specFileName` gives a
+  safe `labpal-<host>-spec.md|json`.
+- Inspector parts drawer: a "Spec sheet" section with "Include serial numbers" (off by
+  default) and Markdown / JSON download buttons, generated in the browser from the data the
+  Inspector already shows (no new endpoint, nothing leaves the page).
+- Tests: `tests/specsheet.test.ts` (content, masking, opt-in serials, table escaping, no
+  telemetry, file names); E2E downloads both formats and checks masking and opt-in, with axe.
+- Verification: lint, typecheck, Vitest 54 files / 848 tests, build, Playwright 186 passed /
+  20 skipped.

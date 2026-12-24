@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { HostView } from '@/lib/types';
 import type { PartDef, PartKind, ResolvedProfile } from '@/lib/hardware/registry';
 import { archetypeInfo } from '@/lib/types';
 import type { StorageReport } from '@/lib/hardware/storage';
 import { isDrivePart } from '@/lib/hardware/drives';
-import { IconBack, IconClose } from '../icons';
+import { IconBack, IconClose, IconDownload } from '../icons';
+import { specFileName, specJson, specMarkdown } from '@/lib/hardware/specsheet';
 import { DrivePanel } from './DrivePanel';
 
 const KIND_LABEL: Record<PartKind, string> = {
@@ -151,8 +152,49 @@ export function PartsDrawer({ host, resolved, parts, storage, open, state, selec
       <div ref={scrollRef} className="drawer-scroll" tabIndex={0} aria-label="Parts and details">
         {drive && storage ? <DrivePanel key={drive.name} drive={drive} storage={storage} /> : part ? <PartDetails part={part} live={live?.(part)} /> : <p className="small muted">Select a part in the model or in the list.</p>}
         <PartsList parts={parts} selected={selected} onSelect={onSelect} />
+        <SpecExport host={host} resolved={resolved} parts={parts} storage={storage} />
       </div>
     </aside>
+  );
+}
+
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** One-click spec sheet of the detected profile and drive layout; serials masked unless asked. */
+function SpecExport({ host, resolved, parts, storage }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport }) {
+  const [serials, setSerials] = useState(false);
+  const id = useId();
+  const input = { host, resolved, parts, storage };
+  return (
+    <section className="spec-export" aria-labelledby={`${id}-h`}>
+      {/* A label, not a heading: the drawer's one level-3 heading is the selected part. */}
+      <span id={`${id}-h`} className="small w-medium">
+        Spec sheet
+      </span>
+      <label className="check small">
+        <input type="checkbox" checked={serials} onChange={(e) => setSerials(e.target.checked)} />
+        Include serial numbers
+      </label>
+      <div className="row-wrap gap-2">
+        <button type="button" className="btn" onClick={() => download(specFileName(host, 'md'), 'text/markdown;charset=utf-8', specMarkdown(input, { includeSerials: serials }))}>
+          <IconDownload width={16} height={16} />
+          Markdown
+        </button>
+        <button type="button" className="btn" onClick={() => download(specFileName(host, 'json'), 'application/json', `${JSON.stringify(specJson(input, { includeSerials: serials }), null, 2)}\n`)}>
+          <IconDownload width={16} height={16} />
+          JSON
+        </button>
+      </div>
+    </section>
   );
 }
 
