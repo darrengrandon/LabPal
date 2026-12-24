@@ -38,10 +38,11 @@ export class Uploads {
 
   private metaPath(id: string) {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new FileOpError('Unknown upload', 404);
-    return path.join(this.tmpDir, `${id}.json`);
+    // Runtime folder: turbopackIgnore stops file tracing from shipping every project .json file.
+    return path.join(/*turbopackIgnore: true*/ this.tmpDir, `${id}.json`);
   }
   private partPath(id: string) {
-    return path.join(this.tmpDir, `${id}.part`);
+    return path.join(/*turbopackIgnore: true*/ this.tmpDir, `${id}.part`);
   }
 
   private async meta(id: string): Promise<Meta> {

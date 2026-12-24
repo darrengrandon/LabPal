@@ -70,7 +70,8 @@ function realOfExisting(p: string): string {
 export function resolveSafe(root: string, rel: string): string {
   const realRoot = fs.realpathSync(root);
   const clean = cleanRel(rel);
-  const abs = path.resolve(realRoot, clean);
+  // turbopackIgnore: a runtime path; without it, file tracing ships this module's own folder.
+  const abs = path.resolve(/*turbopackIgnore: true*/ realRoot, clean);
   if (!isInside(realRoot, abs)) throw new JailError('Path escapes storage root');
   const real = realOfExisting(abs);
   if (!isInside(realRoot, real)) throw new JailError('Path escapes storage root');

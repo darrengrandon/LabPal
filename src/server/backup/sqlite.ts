@@ -25,7 +25,7 @@ export async function snapshot(sqlite: Database.Database, dest: string): Promise
 }
 
 function migrationCount(file: string): number {
-  const journal = JSON.parse(fs.readFileSync(path.join(file, 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] };
+  const journal = JSON.parse(fs.readFileSync(path.join(/*turbopackIgnore: true*/ file, 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] };
   return journal.entries.length;
 }
 

@@ -7,6 +7,9 @@ import path from 'node:path';
  * `powerN_input` / `powerN_average` (microwatts), `inN_input` (millivolts, only with a label
  * naming the board supply). Read-only, a bounded number of small files; anything missing or
  * unreadable is skipped, so other platforms simply get nothing.
+ *
+ * The paths are runtime `/sys` paths, never project files: `turbopackIgnore` keeps Next's file
+ * tracing from copying the whole project into the server build (see e2e/build.spec.ts).
  */
 export type Hwmon = { fans: { label: string; rpm: number }[]; watts: number | null; volts: number | null };
 
@@ -15,7 +18,7 @@ const MAX_FANS = 16;
 
 async function read(file: string) {
   try {
-    return (await readFile(file, 'utf8')).trim();
+    return (await readFile(/*turbopackIgnore: true*/ file, 'utf8')).trim();
   } catch {
     return null;
   }
@@ -25,15 +28,15 @@ export async function readHwmon(root = '/sys/class/hwmon'): Promise<Hwmon> {
   const out: Hwmon = { fans: [], watts: null, volts: null };
   let devices: string[];
   try {
-    devices = (await readdir(root)).filter((d) => /^hwmon\d+$/.test(d)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5))).slice(0, MAX_DEVICES);
+    devices = (await readdir(/*turbopackIgnore: true*/ root)).filter((d) => /^hwmon\d+$/.test(d)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5))).slice(0, MAX_DEVICES);
   } catch {
     return out;
   }
   for (const dev of devices) {
-    const dir = path.join(root, dev);
+    const dir = path.join(/*turbopackIgnore: true*/ root, dev);
     let files: string[];
     try {
-      files = await readdir(dir);
+      files = await readdir(/*turbopackIgnore: true*/ dir);
     } catch {
       continue;
     }

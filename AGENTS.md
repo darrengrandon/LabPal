@@ -64,6 +64,9 @@ Full spec: `docs/requirements.md`. Ordered work: `TASKS.md`. History: `developme
   (DB handle, scheduler, demo state) through `globalThis`, never module-level state.
 - Native/server-only packages are listed in `serverExternalPackages` in `next.config.ts`.
 - `params`/`searchParams` are Promises in App Router pages and routes.
+- File tracing turns runtime filesystem paths it cannot scope into project-wide globs and ships
+  the matches (sources, local databases). Mark runtime paths with `/*turbopackIgnore: true*/`;
+  `e2e/build.spec.ts` fails if the standalone build ships anything extra.
 - Next 16.5 differs from training data: check `node_modules/next/dist/docs/` before using an API.
   Its auto-written AGENTS.md blocks are disabled in `next.config.ts` (`agentRules`, `agentUpgrade`).
 - Env: `DATA_DIR` (default `./data`), `STORAGE_ROOT` (default `./data/files`), `DEMO_MODE`,

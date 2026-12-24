@@ -16,6 +16,13 @@ Please do not open a public issue. Include steps to reproduce and the affected v
   `/data` volume and tmpfs `/tmp` are writable) and a process limit. Ping monitors use
   unprivileged ICMP sockets (`net.ipv4.ping_group_range`) instead of `NET_RAW`. The Node base
   image and the optional Tailscale and socket-proxy images are pinned by digest.
+- **Bare metal** (`install.sh`, `deploy/labpal.service`): the systemd service runs as the
+  unprivileged `labpal` user with no Linux capabilities, `NoNewPrivileges`, `ProtectSystem=strict`
+  (writable: its state directory and a `--storage` folder only), `ProtectHome=read-only`,
+  a private `/tmp` and kernel, namespace and address-family restrictions. Settings in
+  `/etc/labpal/labpal.env` are readable by root and the service only. The build runs as the user
+  who invoked sudo, never as root. Docker access (`--docker`) is opt-in. The production build
+  ships no sources, local data or `.env` files.
 - **One admin account.** Password hashed with scrypt; sessions are signed, HTTP-only, SameSite
   cookies. Non-GET API calls must come from the same origin: a cross-site or same-site
   `Sec-Fetch-Site`, or a foreign `Origin`, is refused before anything else runs.

@@ -1139,3 +1139,56 @@ updating the machine is the owner's call.
   - E2E `e2e/selfcheck.spec.ts`: the 5 checks and their summary with axe and overflow checks.
     Turning the release check on in demo mode makes no request to github.com, persists across a
     reload, and is turned off again.
+
+## M38 — Task 61: bare-metal install.sh and labpal.service
+
+- **`install.sh`** (Linux x86_64 or aarch64 with systemd; Raspberry Pi OS 64-bit):
+  - Validates every option before it touches anything: absolute, plain paths only, port range,
+    and `--purge` only with `--uninstall`.
+  - Checks for Node 22 or newer, and says how when sudo dropped an nvm Node from PATH.
+  - Builds the checkout as the user who ran sudo (`pnpm install --frozen-lockfile`, `pnpm build`),
+    never as root.
+  - Stages the release next to `/opt/labpal` (standalone server, static files, public, drizzle,
+    `peer.mjs`; never `data/` or `.env*`), then swaps it in. The old copy stays in
+    `/opt/labpal.previous`.
+  - Writes `/etc/labpal/labpal.env` (mode 0640, group labpal) only once; later runs change just the
+    options given. Creates the `labpal` system user and `/var/lib/labpal` (0750).
+  - Writes the unit with the real Node path, plus a drop-in for `--storage` (ReadWritePaths) and
+    `--docker` (SupplementaryGroups, root-equivalent, opt-in) that upgrades keep.
+  - Starts the service and waits for `/api/health`, printing the address; on failure it prints
+    the last 40 journal lines.
+  - Warns when `ping_group_range` excludes the service group, with the fix. Refuses a Node binary
+    the service user cannot run (nvm under a home directory).
+  - `--uninstall` keeps data and settings; `--purge` removes them. `--destdir` stages without
+    root, for packagers and the tests. `--no-service` and `--skip-build` are also available.
+- **`deploy/labpal.service`:** no Linux capabilities (ping uses unprivileged ICMP sockets, as in
+  the image), `NoNewPrivileges`, `ProtectSystem=strict`, `StateDirectory`,
+  `ProtectHome=read-only`, `PrivateTmp`, kernel/namespace/address-family restrictions. Not
+  `MemoryDenyWriteExecute` (it breaks V8's JIT). Passes `systemd-analyze verify`.
+- **Bug found while verifying (failing test first):** Next's file tracing shipped the whole
+  checkout in the standalone server — 138 MB, including `src/`, tests, `test-results/` test
+  databases, the local `.env` and any untracked folder. Docker builds hid it with
+  `.dockerignore`; a bare-metal build from a working tree would have shipped it.
+  - **Test:** `e2e/build.spec.ts` lists the standalone output and allows only the server files.
+    It failed with 31 stray entries.
+  - **Causes:** runtime paths that tracing turned into globs:
+    - hwmon's `/sys` reads (the whole project)
+    - `path.join(dataDir, 'labpal.db')` (every `labpal.db`, test data included)
+    - the migrations `meta/_journal.json` checks
+    - upload `${id}.json` (every project JSON)
+    - `resolveSafe`'s `path.resolve` (the `files/` folder)
+  - **Fix:** `/*turbopackIgnore: true*/` on those paths. Behaviour is unchanged; the `jail.ts` change
+    is that marker alone, and the jail and file tests pass.
+  - **Backstop:** `outputFileTracingExcludes` for `src`, `data` and `test-results`. Turbopack
+    applies it to routes, not instrumentation.
+  - **Result:** the output is 59 MB with only `.next`, `drizzle`, `node_modules`, `package.json`
+    and `server.js`. The quirk is noted in AGENTS.md.
+- **Verified:** a real `--destdir` install of this build served health 200, the setup page and
+  static CSS, refused `/api/selfcheck` without a session (401), migrated a fresh database, and
+  completed a chunked upload.
+- **Tests:**
+  - `tests/install.test.ts` (7) runs the installer for real in a temp destdir: help; 8
+    refusals that leave nothing behind; the staged layout, settings, modes, unit and drop-in; the
+    build machine's data and `.env` never shipped; an upgrade that keeps settings and the
+    drop-in, changes only the port and keeps the previous version; uninstall versus purge.
+  - Plus the unit's hardening lines and `systemd-analyze verify` (when available).

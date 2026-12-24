@@ -12,9 +12,12 @@ export type DB = BetterSQLite3Database<typeof schema> & { $client: Database.Data
 
 const slot = shared('db', (): { open?: { db: DB; sqlite: Database.Database; file: string } } => ({}));
 
+// Runtime paths carry `turbopackIgnore`: Next's file tracing would otherwise turn them into globs
+// over the whole project (every labpal.db and meta/_journal.json, test data included) and ship
+// the matches. The migrations folder is shipped by outputFileTracingIncludes in next.config.ts.
 export function migrationsFolder() {
-  const candidates = [path.join(process.cwd(), 'drizzle'), path.join(__dirname, '../../../drizzle')];
-  const found = candidates.find((p) => fs.existsSync(path.join(p, 'meta', '_journal.json')));
+  const candidates = [path.join(process.cwd(), 'drizzle'), path.join(/*turbopackIgnore: true*/ __dirname, '../../../drizzle')];
+  const found = candidates.find((p) => fs.existsSync(path.join(/*turbopackIgnore: true*/ p, 'meta', '_journal.json')));
   if (!found) throw new Error('drizzle migrations folder not found');
   return found;
 }
@@ -33,7 +36,7 @@ export function openDb(file: string): { db: DB; sqlite: Database.Database } {
 
 /** Process-wide database handle shared across Next bundles via globalThis. */
 export function getDb(): DB {
-  const file = path.join(env().dataDir, 'labpal.db');
+  const file = path.join(/*turbopackIgnore: true*/ env().dataDir, 'labpal.db');
   if (!slot.open || slot.open.file !== file) {
     slot.open = { ...openDb(file), file };
   }

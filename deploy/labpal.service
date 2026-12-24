@@ -1,0 +1,58 @@
+# LabPal as a systemd service (bare metal: Linux, Raspberry Pi OS). Installed by install.sh.
+#
+#   sudo systemctl status labpal        state
+#   journalctl -u labpal -f             log
+#   sudo systemctl edit labpal          local changes (kept across upgrades)
+#
+# Settings live in /etc/labpal/labpal.env (PORT, DATA_DIR, STORAGE_ROOT, DOCKER_HOST, …).
+# A STORAGE_ROOT outside /var/lib/labpal must also be writable here: install.sh --storage adds
+# ReadWritePaths= for it in a drop-in.
+# Docker is root on the host, so the service is not in the docker group unless
+# install.sh --docker asked for it (prefer a socket proxy: deploy/socket-proxy.yml).
+
+[Unit]
+Description=LabPal homelab command center
+Documentation=https://github.com/darrengrandon/LabPal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=labpal
+Group=labpal
+WorkingDirectory=/opt/labpal
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 DATA_DIR=/var/lib/labpal
+EnvironmentFile=-/etc/labpal/labpal.env
+# peer.mjs pins the client address for rate limiting (see SECURITY.md).
+ExecStart=/usr/bin/env node --import ./peer.mjs server.js
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=20s
+StateDirectory=labpal
+StateDirectoryMode=0750
+UMask=0027
+
+# No Linux capabilities at all. Ping monitors use unprivileged ICMP sockets, which need the
+# service's group inside net.ipv4.ping_group_range (systemd's default "0 2147483647" covers it;
+# install.sh warns otherwise), as in the Docker image.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
