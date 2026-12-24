@@ -4,7 +4,7 @@ A self-hosted command center for a homelab: a 3D view of your hardware, uptime m
 alerts, Docker containers, and a file hub that works on a phone. One container, SQLite, no YAML.
 MIT licensed, 100% TypeScript.
 
-![LabPal on a desktop: the rack view with status LEDs and the device list](docs/screenshots/desktop.svg)
+![LabPal on a desktop: the rack view with status LEDs and the device list](docs/screenshots/desktop.png)
 
 ## Quickstart (60 seconds)
 
@@ -57,8 +57,8 @@ Coming from Uptime Kuma? Settings, Backup and export, imports its JSON backup or
   new versions; it is off until you turn it on.
 
 <p>
-  <img src="docs/screenshots/mobile.svg" alt="LabPal on a phone: monitors and the bottom navigation" width="260">
-  <img src="docs/screenshots/raspberry-pi-5.svg" alt="The hardware inspector open on a Raspberry Pi 5" width="520">
+  <img src="docs/screenshots/mobile.png" alt="LabPal on a phone: monitors and the bottom navigation" width="260">
+  <img src="docs/screenshots/raspberry-pi-5.png" alt="The hardware inspector open on a Raspberry Pi 5" width="520">
 </p>
 
 ## Security in one minute
@@ -155,8 +155,9 @@ DEMO_MODE=true pnpm dev
 Next.js (App Router), React Three Fiber, SQLite with Drizzle, zod, systeminformation, dockerode.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-The images in `docs/screenshots/` are placeholders; replace them with real captures (PNG, same
-names and sizes) before a release.
+The images in `docs/screenshots/` are real captures of the demo: `pnpm build && pnpm screenshots`
+writes them to `/tmp/labpal-review/` for review (also at 1920x1080 and in the other theme), and
+`SAVE=1 pnpm screenshots` replaces the README images.
 
 ## License
 

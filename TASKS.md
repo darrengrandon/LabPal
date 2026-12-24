@@ -178,5 +178,5 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 67. Hardware spec sheet export (Markdown / JSON) from the Inspector, serials masked by default.
 - [x] 68. Power cost tracker: optional price per kWh in Settings; daily / monthly / yearly cost per
       device and for the rack from live or estimated wattage.
-- [ ] 69. Real DEMO_MODE screenshots in `docs/screenshots/` (desktop, Raspberry Pi 5 inspector, mobile).
+- [x] 69. Real DEMO_MODE screenshots in `docs/screenshots/` (desktop, Raspberry Pi 5 inspector, mobile).
 - [ ] 70. Final: full check, lean standalone build, Phase 5 summary with commit hashes.

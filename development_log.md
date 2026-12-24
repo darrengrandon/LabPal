@@ -1375,3 +1375,25 @@ build, Playwright with axe) before its commit.
   totals, formatting); `e2e/power.spec.ts` (panel, drawer, price validation, clearing, axe).
 - Verification: lint, typecheck, Vitest 56 files / 856 tests, build, Playwright 188 passed /
   20 skipped.
+
+## M45 — Task 69: real screenshots
+
+- `pnpm screenshots` (`playwright.screenshots.config.ts`, `docs/capture/screenshots.capture.ts`;
+  not part of `./check.sh`) boots the standalone build in DEMO_MODE on its own port and data
+  directory. It captures at device pixel ratio 1, so the files are exactly the README sizes:
+  - the Rack 3D view at 1280x800 (dark)
+  - the Raspberry Pi 5 Inspector with the BCM2712 SoC selected, at 1280x800 (dark; the camera
+    steps back after the selection zoom so the whole board frames the highlighted SoC)
+  - Monitors on a phone at 390x844 (light)
+
+  Review copies go to `/tmp/labpal-review/`, including 1920x1080, the other theme and the
+  mobile Rack. `SAVE=1` writes the finals to `docs/screenshots/`.
+- Review: the first Pi 5 capture was cropped by the selection zoom, so the capture now zooms
+  out. The 1920x1080 and light-theme captures show no clipping (the page keeps its max width
+  on wide screens).
+- The SVG placeholders became `desktop.png`, `mobile.png` and `raspberry-pi-5.png` (same names
+  and sizes, as the README asked). README links and its note were updated. Spec change in
+  `tests/readme.test.ts`: the size check reads the PNG header (and checks the files are PNGs)
+  instead of the SVG attributes.
+- Verification: lint, typecheck, Vitest 56 files / 856 tests, build, Playwright 188 passed /
+  20 skipped.

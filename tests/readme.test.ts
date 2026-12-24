@@ -18,12 +18,18 @@ describe('README', () => {
     }
     for (const opt of [...readme.matchAll(/`(--[a-z-]+)/g)].map((m) => m[1]!)) expect(fs.readFileSync(path.join(root, 'install.sh'), 'utf8'), opt).toContain(`${opt})`);
   });
-  it('every image has alt text, and the screenshot placeholders keep their page sizes', () => {
+  // Spec change (Phase 5): the SVG placeholders became real PNG captures of the same names and
+  // sizes, so the size is read from the PNG header instead of the SVG's width / height.
+  it('every image has alt text, and the screenshots keep their page sizes', () => {
     for (const m of readme.matchAll(/!\[([^\]]*)\]\(/g)) expect(m[1]!.length).toBeGreaterThan(10);
     for (const m of readme.matchAll(/<img([^>]*)>/g)) expect(m[1]).toMatch(/\salt="[^"]{10,}"/);
-    const size = (f: string) => /width="(\d+)" height="(\d+)"/.exec(fs.readFileSync(path.join(root, 'docs/screenshots', f), 'utf8'))!.slice(1).map(Number);
-    expect(size('desktop.svg')).toEqual([1280, 800]);
-    expect(size('mobile.svg')).toEqual([390, 844]);
-    expect(size('raspberry-pi-5.svg')).toEqual([1280, 800]);
+    const size = (f: string) => {
+      const b = fs.readFileSync(path.join(root, 'docs/screenshots', f));
+      expect(b.subarray(1, 4).toString('latin1'), `${f} is a PNG`).toBe('PNG');
+      return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    };
+    expect(size('desktop.png')).toEqual([1280, 800]);
+    expect(size('mobile.png')).toEqual([390, 844]);
+    expect(size('raspberry-pi-5.png')).toEqual([1280, 800]);
   });
 });

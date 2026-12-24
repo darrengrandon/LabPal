@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node scripts/start-standalone.mjs --prepare && playwright test",
+    "screenshots": "node scripts/start-standalone.mjs --prepare && playwright test -c playwright.screenshots.config.ts",
     "db:generate": "drizzle-kit generate",
     "check": "./check.sh"
   },
