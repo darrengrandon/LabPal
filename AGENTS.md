@@ -16,7 +16,7 @@ Full spec: `docs/requirements.md`. Ordered work: `TASKS.md`. History: `developme
 - `systeminformation` (host telemetry), `dockerode` (`/var/run/docker.sock`).
 - `zod` validates every request body, query, ingest payload, and webhook config.
 - Scheduler: in-process TS (`src/server/monitor/scheduler.ts`), started from `src/instrumentation.ts`.
-- Package manager: pnpm via corepack (`corepack pnpm …`). npm is not installed on the dev box.
+- Package manager: pnpm@10.34.10 via corepack (`corepack pnpm …`; bare `pnpm` is not shimmed on PATH on this host; `pnpm-lock.yaml` is the lockfile). Common scripts: `corepack pnpm dev`, `corepack pnpm build`, `corepack pnpm test`, `corepack pnpm e2e`, `corepack pnpm db:generate`.
 
 ## How to check your work
 - `./check.sh` = lint + typecheck + vitest + build + playwright (incl. axe). Run after every change.
@@ -71,6 +71,9 @@ Full spec: `docs/requirements.md`. Ordered work: `TASKS.md`. History: `developme
   Its auto-written AGENTS.md blocks are disabled in `next.config.ts` (`agentRules`, `agentUpgrade`).
 - Env: `DATA_DIR` (default `./data`), `STORAGE_ROOT` (default `./data/files`), `DEMO_MODE`,
   `AGENT_MODE`, `LABPAL_SERVER`, `LABPAL_TOKEN`, `PORT`.
+- Windows hosts: Docker Desktop/WSL2 is recommended; bare-metal Windows requires Node 22+,
+  PowerShell 5+ (`systeminformation`), and optional `smartmontools` (Linux-only `hwmon` sensors
+  show `"Unavailable on this host"`).
 
 ## Done means
 Feature works in the running app (desktop 1280x800 and mobile 390x844), `./check.sh` passes,
