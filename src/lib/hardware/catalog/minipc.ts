@@ -72,6 +72,7 @@ const optiplex = (id: string, model: string | null, cpu: string, ram: string, m2
   parts: [cpuPart('Processor', [['Family', cpu]]), ramPart(2, ram), nvmePart(m2, m2 > 1 ? 'M.2 2280 NVMe, second M.2 2230 / 2280' : 'M.2 2280 NVMe'), nicPart(1, nic), fanPart(1, 'Blower'), powerPart('19.5 V barrel or USB-C (model dependent)')],
 });
 const OPTIPLEX_MICRO = optiplex('dell-optiplex-micro', null, 'Intel Core (T-series, 35 W)', 'DDR4', 1, '1 GbE (Intel)');
+const OPTIPLEX_3060 = optiplex('dell-optiplex-3060-micro', '3060', 'Intel Core 8th gen (35 W)', 'DDR4-2666', 1, '1 GbE');
 const OPTIPLEX_3070 = optiplex('dell-optiplex-3070-micro', '3070', 'Intel Core 8th / 9th gen (35 W)', 'DDR4-2666', 1, '1 GbE');
 const OPTIPLEX_5070 = optiplex('dell-optiplex-5070-micro', '5070', 'Intel Core 8th / 9th gen (35 W)', 'DDR4-2666', 1, '1 GbE (Intel I219-LM)');
 const OPTIPLEX_7090 = optiplex('dell-optiplex-7090-micro', '7090', 'Intel Core 10th / 11th gen (35 W)', 'DDR4-3200', 2, '1 GbE (Intel I219-LM)');
@@ -261,7 +262,7 @@ export const MINIPC_GENERIC_BASE = OPTIPLEX_MICRO;
 
 const SAMPLE_NUCS = [8, 11, 13, 14].map((g) => nucProfile(g, `NUC${g}`));
 
-export const MINIPC_PROFILES = [M720Q, M920Q, M75Q, LENOVO_TINY_SERIES, OPTIPLEX_MICRO, OPTIPLEX_3070, OPTIPLEX_5070, OPTIPLEX_7090, OPTIPLEX_7010, ELITEDESK_G4, ELITEDESK_G5, ELITEDESK_G6, HP_MINI_SERIES, ...SAMPLE_NUCS, NUC_SERIES, SER5, SER6, SER7, EQ12, BEELINK_SERIES, UM790, MS01, MINISFORUM_SERIES, MAC_MINI_M1, MAC_MINI_M2, MAC_MINI_M2PRO, MAC_MINI_M4, MAC_MINI_SERIES];
+export const MINIPC_PROFILES = [M720Q, M920Q, M75Q, LENOVO_TINY_SERIES, OPTIPLEX_MICRO, OPTIPLEX_3060, OPTIPLEX_3070, OPTIPLEX_5070, OPTIPLEX_7090, OPTIPLEX_7010, ELITEDESK_G4, ELITEDESK_G5, ELITEDESK_G6, HP_MINI_SERIES, ...SAMPLE_NUCS, NUC_SERIES, SER5, SER6, SER7, EQ12, BEELINK_SERIES, UM790, MS01, MINISFORUM_SERIES, MAC_MINI_M1, MAC_MINI_M2, MAC_MINI_M2PRO, MAC_MINI_M4, MAC_MINI_SERIES];
 
 type Rule = { test: RegExp; profile: HardwareProfile | ((m: RegExpExecArray) => HardwareProfile) };
 
@@ -269,6 +270,7 @@ export const MINIPC_EXACT: Rule[] = [
   { test: /\bm720q\b/i, profile: M720Q },
   { test: /\bm920q\b/i, profile: M920Q },
   { test: /\bm75q\b/i, profile: M75Q },
+  { test: /optiplex\s+(micro\s+)?3060\b/i, profile: OPTIPLEX_3060 },
   { test: /optiplex\s+(micro\s+)?3070\b/i, profile: OPTIPLEX_3070 },
   { test: /optiplex\s+(micro\s+)?5070\b/i, profile: OPTIPLEX_5070 },
   { test: /optiplex\s+(micro\s+)?7090\b/i, profile: OPTIPLEX_7090 },

@@ -25,7 +25,31 @@ async function read(file: string) {
   }
 }
 
-export async function readHwmon(root = '/sys/class/hwmon'): Promise<Hwmon> {
+const CPU_CHIP = /^(coretemp|k10temp|zenpower|fam15h_power|cpu_thermal|soc_thermal|x86_pkg_temp|thinkpad|dell_smm)/i;
+const CPU_LABEL = /package|tctl|tdie|cpu/i;
+
+/** Picks the primary CPU temperature (°C) from hwmon readings without misreporting NVMe/NIC chips. Pure. */
+export function pickCpuTemp(temps: { chip: string; label: string; c: number }[] | undefined): number | null {
+  if (!temps?.length) return null;
+  const valid = temps.filter((t) => Number.isFinite(t.c) && t.c > 0 && t.c < 150);
+  const cpu = valid.filter((t) => CPU_CHIP.test(t.chip));
+  if (cpu.length) return (cpu.find((t) => CPU_LABEL.test(t.label)) ?? cpu[0]!).c;
+  const acpi = valid.find((t) => /^acpitz/i.test(t.chip));
+  return acpi ? acpi.c : null;
+}
+
+const DEFAULT_HWMON_ROOTS = ['/host/sys/class/hwmon', '/sys/class/hwmon'] as const;
+
+export async function readHwmon(root?: string): Promise<Hwmon> {
+  const roots = root ? [root] : DEFAULT_HWMON_ROOTS;
+  for (const r of roots) {
+    const out = await readHwmonDir(r);
+    if (out.fans.length || out.temps.length || out.watts !== null || out.volts !== null) return out;
+  }
+  return { fans: [], temps: [], watts: null, volts: null };
+}
+
+async function readHwmonDir(root: string): Promise<Hwmon> {
   const out: Hwmon = { fans: [], temps: [], watts: null, volts: null };
   let devices: string[];
   try {

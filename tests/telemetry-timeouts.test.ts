@@ -22,7 +22,7 @@ vi.mock('systeminformation', () => ({
   blockDevices: () => never(),
   graphics: () => never(),
 }));
-vi.mock('@/server/hosts/hwmon', () => ({ readHwmon: () => never() }));
+vi.mock('@/server/hosts/hwmon', () => ({ readHwmon: () => never(), pickCpuTemp: () => null }));
 vi.mock('@/server/hosts/smart', () => ({ readSmart: () => never() }));
 
 afterEach(() => vi.useRealTimers());

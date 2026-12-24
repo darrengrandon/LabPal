@@ -5,7 +5,8 @@ import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
 import { detectArchetype, hostIdFrom, systemModel } from './archetype';
-import { readHwmon } from './hwmon';
+import { readDmi, readHostName } from './hostfs';
+import { pickCpuTemp, readHwmon } from './hwmon';
 import { readPci, readUsb } from './pci';
 import { readStorage } from './storage';
 import { readPeripherals } from './peripherals';
@@ -63,16 +64,23 @@ async function hardware(): Promise<HardwareTelemetry> {
 
 async function staticInfo(): Promise<Static> {
   if (slot.info) return slot.info;
-  const [sysR, chassisR, osR, cpuR, ifaces] = await Promise.all([
+  const [hostName, dmi, sysR, chassisR, osR, cpuR, ifaces] = await Promise.all([
+    bounded(readHostName(), SOURCE_MS, null),
+    bounded(readDmi(), SOURCE_MS, null),
     bounded(si.system(), SOURCE_MS, null),
     bounded(si.chassis(), SOURCE_MS, null),
     bounded(si.osInfo(), SOURCE_MS, null),
     bounded(si.cpu(), SOURCE_MS, null),
     bounded(si.networkInterfaces('default'), SOURCE_MS, null),
   ]);
-  const sys = { manufacturer: sysR?.manufacturer ?? '', model: sysR?.model ?? '', version: sysR?.version ?? '' };
-  const chassis = { type: chassisR?.type ?? '' };
-  const os = { hostname: osR?.hostname || 'localhost', distro: osR?.distro ?? '', release: osR?.release ?? '', arch: osR?.arch ?? process.arch };
+  const sys = {
+    manufacturer: dmi?.manufacturer || sysR?.manufacturer || '',
+    model: dmi?.model || sysR?.model || '',
+    version: dmi?.version || sysR?.version || '',
+    boardName: dmi?.boardName || '',
+  };
+  const chassisType = dmi?.chassisType || chassisR?.type || '';
+  const os = { hostname: hostName || osR?.hostname || 'localhost', distro: osR?.distro ?? '', release: osR?.release ?? '', arch: osR?.arch ?? process.arch };
   const cpu = { brand: cpuR?.brand ?? '' };
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const model = systemModel(sys);
@@ -80,13 +88,13 @@ async function staticInfo(): Promise<Static> {
   const info: Static = {
     hostId: hostIdFrom(hostname),
     name: hostname,
-    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: [sys.model, sys.version].join(' '), chassisType: chassis.type, arch: os.arch, hostname }),
+    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: [sys.model, sys.version, dmi?.boardName ?? ''].join(' '), chassisType, arch: os.arch, hostname }),
     model: model || cpu.brand || '',
     os: [os.distro, os.release].filter(Boolean).join(' '),
     arch: os.arch || process.arch,
     ip: (iface && 'ip4' in iface ? iface.ip4 : '') || '',
   };
-  if (osR) slot.info = info; // without the hostname, try again next time
+  if (osR || hostName || dmi) slot.info = info; // without the hostname or DMI, try again next time
   return info;
 }
 
@@ -115,11 +123,12 @@ export async function collectTelemetry(): Promise<Telemetry> {
     .slice(0, 8)
     .map((d) => ({ mount: d.mount, used: d.used, size: d.size }));
   const t = temp?.main;
+  const cpuTemp = typeof t === 'number' && t > 0 ? t : pickCpuTemp(hw?.temps);
   return {
     cpu: Math.min(100, Math.max(0, load?.currentLoad ?? 0)),
     memUsed: mem ? mem.active : 0,
     memTotal: mem?.total ?? 0,
-    temp: typeof t === 'number' && t > 0 ? t : null,
+    temp: cpuTemp,
     rx: Math.max(0, n?.rx_sec ?? 0),
     tx: Math.max(0, n?.tx_sec ?? 0),
     linkUp: n ? n.operstate !== 'down' : false,

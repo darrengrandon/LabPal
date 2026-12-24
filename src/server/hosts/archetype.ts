@@ -32,26 +32,33 @@ export function detectArchetype(info: HardwareInfo): Archetype {
     return 'rack1u';
   }
 
-  if (/optiplex.*(micro|tiny|mff)|optiplex micro|thinkcentre.*(tiny|m\d{2,3}q)|elitedesk.*(mini|dm)|prodesk.*(mini|dm)|\bnuc|mini ?pc|beelink|\bazw\b|minisforum|\bum\d{3}\b|\bms-01\b|gmktec|mac ?mini|macmini\d|\bmac1(4,3|4,12|6,10|6,11)\b|asus pn\d|zotac zbox|chuwi|trigkey|acemagic/.test(s))
+  if (/optiplex.*\b(tower|mt|mini[- ]?tower)\b/.test(s)) return 'tower';
+  if (/\boptiplex\b|thinkcentre.*(tiny|m\d{2,3}q)|elitedesk.*(mini|dm)|prodesk.*(mini|dm)|\bnuc|mini ?pc|beelink|\bazw\b|minisforum|\bum\d{3}\b|\bms-01\b|gmktec|mac ?mini|macmini\d|\bmac1(4,3|4,12|6,10|6,11)\b|asus pn\d|zotac zbox|chuwi|trigkey|acemagic/.test(s))
     return 'minipc';
-  if (/mini pc|low profile|sealed-case|stick|lunch box|space-saving/.test(chassis)) return 'minipc';
+  if (/mini pc|low profile|sealed-case|stick|lunch box|space-saving|embedded/.test(chassis)) return 'minipc';
   if (/tower|desktop|main server/.test(chassis)) return 'tower';
   if (/notebook|laptop|portable|convertible/.test(chassis)) return 'minipc';
   if (info.arch && /arm|aarch64/.test(info.arch) && !info.manufacturer) return 'sbc';
   return 'tower';
 }
 
-const JUNK = /to be filled|default string|system (product name|version)|^(not specified|none|n\/a|0|1\.0|x\.x)$/i;
+const JUNK = /to be filled|default string|system (product name|version)|docker container|^(not specified|none|n\/a|0|1\.0|x\.x)$/i;
 
 /**
  * The model string a host reports: manufacturer, product name and, when it is a name rather than
  * a revision, the product version. Lenovo puts the friendly name there ("10T7S0LM00" /
  * "ThinkCentre M720q"); Pi revision codes and "1.0" style versions are left out. Pure.
  */
-export function systemModel(sys: { manufacturer?: string; model?: string; version?: string }): string {
-  const parts = [sys.manufacturer, sys.model].map((x) => (x ?? '').trim()).filter((x) => x && !JUNK.test(x));
-  const version = (sys.version ?? '').trim();
-  if (version && !JUNK.test(version) && /[a-z]{3,}/i.test(version) && !parts.some((p) => p.toLowerCase().includes(version.toLowerCase()))) parts.push(version);
+export function systemModel(sys: { manufacturer?: string; model?: string; version?: string; boardName?: string }): string {
+  const clean = (x: string | undefined) => {
+    const s = (x ?? '').trim();
+    return s && !JUNK.test(s) ? s : '';
+  };
+  const mfr = clean(sys.manufacturer);
+  const prod = clean(sys.model) || clean(sys.boardName);
+  const parts = [mfr, prod].filter(Boolean);
+  const version = clean(sys.version);
+  if (version && /[a-z]{3,}/i.test(version) && !parts.some((p) => p.toLowerCase().includes(version.toLowerCase()))) parts.push(version);
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
