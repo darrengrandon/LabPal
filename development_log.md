@@ -1397,3 +1397,37 @@ build, Playwright with axe) before its commit.
   instead of the SVG attributes.
 - Verification: lint, typecheck, Vitest 56 files / 856 tests, build, Playwright 188 passed /
   20 skipped.
+
+## Phase 5 Summary: v1.0 flagship sprint
+
+| Task | Commit | What |
+| --- | --- | --- |
+| 64 | `d7f78bb` | Hardware registry. Exact, series and class matching across SBCs, mini PCs, rack servers, switches and gateways, NAS, GPUs and expansion cards, and drive product lines. Data-driven layouts. PCI / USB card detection. `tests/hardware-registry.test.ts`. |
+| 65 | `f9c7e6c` | Inspector Exploded and Thermal views. hwmon chip temperatures, and a text readings list. |
+| 66 | `83846ae` | Network topology map at `/topology`, with a map and an accessible list. Read-only Docker networks. |
+| 67 | `b6b1a92` | Spec sheet export (Markdown / JSON), serials masked unless asked for. |
+| 68 | `4b8237c` | Power cost tracker. Price per kWh in Settings; per-device and rack cost on Rack and in the drawer. |
+| 69 | `b664fbf` | Real DEMO_MODE screenshots at the README sizes, and `pnpm screenshots`. |
+| 70 | this entry | Final check and summary. |
+
+- **Final verification:**
+  - `./check.sh` passes: lint, typecheck, Vitest (56 files, 856 tests), build, and Playwright
+    (188 passed, 20 skipped by project).
+  - Axe runs at 1280x800 and 390x844 on every new view.
+  - `tests/tokens.test.ts` is green.
+  - `e2e/build.spec.ts` confirms the standalone output holds only `.next`, `drizzle`,
+    `node_modules`, `package.json`, `public`, `server.js` and `peer.mjs`.
+- **Standalone size:** 63 MB, up from 59 MB after task 61, almost all of it `node_modules`
+  (50 MB). No new dependencies.
+- **Spec changes to existing tests (each documented where it is):**
+  - Registry fallback examples moved to still-unknown models.
+  - The Arc A380 is single-fan.
+  - Drive accents follow product lines.
+  - `readHwmon` returns `temps`.
+  - The README test reads PNG sizes.
+- **Not done / worth knowing:**
+  - The package version stays at 1.5.0. The brief asked for "v1.0.0", but the project has
+    shipped 1.x releases before, and downgrading would confuse upgrade checks. Set the version
+    to suit the release you want to tag.
+  - DMI cannot tell LFF from SFF bays, or a switch's model. Profiles take the most common
+    homelab configuration, and switches match from their host model string.
