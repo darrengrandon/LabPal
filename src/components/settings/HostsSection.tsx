@@ -9,6 +9,7 @@ import { apiFetch, useNow } from '../client';
 import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
 import { RackSlots } from './RackEditor';
 import { IconPlus, IconRack, IconTrash } from '../icons';
+import { AddDeviceDrawer } from '../rack/AddDeviceDrawer';
 
 
 export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; racks: RackView[] }; loading: boolean; refresh: () => Promise<void> }) {
@@ -16,6 +17,7 @@ export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostV
   const [msg, setMsg] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HostView | null>(null);
   const [rackOpen, setRackOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const send = async (url: string, body: Record<string, unknown>) => {
@@ -37,6 +39,10 @@ export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostV
       <div className="panel-head">
         <h2 id="hosts-h">Hardware</h2>
         <span className="spacer" />
+        <button type="button" className="btn" onClick={() => setAddOpen(true)}>
+          <IconPlus />
+          Add device
+        </button>
         <button type="button" className="btn" onClick={() => setRackOpen((v) => !v)} aria-expanded={rackOpen}>
           <IconPlus />
           Add rack
@@ -167,6 +173,13 @@ export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostV
         onConfirm={async () => {
           if (removing) await apiFetch(`/api/hosts/${encodeURIComponent(removing.id)}`, { method: 'DELETE' }).catch(() => {});
           setRemoving(null);
+          void refresh();
+        }}
+      />
+      <AddDeviceDrawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={() => {
           void refresh();
         }}
       />

@@ -1001,6 +1001,37 @@ a.list-row:hover {
   visibility: hidden;
 }
 
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  opacity: 0.55;
+  z-index: 39;
+}
+
+.drawer-global {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 100vw);
+  z-index: 40;
+  grid-template-rows: auto 1fr;
+}
+
+@media (max-width: 767px) {
+  .drawer-global {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 85dvh;
+    border-left: 0;
+    border-top: var(--hair);
+  }
+}
+
 /* The device drawer's way into the hardware inspector: the one primary action in the drawer. */
 .drawer-inspect {
   display: flex;

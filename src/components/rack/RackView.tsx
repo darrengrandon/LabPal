@@ -16,7 +16,8 @@ import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
 import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
 import { cachedExplode, heatBand, thermalReadings, thermalTints } from '@/lib/hardware/views';
 import { Empty, Notice, StatusLabel } from '../ui';
-import { IconBack, IconCube, IconGrid, IconList, IconNetwork, IconRefresh } from '../icons';
+import { IconBack, IconCube, IconGrid, IconList, IconNetwork, IconPlus, IconRefresh } from '../icons';
+import { AddDeviceDrawer } from './AddDeviceDrawer';
 import Link from 'next/link';
 import { PowerPanel } from '../power/PowerPanel';
 import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
@@ -98,7 +99,7 @@ function setStudio(on: boolean) {
 }
 
 export function RackView({ initial }: { initial: Data }) {
-  const { data, error } = usePoll<Data>('/api/hosts', 5000, initial);
+  const { data, error, refresh } = usePoll<Data>('/api/hosts', 5000, initial);
   const hosts = useMemo(() => data?.hosts ?? [], [data]);
   const racks = data?.racks ?? [];
   const power = data?.power ?? initial.power ?? POWER_DEFAULT;
@@ -112,6 +113,7 @@ export function RackView({ initial }: { initial: Data }) {
   const noGl = !hasGl || glFailed;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [view, setView] = useState<CameraView>({ preset: 'iso', token: 0 });
   const goView = (preset: CameraPreset) => {
     close();
@@ -250,6 +252,10 @@ export function RackView({ initial }: { initial: Data }) {
           {counts.down ? <StatusLabel s="down" label={`${counts.down} down`} /> : null}
         </div>
         <span className="spacer" />
+        <button type="button" className="btn btn-primary" onClick={() => { close(); setAddOpen(true); }}>
+          <IconPlus width={16} height={16} />
+          Add device
+        </button>
         <Link href="/topology" className="btn">
           <IconNetwork width={16} height={16} />
           Network map
@@ -439,6 +445,15 @@ export function RackView({ initial }: { initial: Data }) {
         </div>
       )}
       {hosts.length && !inspected ? <PowerPanel hosts={hosts} power={power} /> : null}
+      <AddDeviceDrawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={(id) => {
+          void refresh();
+          setAddOpen(false);
+          if (id) select(id);
+        }}
+      />
     </div>
   );
 }
