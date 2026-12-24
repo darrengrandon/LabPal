@@ -37,7 +37,7 @@ function Health({ d }: { d: StorageDrive }) {
       <section className="stack-sm gap-1" aria-label="Drive health">
         <span className="label">Health</span>
         <StatusLabel s="unknown" label="S.M.A.R.T. unavailable" />
-        <p className="xsmall muted">{h ? SMART_REASON_TEXT[h.reason] : 'Not reported by this host'}.</p>
+        <p className="xsmall muted">{h ? SMART_REASON_TEXT[h.reason] : 'Unavailable on this host'}.</p>
         {d.temp !== null ? <Rows rows={[['Temperature', `${d.temp.toFixed(0)} °C`]]} numeric /> : null}
       </section>
     );

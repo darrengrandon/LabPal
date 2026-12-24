@@ -9,7 +9,7 @@ import type { HardwareProfile, PartDef } from './registry';
 
 export type LiveRow = [string, string];
 
-const NOT_REPORTED = 'Not reported';
+export const SENSOR_UNAVAILABLE = 'Unavailable on this host';
 
 export function linkSpeed(mbps: number | null | undefined) {
   if (!mbps) return null;
@@ -30,7 +30,7 @@ export function liveRows(part: PartDef, host: HostView): LiveRow[] {
       if (hw.cpu?.ghz) rows.push(['Clock', `${hw.cpu.ghz.toFixed(2)} GHz${hw.cpu.maxGhz ? ` of ${hw.cpu.maxGhz} GHz` : ''}`]);
       rows.push(['Load', `${pct(t.cpu)} %`]);
       if (t.load !== null) rows.push(['Load average', t.load.toFixed(2)]);
-      rows.push(['Temperature', t.temp !== null ? `${t.temp.toFixed(0)} °C` : NOT_REPORTED]);
+      rows.push(['Temperature', t.temp !== null ? `${t.temp.toFixed(0)} °C` : SENSOR_UNAVAILABLE]);
       break;
     }
     case 'ram': {
@@ -55,11 +55,12 @@ export function liveRows(part: PartDef, host: HostView): LiveRow[] {
     case 'power': {
       if (hw.watts != null) rows.push(['Draw', `${hw.watts.toFixed(1)} W`]);
       if (hw.volts != null) rows.push(['Voltage', `${hw.volts.toFixed(2)} V`]);
+      if (hw.watts == null && hw.volts == null) rows.push(['Power sensor', SENSOR_UNAVAILABLE]);
       break;
     }
     case 'cooling': {
       if (hw.fans?.length) for (const f of hw.fans) rows.push([f.label, `${f.rpm} rpm`]);
-      else rows.push(['Fan speed', NOT_REPORTED]);
+      else rows.push(['Fan speed', SENSOR_UNAVAILABLE]);
       break;
     }
     case 'storage': {

@@ -91,8 +91,15 @@ function Metrics({ h, now, power }: { h: HostView; now: number; power: PowerSett
         <Stat label="Memory" value={mu} unit={`${muu} / ${bytesStr(t.memTotal)}`}>
           <Meter value={mem} label="Memory used" />
         </Stat>
-        <Stat label="Temp" value={t.temp !== null ? t.temp.toFixed(0) : '—'} unit={t.temp !== null ? '°C' : undefined} />
-        <Stat label="Load" value={t.load !== null ? t.load.toFixed(2) : '—'} />
+        <Stat
+          label="Temp"
+          value={t.temp !== null ? t.temp.toFixed(0) : <span className="muted xsmall" style={{ fontWeight: 400 }}>Unavailable on this host</span>}
+          unit={t.temp !== null ? '°C' : undefined}
+        />
+        <Stat
+          label="Load"
+          value={t.load !== null ? t.load.toFixed(2) : <span className="muted xsmall" style={{ fontWeight: 400 }}>Unavailable on this host</span>}
+        />
         <Stat label="Net in" value={rx} unit={rxu} />
         <Stat label="Net out" value={tx} unit={txu} />
         <Stat label="Uptime" value={duration(t.uptimeSec)} />

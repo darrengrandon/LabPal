@@ -51,14 +51,15 @@ describe('liveRows', () => {
     expect(liveRows(part('wifi'), host())).toEqual([]);
     expect(rows('eth', host({ telemetry: { ...telemetry, linkUp: false } })).Link).toBe('Down');
   });
-  it('power, cooling and storage when reported; missing readings say so', () => {
+  it('power, cooling and storage when reported; missing readings show unavailable on this host', () => {
+    // Spec change (Phase 8): OS-unsupported/missing sensors render "Unavailable on this host".
     expect(rows('pmic')).toEqual({ Draw: '5.3 W', Voltage: '5.08 V' });
     expect(rows('fan')).toEqual({ 'Active Cooler': '2412 rpm' });
     expect(rows('sd')).toEqual({ '/': '16.0 GB of 64.0 GB (25 %)' });
     const bare = host({ telemetry: { ...telemetry, temp: null, hw: undefined } });
-    expect(rows('fan', bare)).toEqual({ 'Fan speed': 'Not reported' });
-    expect(rows('soc', bare).Temperature).toBe('Not reported');
-    expect(rows('pmic', bare)).toEqual({});
+    expect(rows('fan', bare)).toEqual({ 'Fan speed': 'Unavailable on this host' });
+    expect(rows('soc', bare).Temperature).toBe('Unavailable on this host');
+    expect(rows('pmic', bare)).toEqual({ 'Power sensor': 'Unavailable on this host' });
     expect(liveRows(part('soc'), host({ telemetry: null }))).toEqual([]);
   });
   it('link speeds read naturally', () => {

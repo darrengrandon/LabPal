@@ -363,7 +363,7 @@ export function RackView({ initial }: { initial: Data }) {
                         ))}
                       </ul>
                     ) : (
-                      <p className="xsmall muted">No temperature sensors reported for this device.</p>
+                      <p className="xsmall muted">Temperature sensors unavailable on this host.</p>
                     )}
                   </section>
                 ) : null}

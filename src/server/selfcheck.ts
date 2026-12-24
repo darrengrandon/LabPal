@@ -60,7 +60,7 @@ function database(db: DB, now: number, statfs: NonNullable<Deps['statfs']>): Sel
 async function smart(run: Runner): Promise<SelfCheckItem> {
   if (env().demo) return { id: 'smart', label: 'Drive health (smartmontools)', level: 'info', summary: 'Demo mode: drive health is simulated' };
   const r = await bounded(run('smartctl', ['--version']), 5000, { code: 2, stdout: '', missing: false });
-  if (r.missing) return { id: 'smart', label: 'Drive health (smartmontools)', level: 'warn', summary: 'smartctl is not installed', detail: 'Drive health and temperatures are unavailable. Install smartmontools (apt install smartmontools); in Docker it is already in the image.' };
+  if (r.missing) return { id: 'smart', label: 'Drive health (smartmontools)', level: 'warn', summary: 'smartctl is not installed', detail: 'Drive health and temperatures are unavailable on this host. Install smartmontools (Linux: apt install smartmontools; Windows: winget install smartmontools).' };
   const line = r.stdout.split('\n').find((l) => /^smartctl \d/.test(l));
   if (!line) return { id: 'smart', label: 'Drive health (smartmontools)', level: 'warn', summary: 'smartctl did not run', detail: 'It is installed but did not report a version within 5 seconds.' };
   return { id: 'smart', label: 'Drive health (smartmontools)', level: 'ok', summary: line.split(/\s+/).slice(0, 2).join(' '), detail: 'Reading drives needs root or the disk group; drives it cannot read show "permission" in Storage.' };

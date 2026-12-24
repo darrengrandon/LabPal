@@ -126,6 +126,14 @@ For drive health install `smartmontools`. Reading S.M.A.R.T. data needs root, so
 Storage marks the drives the service cannot read; the self-check shows whether `smartctl` is
 there.
 
+### Windows
+
+Docker Desktop with the WSL2 backend (`docker compose up -d`) is recommended on Windows. For
+bare-metal or local development on Windows you need Node.js 22+, PowerShell 5+ (used by
+`systeminformation` for host telemetry), and optionally `smartmontools`
+(`winget install smartmontools`) for drive health. Linux-only `hwmon` sensors (fan RPM, board
+voltage) gracefully display "Unavailable on this host".
+
 ### Another machine as an agent
 
 Copy the command from Settings, Agents. It looks like:
@@ -156,17 +164,17 @@ the app and travels with the configuration export.
 ## Develop
 
 ```sh
-corepack enable && pnpm install
-DEMO_MODE=true pnpm dev
+corepack enable && corepack pnpm install
+DEMO_MODE=true corepack pnpm dev
 ./check.sh        # lint, typecheck, vitest, build, playwright + axe
 ```
 
 Next.js (App Router), React Three Fiber, SQLite with Drizzle, zod, systeminformation, dockerode.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-The images in `docs/screenshots/` are real captures of the demo: `pnpm build && pnpm screenshots`
+The images in `docs/screenshots/` are real captures of the demo: `corepack pnpm build && corepack pnpm screenshots`
 writes them to `/tmp/labpal-review/` for review (also at 1920x1080 and in the other theme), and
-`SAVE=1 pnpm screenshots` replaces the README images.
+`SAVE=1 corepack pnpm screenshots` replaces the README images.
 
 ## License
 

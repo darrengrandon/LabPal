@@ -73,7 +73,7 @@ export function parseSmartctl(json: unknown, exitCode: number): SmartInfo {
 export const SMART_DEVICE = /^\/dev\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export const SMART_REASON_TEXT: Record<SmartUnavailableReason, string> = {
-  missing: 'smartmontools is not installed on this host',
+  missing: 'Unavailable on this host (smartmontools is not installed)',
   permission: 'smartctl needs root or the disk group to read this drive',
   unsupported: 'this drive or its adapter does not report S.M.A.R.T.',
   error: 'smartctl could not read this drive',

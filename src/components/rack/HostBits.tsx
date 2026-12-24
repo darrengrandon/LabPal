@@ -24,7 +24,9 @@ export function MiniStats({ h }: { h: HostView }) {
       </div>
       <div>
         <span className="stat-label">Temp</span>
-        <span className="v">{t?.temp != null ? Math.round(t.temp) : '—'}<span className="muted">°C</span></span>
+        <span className="v">
+          {t?.temp != null ? <>{Math.round(t.temp)}<span className="muted">°C</span></> : <span className="muted xsmall" title="Unavailable on this host">Unavailable</span>}
+        </span>
       </div>
       <div>
         <span className="stat-label">Net</span>

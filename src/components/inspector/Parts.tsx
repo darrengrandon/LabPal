@@ -9,6 +9,7 @@ import { IconBack, IconClose, IconDownload } from '../icons';
 import { specFileName, specJson, specMarkdown } from '@/lib/hardware/specsheet';
 import { DrivePanel } from './DrivePanel';
 import { connectionRows, type Peripheral } from '@/lib/hardware/peripherals';
+import { SENSOR_UNAVAILABLE } from '@/lib/hardware/live';
 
 const KIND_LABEL: Record<PartKind, string> = {
   cpu: 'Processor',
@@ -38,7 +39,7 @@ function Rows({ rows, numeric }: { rows: [string, string][]; numeric?: boolean }
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="muted">{k}</dt>
-          <dd className={numeric ? 'num break' : 'break'}>{v}</dd>
+          <dd className={v === SENSOR_UNAVAILABLE ? 'muted break' : numeric ? 'num break' : 'break'}>{v}</dd>
         </div>
       ))}
     </dl>
