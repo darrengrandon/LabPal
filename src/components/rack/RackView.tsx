@@ -134,6 +134,10 @@ export function RackView({ initial }: { initial: Data }) {
   // Until someone opens or closes the list, CSS decides from the viewport, so the first paint is
   // already right on phones (JS only knows it is a phone after hydration).
   const partsState = partsChoice === null ? 'auto' : partsChoice ? 'open' : 'closed';
+  // The first client render cannot know the viewport (server snapshot of the phone query): until
+  // it does, the toggle announces no state rather than a guess CSS may contradict.
+  const viewportKnown = useSyncExternalStore(noop, () => true, () => false);
+  const partsExpanded = partsState === 'auto' && !viewportKnown ? undefined : partsOpen;
   const [inspectFit, setInspectFit] = useState(0);
   const [exploded, setExploded] = useState(false);
   const [thermal, setThermal] = useState(false);
@@ -315,9 +319,9 @@ export function RackView({ initial }: { initial: Data }) {
                     Back to rack
                   </button>
                   {show3d ? (
-                    <button type="button" className="btn" onClick={() => { setPart(null); setInspectFit((t) => t + 1); }}>
+                    <button type="button" className="btn" aria-label="Fit view" title="Fit view" onClick={() => { setPart(null); setInspectFit((t) => t + 1); }}>
                       <IconRefresh width={16} height={16} />
-                      Fit view
+                      <span className="bar-label bar-label-fit">Fit view</span>
                     </button>
                   ) : null}
                   {show3d ? (
@@ -338,9 +342,9 @@ export function RackView({ initial }: { initial: Data }) {
                       </button>
                     </div>
                   ) : null}
-                  <button type="button" className="btn" aria-expanded={partsOpen} aria-controls="parts-drawer" onClick={() => setPartsOpen(!partsOpen)}>
+                  <button type="button" className="btn" aria-expanded={partsExpanded} aria-controls="parts-drawer" onClick={() => setPartsOpen(!partsOpen)} aria-label="Parts list" title="Parts list">
                     <IconList width={16} height={16} />
-                    Parts list
+                    <span className="bar-label bar-label-parts">Parts list</span>
                   </button>
                 </div>
                 {show3d && thermal ? (

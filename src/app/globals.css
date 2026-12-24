@@ -2134,6 +2134,21 @@ details > summary:hover {
 .stage-bar {
   flex-wrap: wrap;
   right: var(--s-3);
+  container-type: inline-size;
+}
+
+/* A narrow stage (the parts list open beside it, phones): Fit view, then Parts list, become
+   icon buttons (their accessible names stay), so the bar keeps to one row where it can. */
+@container (max-width: 620px) {
+  .bar-label-fit {
+    display: none;
+  }
+}
+
+@container (max-width: 540px) {
+  .bar-label-parts {
+    display: none;
+  }
 }
 
 .rack-layout[data-inspect] {

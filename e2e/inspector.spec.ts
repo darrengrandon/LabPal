@@ -17,10 +17,12 @@ async function showParts(page: Page, host: string) {
   // (or the viewport default still settling after hydration) when this runs, and a click then
   // would close it. `exact` keeps "Hide parts list" in the drawer from matching too.
   const toggle = page.getByRole('button', { name: 'Parts list', exact: true });
+  // The toggle announces its state once the viewport is known (see RackView `viewportKnown`).
+  await expect(toggle).toHaveAttribute('aria-expanded', /^(true|false)$/, { timeout: 30_000 });
   await expect(async () => {
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    await expect(parts).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
+    await expect(parts).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
   // Audit the settled drawer, not a mid-transition blend.
   await expect.poll(() => parts.evaluate((e) => e.getAnimations().length)).toBe(0);
   return parts;
@@ -311,4 +313,29 @@ test('studio backdrop: a toggle beside the model views, kept across visits', asy
   await page.goto('/?device=vault&inspect=1');
   await expect(page.getByRole('button', { name: 'Studio', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expectAccessible(page, 'studio backdrop');
+});
+
+test('on a phone the Parts list toggle never announces the closed drawer as expanded', async ({ browser, baseURL }) => {
+  // The first client render does not know the viewport yet (server snapshot of the phone query);
+  // the toggle must not claim "expanded" for the drawer CSS keeps closed on phones.
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __expanded: string[] }).__expanded = seen;
+    new MutationObserver(() => {
+      for (const b of document.querySelectorAll('button[aria-controls="parts-drawer"]')) {
+        const v = b.getAttribute('aria-expanded') ?? 'unset';
+        if (seen.at(-1) !== v) seen.push(v);
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded'] });
+  });
+  const page = await ctx.newPage();
+  await page.goto('/?device=forge&inspect=1');
+  const toggle = page.getByRole('button', { name: 'Parts list', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => (window as unknown as { __expanded: string[] }).__expanded)).not.toContain('true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('complementary', { name: 'forge parts' })).toBeVisible();
+  await ctx.close();
 });
