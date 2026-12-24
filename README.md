@@ -31,8 +31,11 @@ Coming from Uptime Kuma? Settings, Backup and export, imports its JSON backup or
 - **Hardware inspector.** Open a device to see its parts: CPU, memory, GPU, drives, fans, ports,
   with live load, temperature and activity on each, lettered like the real parts. Drives show
   capacity, space used, mounts, RAID membership, S.M.A.R.T. health (when `smartctl` is available)
-  and the largest folders per mount; serial numbers stay masked until you reveal them. Every
-  part is also listed in plain text and as 2D cards.
+  and the largest folders per mount; serial numbers stay masked until you reveal them. External
+  devices (USB and NVMe drives, Zigbee / Z-Wave and SDR dongles, Coral USB accelerators, UPS
+  data cables, security keys, Thunderbolt docks and eGPUs, serial adapters) stand on a dock
+  beside the case, with their IDs, bus speed and tty or mount point; only what the host reports
+  is shown. Every part is also listed in plain text and as 2D cards.
 - **Uptime.** HTTP(S) with status, keyword and TLS expiry checks; TCP; ping; DNS; Docker health.
   24 h / 7 d / 30 d uptime, response charts, incidents, maintenance windows, retries before an
   alert.
@@ -60,6 +63,12 @@ Coming from Uptime Kuma? Settings, Backup and export, imports its JSON backup or
   <img src="docs/screenshots/mobile.png" alt="LabPal on a phone: monitors and the bottom navigation" width="260">
   <img src="docs/screenshots/raspberry-pi-5.png" alt="The hardware inspector open on a Raspberry Pi 5" width="520">
 </p>
+<p>
+  <img src="docs/screenshots/rtx-4070-super-xray.png" alt="X-Ray view of a tower with its RTX 4070 SUPER Founders Edition selected" width="390">
+  <img src="docs/screenshots/peripherals.png" alt="A mini PC with a Coral USB Accelerator and a Zigbee stick on the peripheral dock" width="390">
+</p>
+
+![The rack view filling a 1920 px wide screen beside the device list](docs/screenshots/desktop-wide.png)
 
 ## Security in one minute
 
@@ -162,3 +171,6 @@ writes them to `/tmp/labpal-review/` for review (also at 1920x1080 and in the ot
 ## License
 
 MIT
+
+Hardware product names belong to their respective owners and are used only to identify the
+devices a host reports; LabPal ships no vendor logos and is not affiliated with any of them.

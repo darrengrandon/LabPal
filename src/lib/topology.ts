@@ -108,10 +108,17 @@ export function linkText(n: Pick<TopoNode, 'status' | 'latencyMs'>) {
 export type Placed = TopoNode & { x: number; y: number; depth: number };
 export type MapLayout = { nodes: Placed[]; links: { from: Placed; to: Placed }[]; width: number; height: number };
 
-export const COL_W = 236;
+export const COL_W = 224;
 export const ROW_H = 52;
-export const NODE_W = 188;
+export const NODE_W = 204;
 export const NODE_H = 40;
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** A node's two lines on the map, clipped so they stay inside its box (name, then detail or state). */
+export function nodeLines(n: TopoNode) {
+  return { label: clip(n.label, 24), sub: clip(n.kind === 'bridge' || n.kind === 'internet' ? n.detail : linkText(n), 28) };
+}
 
 /**
  * Tidy left-to-right tree: each leaf takes a row, a parent sits at the middle of its children,

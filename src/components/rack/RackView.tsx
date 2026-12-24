@@ -282,6 +282,7 @@ export function RackView({ initial }: { initial: Data }) {
             data-testid="stage"
             data-mode={show3d ? '3d' : '2d'}
             data-inspect={inspected ? (partsState === 'auto' ? 'auto' : partsOpen ? 'parts' : 'model') : undefined}
+            data-thermal={inspected && show3d && thermal ? '' : undefined}
          >
             {inspected && resolved && assembly ? (
               <>

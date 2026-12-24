@@ -1335,8 +1335,20 @@ a.list-row:hover {
 }
 
 @media (max-width: 767px) {
+  /* Phones: the temperatures get a strip of their own under the model instead of covering it.
+     A wide model is framed by the stage's width, so the canvas can give up most of that strip
+     without shrinking it; the stage grows by the rest. */
+  .stage[data-thermal] {
+    --legend-strip: calc(148px + 36px + 2 * var(--s-3));
+    height: calc(58dvh + 120px);
+  }
+
+  .stage[data-thermal] .stage-canvas {
+    bottom: var(--legend-strip);
+  }
+
   .stage-legend {
-    max-height: 30%;
+    max-height: 148px;
   }
 }
 
@@ -2252,6 +2264,12 @@ details > summary:hover {
 .topo-map {
   display: block;
   font-family: var(--font-sans);
+  /* Natural size where it fits; a little smaller (down to 86%) rather than cut off at the
+     panel's right edge; past that the region scrolls. */
+  width: 100%;
+  max-width: var(--topo-w);
+  min-width: calc(var(--topo-w) * 0.86);
+  height: auto;
 }
 
 .topo-node rect {

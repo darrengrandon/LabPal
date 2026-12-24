@@ -1652,3 +1652,68 @@ build, Playwright with axe) before its commit.
     Connection section; nothing on the Pi; the Studio toggle persisting.
 - Verification: `./check.sh` passes. Lint, typecheck, Vitest 58 files / 901 tests, build,
   Playwright 202 passed / 30 skipped. Standalone 63 MB.
+
+## M51 — Tasks 79–82: fidelity, the Parts list race, screenshots, visual critique
+Commits: `b0d7eed` (tasks 76–78, M50), `c0f9a1e` (79), `3be4a69` (80), `8c6695b` (upload cleanup fix), and the M51 commit itself (81–82).
+- 79 Fidelity (`c0f9a1e`):
+  - axial fans (tower, NAS, server, mini PC) get seven swept blades, four screw bosses and a hub
+    cap. Box shapes take an `rz` turn (bounds, instancing and bevels follow) so blades facing ±z
+    can sweep;
+  - heatsink fin stacks are 1.5x finer;
+  - perforated vents: tower front intake, rear exhaust grille, PSU intake; OptiPlex Micro front
+    intake; NAS rear fan grilles;
+  - the tower's fan count no longer slices shapes by index; lettering textures use 8x anisotropy;
+  - brand safety: silkscreen stays plain model text in OFL fonts on canvas textures. A new test
+    fails if `public/` ships any image beyond the app icons. README gains a one-line
+    nominative-use note, with a test.
+- 80 Parts list race (`3be4a69`):
+  - root cause, reproduced by a mutation-recording e2e test: on phones the first client render
+    used the phone query's server snapshot (false), so the toggle announced the closed drawer as
+    `aria-expanded="true"` until the next render. The helper could read that and skip its click.
+    The toggle now omits `aria-expanded` until the viewport is known;
+  - the helper waits for a real state, matches "Parts list" exactly (no "Hide parts list"), and
+    retries;
+  - inspector spec at `--repeat-each=6`: 104 passed / 4 failed before, 120 / 120 after.
+- 81 Screenshots and critique:
+  - `docs/screenshots/` regenerated from the demo (`SAVE=1 pnpm screenshots`): desktop, mobile,
+    Raspberry Pi 5, plus new `rtx-4070-super-xray.png` (forge X-Ray with the card selected),
+    `peripherals.png` (tiny-01's dock, light theme) and `desktop-wide.png` (1920x1080). The
+    README shows them and `tests/readme.test.ts` checks their sizes;
+  - `docs/capture/final.capture.ts`: 13 routes (Rack 3D / 2D, pi-witness normal / exploded /
+    thermal, forge X-Ray, tiny-01 dock, Network, Monitors, Files, Docker, Logs, Settings) at
+    1280x800, 1920x1080 and 390x844 in dark and light. That is 78 shots, into
+    `/tmp/labpal-review/final-sprint/`, reviewed as contact sheets;
+  - found and fixed:
+    - stage toolbar: with the parts list open at 1280, the "Parts list" button wrapped onto a
+      second row. Fit view, then Parts list, now fold to icon buttons on a narrow stage
+      (container query). Their accessible names stay;
+    - Network map at 1280: the map was wider than its panel, cutting Vaultwarden in half, and
+      the Docker network line "172.21.0.0/24 · 4 containers" ran past its box. Node text
+      (`nodeLines`) is now clipped to fit a 204 px box; columns are 224 px apart; the map scales
+      to fit its panel down to 86 % before it scrolls. Unit test (text inside its box) and e2e
+      (no horizontal overflow at 1280) first, both failing before;
+    - phones, Thermal view: the temperatures panel covered the bottom of the model. It now has
+      a strip under the canvas, and the stage grows to make room. An e2e test that failed first
+      checks that the panel sits under the canvas;
+  - also checked and left as is: Settings, Files, Docker, Logs and Monitors at all sizes. The
+    forge X-Ray in light theme at 1920; the 2D grid; the mobile tab bar.
+- 82 Final:
+  - two full-suite-only test problems, fixed in the tests, not by loosening them:
+    - "renders on demand" counted `gl.clear` calls as frames. Since the soft shadows (task 78),
+      each redraw also clears the shadow map, so two telemetry redraws read as 6 frames against
+      a limit of 4. It now counts only clears of the canvas framebuffer; the limit is unchanged;
+    - the drawer's settle poll (getAnimations) used the 10 s default and timed out once while
+      software GL held the main thread; it now waits 30 s, like the rest of the helper;
+    - the phone Thermal check measured the `<canvas>` before R3F's resize observer had shrunk
+      it; it now polls;
+  - one real bug surfaced by the full suite (`8c6695b`) (an unhandled ENOENT in `tests/backup.test.ts`):
+    `saveBody` deleted a rejected upload before its write stream had opened the file, so the
+    late open recreated it (a stray file in the data directory), or threw unhandled if the
+    folder was gone. It now removes the file after the stream closes, and listens for stream
+    errors. A failing test came first;
+  - `./check.sh` passes: lint, typecheck, Vitest 58 files / 905 tests, build, Playwright 204
+    passed / 30 skipped (desktop 1280x800 and mobile 390x844, axe audits, `build.spec`, `layout.spec`),
+    `tests/tokens.test.ts` green. Standalone build 63 MB; `e2e/build.spec.ts` passes (no stray
+    files). No new dependencies. Not pushed.
+- Next: nothing queued in Phase 7.
+

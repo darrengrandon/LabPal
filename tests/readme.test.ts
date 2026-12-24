@@ -18,6 +18,9 @@ describe('README', () => {
     }
     for (const opt of [...readme.matchAll(/`(--[a-z-]+)/g)].map((m) => m[1]!)) expect(fs.readFileSync(path.join(root, 'install.sh'), 'utf8'), opt).toContain(`${opt})`);
   });
+  it('carries the nominative-use note for hardware product names', () => {
+    expect(readme).toMatch(/Hardware product names belong to their respective owners and are used only to identify the\s+devices a host reports/);
+  });
   // Spec change (Phase 5): the SVG placeholders became real PNG captures of the same names and
   // sizes, so the size is read from the PNG header instead of the SVG's width / height.
   it('every image has alt text, and the screenshots keep their page sizes', () => {
@@ -31,5 +34,8 @@ describe('README', () => {
     expect(size('desktop.png')).toEqual([1280, 800]);
     expect(size('mobile.png')).toEqual([390, 844]);
     expect(size('raspberry-pi-5.png')).toEqual([1280, 800]);
+    expect(size('rtx-4070-super-xray.png')).toEqual([1280, 800]);
+    expect(size('peripherals.png')).toEqual([1280, 800]);
+    expect(size('desktop-wide.png')).toEqual([1920, 1080]);
   });
 });

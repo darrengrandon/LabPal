@@ -211,9 +211,9 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
       mount); external drives open their Storage panel with a Connection section.
 - [x] 78. Studio grounding: soft key-light shadows (filtered PCF) and per-footprint contact
       shadows; neutral dark Studio backdrop toggle (kept per browser).
-- [ ] 79. Material and silhouette refinements (pi-witness, forge RTX 4070 SUPER FE, atlas,
+- [x] 79. Material and silhouette refinements (pi-witness, forge RTX 4070 SUPER FE, atlas,
       tiny-01, vault); brand-safe silkscreen check; README nominative-use line.
-- [ ] 80. Fix the "inspect a tower" Parts list locator race.
-- [ ] 81. Refresh `docs/screenshots/`; full visual critique at 1280x800, 1920x1080, 390x844 in
+- [x] 80. Fix the "inspect a tower" Parts list locator race.
+- [x] 81. Refresh `docs/screenshots/`; full visual critique at 1280x800, 1920x1080, 390x844 in
       dark and light; fixes re-screenshotted.
-- [ ] 82. Final: full check, lean build, Phase 7 summary with commit hashes.
+- [x] 82. Final: full check, lean build, Phase 7 summary with commit hashes.

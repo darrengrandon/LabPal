@@ -23,6 +23,8 @@ test('network map: gateway, switches, hosts, Docker networks and endpoints, with
   await expect(map.getByRole('link', { name: /^Device: atlas \(.*\)\. (Up|Degraded|Down)/ })).toBeVisible();
   await expect(map.getByRole('link', { name: /^Switch: core-sw/ })).toBeVisible();
   await expect(map.locator('[data-kind="bridge"]').first()).toBeVisible();
+  // On a desktop the map fits its panel's width: nothing cut off at the right edge.
+  if (!isMobile(info.project.name)) expect(await map.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await expectNoOverflow(page);
   await expectAccessible(page, 'network map');
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTopology, childrenOf, layoutTopology, linkText, NODE_H, NODE_W, targetHost, type NetworkView } from '@/lib/topology';
+import { buildTopology, childrenOf, layoutTopology, linkText, nodeLines, NODE_H, NODE_W, targetHost, type NetworkView } from '@/lib/topology';
 import type { HostView, MonitorView } from '@/lib/types';
 
 const host = (id: string, archetype: HostView['archetype'], model: string, ip: string, over: Partial<HostView> = {}) => ({ id, name: id, archetype, model, ip, status: 'up', source: 'agent', hub: false, witnessLatencyMs: 1.4, ...over }) as HostView;
@@ -112,5 +112,16 @@ describe('layoutTopology', () => {
 
   it('is deterministic', () => {
     expect(layoutTopology(t)).toEqual(l);
+  });
+
+  it('node text stays inside its box (IBM Plex Mono advances 0.6 em; the sub line is 11 px)', () => {
+    const busy = buildTopology(HOSTS, [], [{ id: 'n2', name: 'a-very-long-network-name-indeed', driver: 'bridge', subnet: '172.21.0.0/24', containers: ['a', 'b', 'c', 'd'] }]);
+    for (const n of layoutTopology(busy).nodes) {
+      const { label, sub } = nodeLines(n);
+      expect(12 + sub.length * 0.6 * 11).toBeLessThanOrEqual(NODE_W - 4);
+      expect(12 + label.length * 0.56 * 13).toBeLessThanOrEqual(NODE_W - 4);
+    }
+    const bridge = layoutTopology(busy).nodes.find((n) => n.kind === 'bridge')!;
+    expect(nodeLines(bridge).sub).toBe('172.21.0.0/24 · 4 containers');
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import { childrenOf, layoutTopology, linkText, NODE_H, NODE_W, type NodeKind, type Topology, type TopoNode } from '@/lib/topology';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { childrenOf, layoutTopology, linkText, nodeLines, NODE_H, NODE_W, type NodeKind, type Topology, type TopoNode } from '@/lib/topology';
 import { useIsPhone, usePoll } from '../client';
 import { Notice, StatusLabel, type StatusKind } from '../ui';
 
@@ -13,21 +13,20 @@ const statusKind = (s: TopoNode['status']): StatusKind => s;
 
 const hrefOf = (n: TopoNode) => (n.ref?.host ? `/?device=${encodeURIComponent(n.ref.host)}` : n.ref?.monitor !== undefined ? `/monitors/${n.ref.monitor}` : null);
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-
 /** One node on the map: a hairline box, name, then status and latency as text. */
 function MapNode({ n }: { n: ReturnType<typeof layoutTopology>['nodes'][number] }) {
   const href = hrefOf(n);
+  const lines = nodeLines(n);
   const body = (
     <g transform={`translate(${n.x}, ${n.y})`} className="topo-node" data-kind={n.kind} data-s={n.status}>
       <title>{`${KIND[n.kind]}: ${n.label}${n.detail ? ` (${n.detail})` : ''}. ${linkText(n)}`}</title>
       <rect width={NODE_W} height={NODE_H} rx={3} />
       <rect className="topo-mark" x={0} y={0} width={3} height={NODE_H} />
       <text x={12} y={16} className="topo-label">
-        {clip(n.label, 24)}
+        {lines.label}
       </text>
       <text x={12} y={31} className="topo-sub">
-        {clip(n.kind === 'bridge' || n.kind === 'internet' ? n.detail : linkText(n), 30)}
+        {lines.sub}
       </text>
     </g>
   );
@@ -46,7 +45,7 @@ function TopologyMap({ topo }: { topo: Topology }) {
   const pad = 12;
   return (
     <div className="topo-scroll" tabIndex={0} role="region" aria-label="Network map, scrollable">
-      <svg className="topo-map" width={layout.width + pad * 2} height={layout.height + pad * 2} viewBox={`${-pad} ${-pad} ${layout.width + pad * 2} ${layout.height + pad * 2}`} aria-label={`Network map: ${topo.nodes.length} nodes. The list view has the same information.`}>
+      <svg className="topo-map" style={{ '--topo-w': `${layout.width + pad * 2}px` } as CSSProperties} width={layout.width + pad * 2} height={layout.height + pad * 2} viewBox={`${-pad} ${-pad} ${layout.width + pad * 2} ${layout.height + pad * 2}`} aria-label={`Network map: ${topo.nodes.length} nodes. The list view has the same information.`}>
         <g aria-hidden="true">
           {layout.links.map(({ from, to }) => {
             const x1 = from.x + NODE_W;

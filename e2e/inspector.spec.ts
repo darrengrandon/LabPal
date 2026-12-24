@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, expectNoOverflow, test } from './fixtures';
+import { expect, expectAccessible, expectNoOverflow, isMobile, test } from './fixtures';
 
 async function openInspector(page: Page, host: string) {
   await page.goto('/');
@@ -23,8 +23,9 @@ async function showParts(page: Page, host: string) {
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     await expect(parts).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
-  // Audit the settled drawer, not a mid-transition blend.
-  await expect.poll(() => parts.evaluate((e) => e.getAnimations().length)).toBe(0);
+  // Audit the settled drawer, not a mid-transition blend. Its 220 ms transition can finish late
+  // when software GL is busy on the main thread under the full suite, hence the longer wait.
+  await expect.poll(() => parts.evaluate((e) => e.getAnimations().length), { timeout: 30_000 }).toBe(0);
   return parts;
 }
 
@@ -132,14 +133,15 @@ test('Raspberry Pi 5: hovering names a part, clicking the SoC selects it', async
 
 test('the inspector renders on demand: no frames while idle', async ({ page }, info) => {
   test.skip(info.project.name === 'mobile', 'one viewport is enough for a render-loop check');
-  // Count frames: three.js clears the canvas once per render.
+  // Count frames: three.js clears the canvas once per render. Only clears of the canvas itself
+  // count: a frame with soft shadows also clears its shadow map, an offscreen framebuffer.
   await page.addInitScript(() => {
     const w = window as unknown as { __frames: number };
     w.__frames = 0;
     for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
       const clear = proto.clear;
       proto.clear = function (this: WebGLRenderingContext, mask: number) {
-        w.__frames++;
+        if (this.getParameter(this.FRAMEBUFFER_BINDING) === null) w.__frames++;
         return clear.call(this, mask);
       };
     }
@@ -230,6 +232,17 @@ test('exploded and thermal views: toggles, readable temperatures, Esc resets the
   await expect(legend).toContainText(/\d+ °C/);
   await expect(legend).toContainText(/Cool|Normal|Warm|Hot/);
   await expect(legend).toContainText('ConnectX-4 Lx');
+  // On a phone the readings sit under the model, not over it.
+  // (The canvas follows its box through a resize observer, so poll until it has.)
+  if (isMobile(test.info().project.name)) {
+    const canvas = page.getByTestId('stage').locator('canvas');
+    await expect
+      .poll(async () => {
+        const c = (await canvas.boundingBox())!;
+        return (await legend.boundingBox())!.y - (c.y + c.height);
+      })
+      .toBeGreaterThanOrEqual(-1);
+  }
   // A reading selects its part.
   const reading = legend.getByRole('button', { name: /ConnectX-4 Lx/ });
   await reading.click();
