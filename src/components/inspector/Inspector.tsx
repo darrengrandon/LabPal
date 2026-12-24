@@ -1,9 +1,10 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape, type TextFace } from '@/lib/hardware/shapes';
+import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape, type TextFace, type V3 } from '@/lib/hardware/shapes';
+import { shifted } from '@/lib/hardware/views';
 import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
 import { matToken, type SceneColors } from '../rack/colors';
 import type { LedState } from '@/lib/hardware/live';
@@ -208,6 +209,30 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
 }
 
 type Group = { key: string; partId: string | null; mat: Mat; shapes: Shape[] };
+
+const ZERO: V3 = [0, 0, 0];
+
+/**
+ * A part's meshes, moved by its exploded-view offset: eased towards the target each frame (on
+ * demand, so the canvas only redraws while something moves), set at once with reduced motion.
+ */
+function PartGroup({ offset, reduced, children }: { offset: V3; reduced: boolean; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const target = useMemo(() => new THREE.Vector3(...offset), [offset]);
+  useEffect(() => {
+    if (reduced && ref.current) ref.current.position.copy(target);
+    invalidate();
+  }, [target, reduced, invalidate]);
+  useFrame((state, dt) => {
+    const g = ref.current;
+    if (!g || g.position.equals(target)) return;
+    if (reduced || g.position.distanceTo(target) < 0.05) g.position.copy(target);
+    else g.position.lerp(target, 1 - Math.exp(-dt * 6));
+    state.invalidate();
+  });
+  return <group ref={ref}>{children}</group>;
+}
 type TextShape = Extract<Shape, { t: 'text' }>;
 
 function groupShapes(model: AssemblyModel): Group[] {
@@ -268,7 +293,7 @@ function PrintedText({ s, color }: { s: TextShape; color: string }) {
   );
 }
 
-function Leds({ model, colors, ledState }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string, i: number) => LedState }) {
+function Leds({ model, colors, ledState, offsets }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string, i: number) => LedState; offsets?: Record<string, V3> }) {
   if (!model.leds.length) return null;
   const color = (s: LedState) => (s === 'on' ? colors.up : s === 'warn' ? colors.degraded : s === 'down' ? colors.down : colors['scene-led-off']);
   const seen = new Map<string, number>();
@@ -278,7 +303,7 @@ function Leds({ model, colors, ledState }: { model: AssemblyModel; colors: Scene
         const n = seen.get(l.part) ?? 0;
         seen.set(l.part, n + 1);
         return (
-          <mesh key={i} position={l.p} raycast={() => null}>
+          <mesh key={i} position={offsets?.[l.part] ? (l.p.map((v, k) => v + offsets[l.part]![k]!) as V3) : l.p} raycast={() => null}>
             <boxGeometry args={[1.6, 0.8, 1.6]} />
             <meshBasicMaterial color={color(ledState(l.part, l.role, n))} toneMapped={false} />
           </mesh>
@@ -297,15 +322,27 @@ export type InspectorProps = {
   onHoverPart: (id: string | null) => void;
   /** Heat per part id, 0..1, tinting towards --scene-heat. */
   heat?: Record<string, number>;
+  /** Thermal view: parts without a reading fade towards the background so the readings stand out. */
+  mute?: boolean;
+  /** Exploded view: offset per part id in millimetres. */
+  offsets?: Record<string, V3>;
   ledState?: (part: string, role: string, i: number) => LedState;
   fitToken: number;
   reduced: boolean;
   onError: () => void;
 };
 
-function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, ledState, fitToken, reduced }: InspectorProps) {
+function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, ledState, fitToken, reduced }: InspectorProps) {
   const groups = useMemo(() => groupShapes(model), [model]);
-  const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text')), [model]);
+  const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text').map((s) => ({ s, partId: p.id }))), [model]);
+  // Meshes and lettering per part, so each part moves as one in the exploded view.
+  const byPart = useMemo(() => {
+    const m = new Map<string, { groups: Group[]; texts: TextShape[] }>();
+    const of = (id: string | null) => m.get(id ?? '') ?? (m.set(id ?? '', { groups: [], texts: [] }), m.get(id ?? '')!);
+    for (const g of groups) of(g.partId).groups.push(g);
+    for (const t of texts) of(t.partId).texts.push(t.s);
+    return [...m];
+  }, [groups, texts]);
   const bounds = useMemo(() => modelBounds(model), [model]);
   const pBounds = useMemo(() => partBounds(model), [model]);
   const setHover = useCallback(
@@ -319,25 +356,44 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
     document.body.style.cursor = '';
   }, []);
   const pick = useCallback((id: string) => onSelectPart(id), [onSelectPart]);
-  const focus = selectedPart ? (pBounds.get(selectedPart) ?? null) : null;
+  const boundsOfPart = useCallback((id: string) => {
+    const b = pBounds.get(id);
+    return b ? shifted(b, offsets?.[id]) : null;
+  }, [pBounds, offsets]);
+  const focus = useMemo(() => (selectedPart ? boundsOfPart(selectedPart) : null), [selectedPart, boundsOfPart]);
   const selB = focus;
-  const hovB = hoveredPart && hoveredPart !== selectedPart ? (pBounds.get(hoveredPart) ?? null) : null;
+  const hovB = hoveredPart && hoveredPart !== selectedPart ? boundsOfPart(hoveredPart) : null;
+  // The whole exploded model stays in frame when fitting the view.
+  const frame = useMemo(() => {
+    if (!offsets || !Object.keys(offsets).length) return bounds;
+    const all = [bounds, ...[...pBounds].map(([id, b]) => shifted(b, offsets[id]))];
+    return { min: [0, 1, 2].map((k) => Math.min(...all.map((b) => b.min[k]!))) as V3, max: [0, 1, 2].map((k) => Math.max(...all.map((b) => b.max[k]!))) as V3 };
+  }, [bounds, pBounds, offsets]);
+  const tintFor = (id: string | null): Tint | undefined => {
+    const h = id ? heat?.[id] : undefined;
+    if (h) return { color: colors['scene-heat'], amount: h };
+    return mute ? { color: colors['scene-bg'], amount: 0.6 } : undefined;
+  };
   return (
     <>
       <color attach="background" args={[colors['scene-bg']]} />
       <hemisphereLight args={[0xffffff, colors['scene-floor'], 1.2]} />
       <directionalLight position={[bounds.max[0] * 2 + 40, bounds.max[1] * 4 + 120, bounds.max[2] * 2 + 80]} intensity={1.4} />
       <directionalLight position={[-bounds.max[0] * 3 - 60, 60, -bounds.max[2] * 2 - 40]} intensity={0.4} />
-      {groups.map((g) => (
-        <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.partId && heat?.[g.partId] ? { color: colors['scene-heat'], amount: heat[g.partId]! } : undefined} onPick={pick} onHover={setHover} />
+      {byPart.map(([id, p]) => (
+        <PartGroup key={id || '-'} offset={(id && offsets?.[id]) || ZERO} reduced={reduced}>
+          {p.groups.map((g) => (
+            <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={tintFor(g.partId)} onPick={pick} onHover={setHover} />
+          ))}
+          {p.texts.map((s, i) => (
+            <PrintedText key={i} s={s} color={colors[matToken(s.m)]} />
+          ))}
+        </PartGroup>
       ))}
-      {texts.map((s, i) => (
-        <PrintedText key={i} s={s} color={colors[matToken(s.m)]} />
-      ))}
-      <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} />
+      <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} offsets={offsets} />
       {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}
       {hovB ? <PartOutline b={hovB} color={colors['scene-select']} opacity={0.45} /> : null}
-      <InspectRig bounds={bounds} view={model.view} focus={focus} fitToken={fitToken} reduced={reduced} />
+      <InspectRig bounds={frame} view={model.view} focus={focus} fitToken={fitToken} reduced={reduced} />
     </>
   );
 }

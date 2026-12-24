@@ -53,6 +53,7 @@ async function hardware(): Promise<HardwareTelemetry> {
   const hw: HardwareTelemetry = { ...base };
   if (hw.cpu) hw.cpu = { ...hw.cpu, ghz: speed?.avg || null };
   if (mon.fans.length) hw.fans = mon.fans;
+  if (mon.temps.length) hw.temps = mon.temps;
   if (usb.length) hw.usb = usb;
   if (mon.watts !== null) hw.watts = mon.watts;
   if (mon.volts !== null) hw.volts = mon.volts;

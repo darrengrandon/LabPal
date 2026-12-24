@@ -1288,3 +1288,28 @@ build, Playwright with axe) before its commit.
   drawn, nothing else drawn, no colliding parts, parts inside the chassis.
 - Verification: lint, typecheck, Vitest 51 files / 825 tests, build, Playwright 178 passed /
   20 skipped (axe at 1280x800 and 390x844), tokens test green.
+
+## M41 — Task 65: Exploded and Thermal views in the Inspector
+
+- `src/lib/hardware/views.ts` (pure): `explodeOffsets` lifts what a person takes off first:
+  the cooler over the processor (up when it sits over it in plan, out from a vertical tower
+  board when beside it), graphics and expansion cards (straight up in a flat chassis such as a
+  server riser, out of the slot otherwise), drives (front bays slide out of the front, internal
+  M.2 / 2.5″ lift). Nothing ever moves below the floor. Offsets are cached per assembly so they
+  keep identity across polls (the selection zoom does not re-trigger every 5 s).
+- `thermalReadings` takes real readings only: the host's CPU sensor, drive temperatures from
+  the storage report, and hwmon chip temperatures, now collected by `readHwmon`
+  (`tempN_input` with the driver name) and mapped to parts by driver (amdgpu → GPU, mlx5 /
+  ixgbe / i40e → the detected NIC card, rp1_adc → the Pi 5 RP1, pch → chipset). A matte ramp
+  from 30 to 90 °C towards `--scene-heat`; parts without a reading fade towards the background.
+- Inspector: parts render in per-part groups that ease to their exploded offset on demand
+  (`frameloop="demand"`; instant with reduced motion); outlines, LEDs and the fit follow the
+  offsets. Stage bar gains an "Exploded / Thermal" toggle pair (`aria-pressed`). The thermal
+  view has a text equivalent over the model: each reading, its value and a band word (Cool /
+  Normal / Warm / Hot); a reading selects its part. Leaving the Inspector (Back to rack, Esc)
+  resets both toggles.
+- Demo: atlas reports its ConnectX-4 Lx temperature, pi-witness its RP1.
+- Spec change in `tests/live.test.ts`: `readHwmon` returns `temps` (new field; the empty-tree
+  expectation includes it), plus a test that reads a chip temperature.
+- Verification: lint, typecheck, Vitest 52 files / 833 tests, build, Playwright 180 passed /
+  20 skipped (new: exploded and thermal toggles with axe at 1280x800 and 390x844).

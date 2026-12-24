@@ -119,7 +119,11 @@ describe('readHwmon', () => {
     expect(r.watts).toBe(5.3);
     expect(r.volts).toBe(5.08);
   });
+  it('reads chip temperatures with the driver name, in °C', async () => {
+    const r = await readHwmon(root);
+    expect(r.temps).toEqual([{ chip: 'cpu_thermal', label: '', c: 51 }]);
+  });
   it('a missing hwmon tree yields nothing, not an error', async () => {
-    expect(await readHwmon(path.join(root, 'nope'))).toEqual({ fans: [], watts: null, volts: null });
+    expect(await readHwmon(path.join(root, 'nope'))).toEqual({ fans: [], temps: [], watts: null, volts: null });
   });
 });

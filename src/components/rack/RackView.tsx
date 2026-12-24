@@ -14,6 +14,7 @@ import { assemblyKey, buildAssembly, hostBranding } from '@/lib/hardware/assembl
 import { brandedParts } from '@/lib/hardware/branding';
 import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
 import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
+import { cachedExplode, heatBand, thermalReadings, thermalTints } from '@/lib/hardware/views';
 import { Empty, Notice, StatusLabel } from '../ui';
 import { IconBack, IconCube, IconGrid, IconList, IconRefresh } from '../icons';
 import { pct } from '@/lib/format';
@@ -102,6 +103,8 @@ export function RackView({ initial }: { initial: Data }) {
   // already right on phones (JS only knows it is a phone after hydration).
   const partsState = partsChoice === null ? 'auto' : partsChoice ? 'open' : 'closed';
   const [inspectFit, setInspectFit] = useState(0);
+  const [exploded, setExploded] = useState(false);
+  const [thermal, setThermal] = useState(false);
   const startInspect = (id: string) => {
     setSelectedId(id);
     setDrawerOpen(false);
@@ -109,6 +112,8 @@ export function RackView({ initial }: { initial: Data }) {
     setPart(null);
     setHoverPart(null);
     setPartsOpen(null);
+    setExploded(false);
+    setThermal(false);
   };
   if (!deviceParam && handledParam) setHandledParam(null);
   const paramKey = deviceParam ? `${deviceParam}${inspectParam ? '+inspect' : ''}` : null;
@@ -140,6 +145,8 @@ export function RackView({ initial }: { initial: Data }) {
   const backRef = useRef<HTMLButtonElement>(null);
   const exitInspect = () => {
     setInspecting(null);
+    setExploded(false);
+    setThermal(false);
     setPart(null);
     setHoverPart(null);
     setDrawerOpen(true);
@@ -173,6 +180,12 @@ export function RackView({ initial }: { initial: Data }) {
   // Reported drives go into the model's bays and slots (cached per drive set, likewise).
   const assembly = resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null;
   const parts = resolved ? inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage) : [];
+  const readings = inspected && thermal ? thermalReadings(parts, inspected) : [];
+  const offsets = assembly && exploded ? cachedExplode(assembly, parts) : undefined;
+  const toggleExploded = () => {
+    setExploded((v) => !v);
+    setInspectFit((t) => t + 1);
+  };
   const counts = { up: 0, degraded: 0, down: 0 };
   for (const h of hosts) counts[h.status]++;
   const show3d = mode === '3d' && !noGl;
@@ -235,7 +248,9 @@ export function RackView({ initial }: { initial: Data }) {
                         hoveredPart={hoverPart}
                         onSelectPart={selectPart}
                         onHoverPart={setHoverPart}
-                        heat={partTints(resolved.profile, inspected)}
+                        heat={thermal ? thermalTints(readings) : partTints(resolved.profile, inspected)}
+                        mute={thermal}
+                        offsets={offsets}
                         ledState={ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length)}
                         fitToken={inspectFit}
                         reduced={reduced}
@@ -257,11 +272,40 @@ export function RackView({ initial }: { initial: Data }) {
                       Fit view
                     </button>
                   ) : null}
+                  {show3d ? (
+                    <div className="seg" role="group" aria-label="Model views">
+                      <button type="button" aria-pressed={exploded} onClick={toggleExploded}>
+                        Exploded
+                      </button>
+                      <button type="button" aria-pressed={thermal} onClick={() => setThermal((v) => !v)}>
+                        Thermal
+                      </button>
+                    </div>
+                  ) : null}
                   <button type="button" className="btn" aria-expanded={partsOpen} aria-controls="parts-drawer" onClick={() => setPartsOpen(!partsOpen)}>
                     <IconList width={16} height={16} />
                     Parts list
                   </button>
                 </div>
+                {show3d && thermal ? (
+                  <section className="stage-legend" aria-label="Temperatures">
+                    {readings.length ? (
+                      <ul className="stack-sm gap-0">
+                        {readings.map((r) => (
+                          <li key={r.part} className="row gap-2 xsmall">
+                            <button type="button" className="legend-row" aria-pressed={part === r.part} onClick={() => selectPart(r.part)}>
+                              <span className="truncate grow">{r.label}</span>
+                              <span className="num mono">{r.c.toFixed(0)} °C</span>
+                              <span className="muted">{heatBand(r.c)}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="xsmall muted">No temperature sensors reported for this device.</p>
+                    )}
+                  </section>
+                ) : null}
                 {show3d ? (
                   <div className="stage-caption muted" aria-hidden="true">
                     {(hoverPart && parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}

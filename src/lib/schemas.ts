@@ -193,6 +193,7 @@ export const telemetrySchema = z.object({
       gpus: z.array(z.object({ vendor: z.string().max(120), subVendor: z.string().max(120), model: z.string().max(160), vramMb: z.number().int().min(0).max(1_048_576).nullable() })).max(8).optional(),
       nic: z.object({ iface: z.string().max(32), mbps: z.number().min(0).max(1_000_000).nullable() }).optional(),
       fans: z.array(z.object({ label: z.string().max(64), rpm: z.number().min(0).max(100_000) })).max(16).optional(),
+      temps: z.array(z.object({ chip: z.string().max(32), label: z.string().max(64), c: z.number().min(-40).max(150) })).max(32).optional(),
       watts: z.number().min(0).max(100_000).nullable().optional(),
       volts: z.number().min(0).max(1000).nullable().optional(),
       /** PCI devices (physical functions) and USB ids, for expansion-card detection. */

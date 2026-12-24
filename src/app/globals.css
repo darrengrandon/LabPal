@@ -1290,6 +1290,61 @@ a.list-row:hover {
   font-size: var(--fs-xs);
 }
 
+/* Thermal view readings: the text equivalent of the heat tint, over the model. */
+.stage-legend {
+  position: absolute;
+  left: var(--s-3);
+  bottom: calc(var(--s-3) + 36px);
+  z-index: 4;
+  width: min(280px, calc(100% - 2 * var(--s-3)));
+  max-height: 40%;
+  overflow-y: auto;
+  padding: var(--s-1);
+  border: var(--hair);
+  border-radius: var(--r-1);
+  background: var(--surface);
+}
+
+.stage-legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 767px) {
+  .stage-legend {
+    max-height: 30%;
+  }
+}
+
+/* A mouse needs no 44 px rows; touch keeps them. */
+@media (pointer: fine) {
+  .legend-row {
+    min-height: 28px;
+  }
+}
+
+.legend-row {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.legend-row:hover,
+.legend-row[aria-pressed='true'] {
+  background: var(--surface-2);
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));

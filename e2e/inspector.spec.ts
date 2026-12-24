@@ -205,3 +205,34 @@ test('inspect a tower: the reported graphics card, cooler and memory, and nothin
   await expectAccessible(page, 'tower inspector');
   await expectNoOverflow(page);
 });
+
+test('exploded and thermal views: toggles, readable temperatures, Esc resets them', async ({ page }) => {
+  await openInspector(page, 'atlas');
+  const exploded = page.getByRole('button', { name: 'Exploded', exact: true });
+  const thermal = page.getByRole('button', { name: 'Thermal', exact: true });
+  await expect(exploded).toHaveAttribute('aria-pressed', 'false');
+  await exploded.click();
+  await expect(exploded).toHaveAttribute('aria-pressed', 'true');
+  await thermal.click();
+  await expect(thermal).toHaveAttribute('aria-pressed', 'true');
+  // The tint has a text equivalent: every reading with its value and a band word.
+  const legend = page.getByRole('region', { name: 'Temperatures' });
+  await expect(legend).toBeVisible();
+  await expect(legend).toContainText(/Xeon|CPU|Processor/i);
+  await expect(legend).toContainText(/\d+ °C/);
+  await expect(legend).toContainText(/Cool|Normal|Warm|Hot/);
+  await expect(legend).toContainText('ConnectX-4 Lx');
+  // A reading selects its part.
+  const reading = legend.getByRole('button', { name: /ConnectX-4 Lx/ });
+  await reading.click();
+  await expect(reading).toHaveAttribute('aria-pressed', 'true');
+  await showParts(page, 'atlas');
+  await expect(partsDrawer(page, 'atlas').getByRole('heading', { name: /ConnectX-4 Lx/ })).toBeVisible();
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'inspector thermal view');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary', { name: 'atlas details' })).toBeVisible();
+  await page.getByRole('complementary', { name: 'atlas details' }).getByRole('button', { name: 'Inspect atlas hardware' }).click();
+  await expect(page.getByRole('button', { name: 'Exploded', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('region', { name: 'Temperatures' })).toHaveCount(0);
+});

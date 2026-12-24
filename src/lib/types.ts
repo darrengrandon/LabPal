@@ -42,6 +42,8 @@ export type HardwareTelemetry = {
   gpus?: { vendor: string; subVendor: string; model: string; vramMb: number | null }[];
   nic?: { iface: string; mbps: number | null };
   fans?: { label: string; rpm: number }[];
+  /** Chip temperatures from hwmon (kernel driver name, sensor label, °C). */
+  temps?: { chip: string; label: string; c: number }[];
   /** Board / system power draw when a sensor reports it. */
   watts?: number | null;
   volts?: number | null;

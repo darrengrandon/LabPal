@@ -171,7 +171,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       boards, mini PCs, NAS, servers and switches; detected NICs, HBAs and accelerators drawn in
       tower slots and server risers, listed elsewhere; drive label stickers by product line.
       Read-only PCI / USB sysfs reader. `tests/hardware-registry.test.ts`.
-- [ ] 65. Inspector Exploded View (lift heatsink, shroud, drives, HAT) and Thermal View (matte
+- [x] 65. Inspector Exploded View (lift heatsink, shroud, drives, HAT) and Thermal View (matte
       heat tint from reported CPU / NVMe / chip temperatures) toggles; Esc / Back to Rack.
 - [ ] 66. Network topology map (Rack tab): devices, switches, Docker bridges and monitored
       endpoints with live latency / status, and an accessible list equivalent.
