@@ -24,7 +24,7 @@ export function toCsv<T>(columns: Column<T>[], rows: T[]): string {
   return `${lines.join('\r\n')}\r\n`;
 }
 
-export function toJsonRows<T>(columns: Column<T>[], rows: T[]): Record<string, Cell>[] {
+function toJsonRows<T>(columns: Column<T>[], rows: T[]): Record<string, Cell>[] {
   return rows.map((r) => Object.fromEntries(columns.map((c) => [c.key, c.get(r) ?? null])));
 }
 

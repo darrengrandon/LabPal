@@ -1,14 +1,14 @@
 'use client';
 import type { HostView } from '@/lib/types';
 import { archetypeInfo } from '@/lib/types';
-import { pct, rate } from '@/lib/format';
+import { ago, pct, rate } from '@/lib/format';
 import { StatusLabel } from '../ui';
 
 export function hostLine(h: HostView) {
   return `${archetypeInfo(h.archetype).label}${h.model ? ` · ${h.model}` : ''}`;
 }
 
-export function MiniStats({ h }: { h: HostView }) {
+function MiniStats({ h }: { h: HostView }) {
   const t = h.telemetry;
   const mem = t && t.memTotal ? (t.memUsed / t.memTotal) * 100 : null;
   const [rx, rxu] = rate(t ? t.rx + t.tx : null);
@@ -36,22 +36,25 @@ export function MiniStats({ h }: { h: HostView }) {
   );
 }
 
-export function CardGrid({ hosts, selectedId, onSelect }: { hosts: HostView[]; selectedId: string | null; onSelect: (id: string) => void }) {
+export function CardGrid({ hosts, selectedId, onSelect, now }: { hosts: HostView[]; selectedId: string | null; onSelect: (id: string) => void; now: number }) {
   return (
     <div className="card-grid" role="list" aria-label="Hardware">
-      {hosts.map((h) => (
-        <div role="listitem" key={h.id}>
-          <button type="button" className="hw-card w-full" aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
-            <div className="row">
-              <strong className="truncate">{h.name}</strong>
-              <span className="spacer" />
-              <StatusLabel s={h.status} />
-            </div>
-            <span className="small muted truncate">{hostLine(h)}</span>
-            <MiniStats h={h} />
-          </button>
-        </div>
-      ))}
+      {hosts.map((h) => {
+        const staleSnap = Boolean(h.snapshot) && h.status !== 'degraded' && now - h.lastSeen > 60_000;
+        return (
+          <div role="listitem" key={h.id}>
+            <button type="button" className="hw-card w-full" aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
+              <div className="row">
+                <strong className="truncate">{h.name}</strong>
+                <span className="spacer" />
+                {staleSnap ? <StatusLabel s="unknown" label={`Snapshot · Last seen ${ago(h.lastSeen, now)}`} /> : <StatusLabel s={h.status} />}
+              </div>
+              <span className="small muted truncate">{hostLine(h)}</span>
+              <MiniStats h={h} />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

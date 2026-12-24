@@ -7,6 +7,7 @@ import type { HostView } from '@/lib/types';
 import { CAMERA_DIRS, layoutScene, RACK_DIMS, U, type CameraView, type PlacedDevice, type PlacedRack, type SceneLayout } from '@/lib/layout';
 import { detailFor, LED_SIZE, type Box, type Led } from './geometry';
 import type { SceneColors } from './colors';
+import { bindWebglContextLoss } from './webgl';
 
 const tmpObj = new THREE.Object3D();
 const tmpColor = new THREE.Color();
@@ -391,10 +392,13 @@ export default function Scene({
 }) {
   const layout = useMemo(() => layoutScene(hosts, racks), [hosts, racks]);
   const mounted = useRef(true);
+  const cleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      cleanupRef.current?.();
+      cleanupRef.current = null;
     };
   }, []);
   return (
@@ -405,13 +409,8 @@ export default function Scene({
       camera={{ fov: 32, near: 0.1, far: 400, position: [10, 10, 30] }}
       gl={{ antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false }}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', (e) => {
-          e.preventDefault();
-          // Unmount calls forceContextLoss, which on an already lost context only warns.
-          gl.forceContextLoss = () => undefined;
-          // Unmounting (e.g. switching to 2D) disposes the context on purpose: not a failure.
-          if (mounted.current) onError();
-        });
+        cleanupRef.current?.();
+        cleanupRef.current = bindWebglContextLoss(gl, () => mounted.current, onError);
       }}
       aria-hidden="true"
    >

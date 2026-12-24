@@ -1,13 +1,14 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Component, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
 import type { CameraPreset, CameraView } from '@/lib/layout';
 import { useIsPhone, usePoll, useNow, usePrefersReducedMotion } from '../client';
 import { useSceneColors } from './colors';
 import { CardGrid, hostLine } from './HostBits';
 import { HostDrawer } from './Drawer';
+import { SceneBoundary, setRackMode, setStudioBackdrop, useRackMode, useStudioBackdrop, useWebglAvailable } from './webgl';
 import { PartsDrawer, PartsGrid } from '../inspector/Parts';
 import { resolveProfile } from '@/lib/hardware/registry';
 import { assemblyKey, buildAssembly, hostBranding } from '@/lib/hardware/assemblies';
@@ -21,7 +22,7 @@ import { AddDeviceDrawer } from './AddDeviceDrawer';
 import Link from 'next/link';
 import { PowerPanel } from '../power/PowerPanel';
 import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
-import { pct } from '@/lib/format';
+import { ago, pct } from '@/lib/format';
 import { replicaFor } from '@/lib/hardware/replicas';
 import { dockedAssembly } from '@/lib/hardware/dock';
 import { withPeripherals } from '@/lib/hardware/peripherals';
@@ -31,72 +32,7 @@ const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, 
 
 type Data = { hosts: HostView[]; racks: Rack[]; power?: PowerSettings; now: number };
 
-class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
-let glCache: boolean | null = null;
-function webglAvailable() {
-  if (glCache === null) {
-    try {
-      const c = document.createElement('canvas');
-      glCache = !!(c.getContext('webgl2') || c.getContext('webgl'));
-    } catch {
-      glCache = false;
-    }
-  }
-  return glCache;
-}
 const noop = () => () => {};
-const MODE_KEY = 'labpal-rack-mode';
-function subscribeMode(cb: () => void) {
-  window.addEventListener('storage', cb);
-  window.addEventListener(MODE_KEY, cb);
-  return () => {
-    window.removeEventListener('storage', cb);
-    window.removeEventListener(MODE_KEY, cb);
-  };
-}
-function savedMode(): '3d' | '2d' {
-  try {
-    return localStorage.getItem(MODE_KEY) === '2d' ? '2d' : '3d';
-  } catch {
-    return '3d';
-  }
-}
-
-/** Inspector backdrop: the theme's scene background, or the neutral dark studio (kept per browser). */
-const STUDIO_KEY = 'labpal-inspector-studio';
-function subscribeStudio(cb: () => void) {
-  window.addEventListener('storage', cb);
-  window.addEventListener(STUDIO_KEY, cb);
-  return () => {
-    window.removeEventListener('storage', cb);
-    window.removeEventListener(STUDIO_KEY, cb);
-  };
-}
-function savedStudio() {
-  try {
-    return localStorage.getItem(STUDIO_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function setStudio(on: boolean) {
-  try {
-    localStorage.setItem(STUDIO_KEY, on ? '1' : '0');
-  } catch {}
-  window.dispatchEvent(new Event(STUDIO_KEY));
-}
 
 export function RackView({ initial }: { initial: Data }) {
   const { data, error, refresh } = usePoll<Data>('/api/hosts', 5000, initial);
@@ -106,9 +42,9 @@ export function RackView({ initial }: { initial: Data }) {
   const colors = useSceneColors();
   const reduced = usePrefersReducedMotion();
   const now = useNow(5000, initial.now);
-  const mode = useSyncExternalStore(subscribeMode, savedMode, () => '3d' as const);
-  const hasGl = useSyncExternalStore(noop, webglAvailable, () => true);
-  const studio = useSyncExternalStore(subscribeStudio, savedStudio, () => false);
+  const mode = useRackMode();
+  const hasGl = useWebglAvailable();
+  const studio = useStudioBackdrop();
   const [glFailed, setGlFailed] = useState(false);
   const noGl = !hasGl || glFailed;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -168,12 +104,7 @@ export function RackView({ initial }: { initial: Data }) {
     } else setDrawerOpen(true);
   }
 
-  const setModePersist = (m: '3d' | '2d') => {
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {}
-    window.dispatchEvent(new Event(MODE_KEY));
-  };
+  const setModePersist = (m: '3d' | '2d') => setRackMode(m);
   const select = useCallback((id: string) => {
     setSelectedId(id);
     setDrawerOpen(true);
@@ -277,7 +208,18 @@ export function RackView({ initial }: { initial: Data }) {
       </div>
 
       {error ? <Notice tone="error">Live updates paused: {error}</Notice> : null}
-      {noGl ? <Notice tone="warn">3D needs WebGL, which this browser did not provide. Showing the flat view.</Notice> : null}
+      {noGl ? (
+        <Notice tone="warn">
+          <span className="row-wrap">
+            <span>3D needs WebGL, which this browser did not provide. Showing the flat view.</span>
+            {hasGl && glFailed ? (
+              <button type="button" className="btn btn-ghost" onClick={() => setGlFailed(false)}>
+                Retry 3D
+              </button>
+            ) : null}
+          </span>
+        </Notice>
+      ) : null}
 
       {hosts.length === 0 ? (
         <div className="panel">
@@ -348,7 +290,7 @@ export function RackView({ initial }: { initial: Data }) {
                       <button type="button" aria-pressed={thermal} onClick={() => setThermal((v) => !v)}>
                         Thermal
                       </button>
-                      <button type="button" aria-pressed={studio} onClick={() => setStudio(!studio)} title="Neutral dark studio backdrop">
+                      <button type="button" aria-pressed={studio} onClick={() => setStudioBackdrop(!studio)} title="Neutral dark studio backdrop">
                         Studio
                       </button>
                     </div>
@@ -417,7 +359,7 @@ export function RackView({ initial }: { initial: Data }) {
                     )}
                   </>
                 ) : null}
-                {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} /> : null}
+                {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} now={now} /> : null}
               </>
             )}
             <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} now={now} power={power} />
@@ -429,20 +371,32 @@ export function RackView({ initial }: { initial: Data }) {
               <h2 id="devices-h">Devices</h2>
             </div>
             <ul className="list">
-              {hosts.map((h) => (
-                <li key={h.id}>
-                  <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => select(h.id)}>
-                    <span className="stack-sm gap-0 min-0 grow">
-                      <span className="truncate w-medium">{h.name}</span>
-                      <span className="xsmall muted truncate">{hostLine(h)}</span>
-                    </span>
-                    <span className="stack-sm gap-0 items-end">
-                      <StatusLabel s={h.status} />
-                      <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {hosts.map((h) => {
+                const staleSnap = Boolean(h.snapshot) && h.status !== 'degraded' && now - h.lastSeen > 60_000;
+                return (
+                  <li key={h.id}>
+                    <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => select(h.id)}>
+                      <span className="stack-sm gap-0 min-0 grow">
+                        <span className="truncate w-medium">{h.name}</span>
+                        <span className="xsmall muted truncate">{hostLine(h)}</span>
+                      </span>
+                      <span className="stack-sm gap-0 items-end">
+                        {staleSnap ? (
+                          <>
+                            <StatusLabel s="unknown" label="Snapshot" />
+                            <span className="xsmall muted num">Last seen {ago(h.lastSeen, now)}</span>
+                          </>
+                        ) : (
+                          <>
+                            <StatusLabel s={h.status} />
+                            <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
           </div>

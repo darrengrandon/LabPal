@@ -14,6 +14,7 @@ import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, typ
 import { shifted } from '@/lib/hardware/views';
 import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
 import { matToken, type SceneColors } from '../rack/colors';
+import { bindWebglContextLoss } from '../rack/webgl';
 import type { LedState } from '@/lib/hardware/live';
 import type { DockLink } from '@/lib/hardware/dock';
 
@@ -655,10 +656,13 @@ export default function Inspector(props: InspectorProps) {
     return Math.max(1, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2);
   }, [model]);
   const mounted = useRef(true);
+  const cleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      cleanupRef.current?.();
+      cleanupRef.current = null;
     };
   }, []);
   return (
@@ -673,12 +677,8 @@ export default function Inspector(props: InspectorProps) {
       gl={{ antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false, toneMapping: THREE.NeutralToneMapping }}
       onPointerMissed={(e) => e.button === 0 && onSelectPart(null)}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', (e) => {
-          e.preventDefault();
-          // Unmount calls forceContextLoss, which on an already lost context only warns.
-          gl.forceContextLoss = () => undefined;
-          if (mounted.current) onError();
-        });
+        cleanupRef.current?.();
+        cleanupRef.current = bindWebglContextLoss(gl, () => mounted.current, onError);
       }}
       aria-hidden="true"
     >

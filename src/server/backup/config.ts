@@ -128,7 +128,7 @@ const firstIssue = (e: z.ZodError) => {
 class Rollback extends Error {}
 
 /** Throws a ZodError if the file itself is not a LabPal config file. */
-export function parseConfigFile(raw: unknown) {
+function parseConfigFile(raw: unknown) {
   return configFile.parse(raw);
 }
 

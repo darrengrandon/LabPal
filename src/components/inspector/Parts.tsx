@@ -25,9 +25,9 @@ const KIND_LABEL: Record<PartKind, string> = {
   external: 'External',
 };
 
-export const kindLabel = (k: PartKind) => KIND_LABEL[k];
+const kindLabel = (k: PartKind) => KIND_LABEL[k];
 
-export function matchText(r: ResolvedProfile, host: HostView) {
+function matchText(r: ResolvedProfile, host: HostView) {
   if (r.level === 'exact') return `Matched model: ${r.profile.name}`;
   if (r.level === 'series') return `Matched series: ${r.profile.name}`;
   return `Generic ${archetypeInfo(host.archetype).label.toLowerCase()} model`;
@@ -76,7 +76,7 @@ function Pinout({ pins, label }: { pins: readonly string[]; label: string }) {
 }
 
 /** One part: live readings first (tabular figures), then published specs, then a pinout. */
-export function PartDetails({ part, live }: { part: PartDef; live?: [string, string][] }) {
+function PartDetails({ part, live }: { part: PartDef; live?: [string, string][] }) {
   return (
     <section className="stack-sm" aria-labelledby={`part-h-${part.id}`}>
       <div className="stack-sm gap-0">
@@ -108,7 +108,7 @@ export function PartDetails({ part, live }: { part: PartDef; live?: [string, str
   );
 }
 
-export function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; selected: string | null; onSelect: (id: string) => void }) {
+function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; selected: string | null; onSelect: (id: string) => void }) {
   return (
     <ul className="list panel" aria-label="All parts">
       {parts.map((p) => (

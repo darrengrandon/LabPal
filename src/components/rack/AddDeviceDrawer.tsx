@@ -8,7 +8,7 @@ import { QrCode } from '../pair/QrCode';
 import { Empty, Notice, Skeleton, StatusLabel } from '../ui';
 import { IconBack, IconClose, IconCopy, IconPlus, IconRefresh } from '../icons';
 
-type PairSession = { id: string; token: string; code: string; expiresAt: number; label: string };
+type PairSession = { id: string; token: string; code: string; expiresAt: number; label: string; serverUrl?: string };
 type PairStatus = {
   id: string;
   status: 'waiting' | 'connected' | 'expired';
@@ -23,6 +23,218 @@ function PairCountdown({ expiresAt }: { expiresAt: number }) {
   const mm = Math.floor(remSec / 60);
   const ss = String(remSec % 60).padStart(2, '0');
   return <span className="xsmall muted num">{remSec > 0 ? `Expires in ${mm}:${ss}` : 'Expired'}</span>;
+}
+
+function buildMonitorPayload(d: DiscoveredDevice) {
+  const hasHttps = d.ports.includes(443);
+  const hasHttp = d.ports.includes(80);
+  const name = d.hostname || d.ip;
+  if (hasHttps || hasHttp) {
+    return {
+      name,
+      type: 'http',
+      config: {
+        url: `${hasHttps ? 'https' : 'http'}://${d.ip}`,
+        method: 'GET',
+        expectedStatus: '200-399',
+        ignoreTls: hasHttps,
+        sslExpiryDays: hasHttps ? 14 : 0,
+      },
+    };
+  }
+  return { name, type: 'ping', config: { host: d.ip } };
+}
+
+function isLocalhostOrigin(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+  } catch {
+    return false;
+  }
+}
+
+function DiscoveredList({
+  devices,
+  scanErr,
+  pairingBusy,
+  monitored,
+  monitorBusy,
+  onRescan,
+  onPair,
+  onAddMonitor,
+}: {
+  devices: DiscoveredDevice[] | null;
+  scanErr: string | null;
+  pairingBusy: string | null;
+  monitored: Record<string, boolean>;
+  monitorBusy: string | null;
+  onRescan: () => void;
+  onPair: (label: string, targetIp?: string) => void;
+  onAddMonitor: (d: DiscoveredDevice) => void;
+}) {
+  return (
+    <>
+      <div className="row-wrap">
+        <p className="small muted grow">Active devices on your local network. Computers pair once for exact hardware specs.</p>
+        <button type="button" className="btn btn-ghost" onClick={onRescan} disabled={devices === null}>
+          <IconRefresh width={16} height={16} />
+          Refresh
+        </button>
+      </div>
+      {scanErr ? <Notice tone="error">{scanErr}</Notice> : null}
+      {devices === null ? (
+        <Skeleton rows={3} />
+      ) : devices.length === 0 ? (
+        <Empty title="No new devices found">
+          Make sure the device has responded on your LAN recently, or pair any machine directly below.
+        </Empty>
+      ) : (
+        <ul className="list panel" aria-label="Discovered devices">
+          {devices.map((d) => (
+            <li key={d.ip} className="list-row" style={{ cursor: 'default' }}>
+              <div className="stack-sm gap-0 min-0 grow">
+                <span className="truncate w-medium">{d.hostname || d.ip}</span>
+                <span className="xsmall muted mono truncate">
+                  {d.ip} · {d.mac} · {d.hint}
+                </span>
+              </div>
+              {d.kind === 'computer' ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={pairingBusy !== null}
+                  onClick={() => onPair(d.hostname || d.ip, d.ip)}
+                >
+                  Add
+                </button>
+              ) : monitored[d.ip] ? (
+                <StatusLabel s="up" label="Monitor added" />
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={monitorBusy === d.ip}
+                  onClick={() => onAddMonitor(d)}
+                >
+                  Add as monitor
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div>
+        <button type="button" className="btn" disabled={pairingBusy !== null} onClick={() => onPair('')}>
+          <IconPlus width={16} height={16} />
+          Pair another machine
+        </button>
+      </div>
+    </>
+  );
+}
+
+function PairPanel({
+  pair,
+  pairStatus,
+  osTab,
+  copied,
+  onOsTab,
+  onCopy,
+  onRestart,
+  onViewHost,
+}: {
+  pair: PairSession;
+  pairStatus: PairStatus | null;
+  osTab: 'posix' | 'windows';
+  copied: string | null;
+  onOsTab: (tab: 'posix' | 'windows') => void;
+  onCopy: (text: string) => void;
+  onRestart: () => void;
+  onViewHost: (id?: string) => void;
+}) {
+  const fallbackOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://labpal.lan:3000';
+  const origin = pair.serverUrl || fallbackOrigin;
+  const joinUrl = `${origin}/join/${pair.code}`;
+  const command =
+    osTab === 'windows'
+      ? `irm '${origin}/p/${pair.code}?os=windows' | iex`
+      : `curl -sL ${origin}/p/${pair.code} | sh`;
+
+  return (
+    <div className="stack">
+      <div className="stack-sm gap-1">
+        <span className="small w-medium">{pair.label}</span>
+        <p className="small muted">Scan the QR code to link a phone or tablet with zero SSH, or run the short command on a computer.</p>
+      </div>
+
+      <section className="panel panel-body pair-qr-row" aria-label="QR pairing code">
+        <QrCode value={joinUrl} label={`QR code to link ${pair.label}`} size={132} />
+        <div className="stack-sm gap-1 min-0 grow">
+          <span className="label">Temporary code</span>
+          <span className="pair-code" aria-label="Pairing code">{formatPairCode(pair.code)}</span>
+          <PairCountdown expiresAt={pair.expiresAt} />
+          <p className="xsmall muted">Scan to link a phone or tablet, or open /join</p>
+          {isLocalhostOrigin(origin) ? (
+            <p className="xsmall muted">Opened on localhost — open LabPal via your LAN or Tailscale URL so other devices can reach it.</p>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="seg" role="group" aria-label="Target operating system">
+        <button type="button" aria-pressed={osTab === 'posix'} onClick={() => onOsTab('posix')}>
+          Linux / macOS
+        </button>
+        <button type="button" aria-pressed={osTab === 'windows'} onClick={() => onOsTab('windows')}>
+          Windows (PowerShell)
+        </button>
+      </div>
+
+      <pre className="log-view" style={{ height: 'auto', border: 'var(--hair)', borderRadius: 'var(--r-1)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }} tabIndex={0} aria-label="Pairing command">
+        {command}
+      </pre>
+
+      <div className="row-wrap">
+        <button type="button" className="btn btn-primary" onClick={() => onCopy(command)}>
+          <IconCopy width={16} height={16} />
+          Copy command
+        </button>
+        {copied ? <span className="small" role="status">{copied}</span> : null}
+      </div>
+
+      <section className="panel panel-body stack-sm" aria-label="Pairing status" aria-live="polite">
+        {pairStatus?.status === 'connected' ? (
+          <>
+            <StatusLabel s="up" label="Connected · Exact hardware loaded" />
+            {pairStatus.host ? (
+              <p className="small muted">
+                <strong className="mono">{pairStatus.host.name}</strong> · {pairStatus.host.model || 'Unknown model'} · {archetypeInfo(pairStatus.host.archetype).label}
+              </p>
+            ) : null}
+            <div>
+              <button type="button" className="btn" onClick={() => onViewHost(pairStatus.host?.id ?? pairStatus.hostId ?? undefined)}>
+                View in rack
+              </button>
+            </div>
+          </>
+        ) : pairStatus?.status === 'expired' ? (
+          <>
+            <StatusLabel s="degraded" label="Token expired" />
+            <div>
+              <button type="button" className="btn" onClick={onRestart}>
+                New pairing link
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <StatusLabel s="pending" label="Waiting for device…" />
+            <p className="xsmall muted">Expires in 10 min · single-use token</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
 }
 
 type Props = {
@@ -102,7 +314,7 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
     setPairErr(null);
     setPairingBusy(targetIp || label || 'manual');
     try {
-      const created = await apiFetch<{ id: string; token: string; code: string; expiresAt: number }>('/api/pair', {
+      const created = await apiFetch<{ id: string; token: string; code: string; expiresAt: number; serverUrl?: string }>('/api/pair', {
         method: 'POST',
         json: { label, targetIp },
       });
@@ -120,28 +332,7 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
     setScanErr(null);
     setMonitorBusy(d.ip);
     try {
-      const hasHttps = d.ports.includes(443);
-      const hasHttp = d.ports.includes(80);
-      const name = d.hostname || d.ip;
-      const payload =
-        hasHttps || hasHttp
-          ? {
-              name,
-              type: 'http',
-              config: {
-                url: `${hasHttps ? 'https' : 'http'}://${d.ip}`,
-                method: 'GET',
-                expectedStatus: '200-399',
-                ignoreTls: hasHttps,
-                sslExpiryDays: hasHttps ? 14 : 0,
-              },
-            }
-          : {
-              name,
-              type: 'ping',
-              config: { host: d.ip },
-            };
-      await apiFetch('/api/monitors', { method: 'POST', json: payload });
+      await apiFetch('/api/monitors', { method: 'POST', json: buildMonitorPayload(d) });
       setMonitored((prev) => ({ ...prev, [d.ip]: true }));
     } catch (e) {
       setScanErr((e as Error).message);
@@ -149,14 +340,6 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
       setMonitorBusy(null);
     }
   }
-
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://labpal.lan:3000';
-  const joinUrl = pair ? `${origin}/join/${pair.code}` : '';
-  const command = pair
-    ? osTab === 'windows'
-      ? `irm '${origin}/p/${pair.code}?os=windows' | iex`
-      : `curl -sL ${origin}/p/${pair.code} | sh`
-    : '';
 
   return (
     <>
@@ -197,134 +380,28 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
             <>
               {pairErr ? <Notice tone="error">{pairErr}</Notice> : null}
               {!pair ? (
-            <>
-              <div className="row-wrap">
-                <p className="small muted grow">Active devices on your local network. Computers pair once for exact hardware specs.</p>
-                <button type="button" className="btn btn-ghost" onClick={rescan} disabled={devices === null}>
-                  <IconRefresh width={16} height={16} />
-                  Refresh
-                </button>
-              </div>
-              {scanErr ? <Notice tone="error">{scanErr}</Notice> : null}
-              {devices === null ? (
-                <Skeleton rows={3} />
-              ) : devices.length === 0 ? (
-                <Empty title="No new devices found">
-                  Make sure the device has responded on your LAN recently, or pair any machine directly below.
-                </Empty>
+                <DiscoveredList
+                  devices={devices}
+                  scanErr={scanErr}
+                  pairingBusy={pairingBusy}
+                  monitored={monitored}
+                  monitorBusy={monitorBusy}
+                  onRescan={rescan}
+                  onPair={(label, ip) => void startPair(label, ip)}
+                  onAddMonitor={(d) => void addMonitor(d)}
+                />
               ) : (
-                <ul className="list panel" aria-label="Discovered devices">
-                  {devices.map((d) => (
-                    <li key={d.ip} className="list-row" style={{ cursor: 'default' }}>
-                      <div className="stack-sm gap-0 min-0 grow">
-                        <span className="truncate w-medium">{d.hostname || d.ip}</span>
-                        <span className="xsmall muted mono truncate">
-                          {d.ip} · {d.mac} · {d.hint}
-                        </span>
-                      </div>
-                      {d.kind === 'computer' ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={pairingBusy !== null}
-                          onClick={() => void startPair(d.hostname || d.ip, d.ip)}
-                        >
-                          Add
-                        </button>
-                      ) : monitored[d.ip] ? (
-                        <StatusLabel s="up" label="Monitor added" />
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={monitorBusy === d.ip}
-                          onClick={() => void addMonitor(d)}
-                        >
-                          Add as monitor
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <PairPanel
+                  pair={pair}
+                  pairStatus={pairStatus}
+                  osTab={osTab}
+                  copied={copied}
+                  onOsTab={setOsTab}
+                  onCopy={(cmd) => void copy(cmd, 'Command')}
+                  onRestart={() => void startPair(pair.label)}
+                  onViewHost={(id) => onAdded?.(id)}
+                />
               )}
-              <div>
-                <button type="button" className="btn" disabled={pairingBusy !== null} onClick={() => void startPair('')}>
-                  <IconPlus width={16} height={16} />
-                  Pair another machine
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="stack">
-              <div className="stack-sm gap-1">
-                <span className="small w-medium">{pair.label}</span>
-                <p className="small muted">Scan the QR code to link a phone or tablet with zero SSH, or run the short command on a computer.</p>
-              </div>
-
-              <section className="panel panel-body pair-qr-row" aria-label="QR pairing code">
-                <QrCode value={joinUrl} label={`QR code to link ${pair.label}`} size={132} />
-                <div className="stack-sm gap-1 min-0 grow">
-                  <span className="label">Temporary code</span>
-                  <span className="pair-code" aria-label="Pairing code">{formatPairCode(pair.code)}</span>
-                  <PairCountdown expiresAt={pair.expiresAt} />
-                  <p className="xsmall muted">Scan to link a phone or tablet, or open /join</p>
-                </div>
-              </section>
-
-              <div className="seg" role="group" aria-label="Target operating system">
-                <button type="button" aria-pressed={osTab === 'posix'} onClick={() => setOsTab('posix')}>
-                  Linux / macOS
-                </button>
-                <button type="button" aria-pressed={osTab === 'windows'} onClick={() => setOsTab('windows')}>
-                  Windows (PowerShell)
-                </button>
-              </div>
-
-              <pre className="log-view" style={{ height: 'auto', border: 'var(--hair)', borderRadius: 'var(--r-1)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }} tabIndex={0} aria-label="Pairing command">
-                {command}
-              </pre>
-
-              <div className="row-wrap">
-                <button type="button" className="btn btn-primary" onClick={() => void copy(command, 'Command')}>
-                  <IconCopy width={16} height={16} />
-                  Copy command
-                </button>
-                {copied ? <span className="small" role="status">{copied}</span> : null}
-              </div>
-
-              <section className="panel panel-body stack-sm" aria-label="Pairing status" aria-live="polite">
-                {pairStatus?.status === 'connected' ? (
-                  <>
-                    <StatusLabel s="up" label="Connected · Exact hardware loaded" />
-                    {pairStatus.host ? (
-                      <p className="small muted">
-                        <strong className="mono">{pairStatus.host.name}</strong> · {pairStatus.host.model || 'Unknown model'} · {archetypeInfo(pairStatus.host.archetype).label}
-                      </p>
-                    ) : null}
-                    <div>
-                      <button type="button" className="btn" onClick={() => onAdded?.(pairStatus.host?.id ?? pairStatus.hostId ?? undefined)}>
-                        View in rack
-                      </button>
-                    </div>
-                  </>
-                ) : pairStatus?.status === 'expired' ? (
-                  <>
-                    <StatusLabel s="degraded" label="Token expired" />
-                    <div>
-                      <button type="button" className="btn" onClick={() => void startPair(pair.label)}>
-                        New pairing link
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <StatusLabel s="pending" label="Waiting for device…" />
-                    <p className="xsmall muted">Expires in 10 min · single-use token</p>
-                  </>
-                )}
-              </section>
-            </div>
-          )}
             </>
           ) : null}
         </div>
