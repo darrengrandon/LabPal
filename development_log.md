@@ -1584,3 +1584,71 @@ build, Playwright with axe) before its commit.
   - The Pi 5's wireless can, RAM lettering and silkscreen placement follow the drawing's
     outlines and the free board area. The drawing does not show the silkscreen, so its
     position is approximate.
+
+## M50 — Tasks 76–78: external peripherals, the dock, studio grounding
+
+- Collector. `src/server/hosts/peripherals.ts` calls systeminformation's `usb()`,
+  `serialPorts()`, `bluetoothDevices()` and `thunderbolt()`. Each one is looked up by name,
+  so a function missing from the installed version (or a test mock) contributes nothing. Each
+  call is also bounded at 5 s. Linux sysfs (`/sys/bus/usb/devices/<bus>-<port>`) adds the
+  negotiated speed and the port's `removable` flag; systeminformation reads neither. The join
+  is by bus and device number, and either side works alone. Peripherals are read after storage,
+  so an external drive is joined to its block device (by serial, else the only pair left) and
+  its mount point.
+- Classification (pure, `src/lib/hardware/peripherals.ts`):
+  - known vendor:product ids: Coral, NCS2, ConBee II, Sigma UZB, RTL-SDR, HackRF, Airspy,
+    JMS583 / RTL9210 / ASM2362 NVMe bridges, Nitrokey, Titan, Solo;
+  - whole vendors: Yubico keys; APC, CyberPower, Eaton and Tripp Lite UPSes;
+  - product-name rules for Zigbee / Z-Wave / SDR / UPS sticks on generic serial bridges;
+  - USB mass storage, split into NVMe enclosure, flash stick or portable drive.
+
+  Root hubs, hubs and anything on a port sysfs marks `fixed` (a laptop's camera, a fingerprint
+  reader, the onboard Bluetooth radio) are never listed. An unknown device whose port placement
+  is unknown is left out rather than guessed. Serial numbers are used only for the drive join
+  and never reported.
+- Telemetry: `hw.peripherals` (optional, zod-validated, at most 32 entries; ids restricted to
+  a safe character set). Older agents simply do not send it.
+- Demo hosts:
+  - the Coral USB Accelerator moved from forge to tiny-01, joined by a Sonoff Zigbee 3.0 Dongle
+    Plus on `/dev/ttyUSB0`;
+  - forge has an RTL9210 NVMe enclosure (Samsung 990 PRO 1 TB, `sdb`, `/mnt/scratch`);
+  - atlas has an APC Smart-UPS 1500 data cable;
+  - the other hosts report none and show none.
+- Dock (`src/lib/hardware/dock.ts`):
+  - every peripheral is drawn at its common product's size: a finned accelerator stick, radio
+    sticks (the Zigbee one with its upright antenna), an aluminium SDR, a desk UPS, a key fob,
+    a Thunderbolt dock, an eGPU box, an NVMe enclosure / portable drive / flash stick, a serial
+    adapter;
+  - they stand on a matte shelf (`--scene-hw-dock`) on the side of the case that appears to the
+    right of the default camera. The first review put forge's shelf in front of its open side;
+    it now stands behind the tower;
+  - each device has a hairline link (30 %, 80 % when selected) from the case side to its
+    connector;
+  - an external drive is drawn as its `drive:` part, so clicking it opens the Storage panel,
+    which gains a Connection section (enclosure id, bus and speed, port). Every other peripheral
+    is an `ext:` part of the new kind External, with a spec card: type, vendor, vendor / product
+    ID, bus and speed, port, and its tty or mount point;
+  - a USB accelerator the card classifier also names is listed once.
+- Grounding:
+  - the Inspector's key light casts a soft shadow: filtered PCF (`shadows="percentage"`;
+    `PCFSoftShadowMap` is deprecated in three r182 and would warn), radius 5, intensity 0.55,
+    camera fitted to the model, onto a ShadowMaterial floor;
+  - each footprint (the case and the shelf) gets a contact shadow from a greyscale `DataTexture`
+    falloff; there are no colour strings, and the tint is the `--scene-shadow` token;
+  - the frosted X-Ray shell casts nothing. No glow, no post-processing.
+- Studio: a "Studio" toggle beside X-Ray / Exploded / Thermal switches the canvas to a neutral
+  dark backdrop (`--scene-studio-bg` / `-floor`, the same in both themes) and deepens the floor
+  shadow. It is kept in localStorage through `useSyncExternalStore`, as the 3D / 2D mode is.
+- Spec change to an existing test: `tests/drives.test.ts` expected every demo drive in a bay.
+  The new USB drive stands on the dock by design (`FITS.usb` is empty), so the test now counts
+  internal drives and asserts that the external one is not fitted inside the case.
+- Tests:
+  - `tests/peripherals.test.ts`, 37 tests: classification, merging, drive join, presentation,
+    dock placement on every side, geometry above the floor, caching, and the collector against a
+    sysfs fixture with a systeminformation mock lacking three functions. It caught two geometry
+    bugs before the first screenshot (USB plugs overhanging the shelf, the key fob dipping below
+    the floor).
+  - e2e: peripherals in the parts list with spec cards (axe, no overflow); the external drive's
+    Connection section; nothing on the Pi; the Studio toggle persisting.
+- Verification: `./check.sh` passes. Lint, typecheck, Vitest 58 files / 901 tests, build,
+  Playwright 202 passed / 30 skipped. Standalone 63 MB.

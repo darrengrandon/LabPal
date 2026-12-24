@@ -31,6 +31,7 @@ export const MAT_TOKENS = {
   copper: 'scene-hw-copper',
   steel: 'scene-hw-steel',
   anodized: 'scene-hw-anodized',
+  dock: 'scene-hw-dock',
 } as const;
 export type Mat = keyof typeof MAT_TOKENS;
 

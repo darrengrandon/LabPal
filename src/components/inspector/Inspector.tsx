@@ -15,6 +15,7 @@ import { shifted } from '@/lib/hardware/views';
 import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
 import { matToken, type SceneColors } from '../rack/colors';
 import type { LedState } from '@/lib/hardware/live';
+import type { DockLink } from '@/lib/hardware/dock';
 
 const tmpObj = new THREE.Object3D();
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -106,12 +107,12 @@ function ShapeInstances({ shapes, color, mat, partId, tint, frosted, onPick, onH
     return (
       <>
         {(shapes as BoxShape[]).map((s, i) => (
-          <mesh key={i} geometry={bevelGeometry(s)} material={material} position={s.p} rotation={[0, s.ry ?? 0, 0]} renderOrder={frosted ? 2 : 0} {...handlers} />
+          <mesh key={i} geometry={bevelGeometry(s)} material={material} position={s.p} rotation={[0, s.ry ?? 0, 0]} renderOrder={frosted ? 2 : 0} castShadow={!frosted} receiveShadow={!frosted} {...handlers} />
         ))}
       </>
     );
   return (
-    <instancedMesh ref={ref} args={[undefined, material, shapes.length]} renderOrder={frosted ? 2 : 0} {...handlers}>
+    <instancedMesh ref={ref} args={[undefined, material, shapes.length]} renderOrder={frosted ? 2 : 0} castShadow={!frosted} receiveShadow={!frosted} {...handlers}>
       {cyl ? <cylinderGeometry args={[1, 1, 1, 28]} /> : <boxGeometry args={[1, 1, 1]} />}
     </instancedMesh>
   );
@@ -143,10 +144,12 @@ function ShellEdges({ shapes, color }: { shapes: Shape[]; color: string }) {
 
 /**
  * Studio rig: soft neutral key from the front right above, a cool rim from behind, a dim fill
- * and a hemisphere, with the room environment (PMREM) for reflections on metal. No shadows, no
- * glow: highlights come from roughness and the environment.
+ * and a hemisphere, with the room environment (PMREM) for reflections on metal. The key casts a
+ * soft, low-contrast shadow (filtered PCF, fitted to the model) so parts sit on the board and the
+ * model sits on the floor. No glow, no post-processing.
  */
-function StudioLights({ bounds, colors }: { bounds: Bounds; colors: SceneColors }) {
+function StudioLights({ bounds, colors, studio }: { bounds: Bounds; colors: SceneColors; studio: boolean }) {
+  const keyRef = useRef<THREE.DirectionalLight>(null);
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
   const invalidate = useThree((s) => s.invalidate);
@@ -171,14 +174,133 @@ function StudioLights({ bounds, colors }: { bounds: Bounds; colors: SceneColors 
     };
   }, [gl, get, invalidate]);
   const size = Math.max(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]);
-  const c = bounds.min.map((v, i) => (v + bounds.max[i]!) / 2) as V3;
+  const c = useMemo(() => bounds.min.map((v, i) => (v + bounds.max[i]!) / 2) as V3, [bounds]);
   const at = (dx: number, dy: number, dz: number): V3 => [c[0] + dx * size, c[1] + dy * size, c[2] + dz * size];
+  useLayoutEffect(() => {
+    const key = keyRef.current;
+    if (!key) return;
+    key.target.position.set(...c);
+    key.target.updateMatrixWorld();
+    const cam = key.shadow.camera;
+    const half = size * 0.85;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
+    cam.near = size * 0.2;
+    cam.far = size * 5;
+    cam.updateProjectionMatrix();
+    key.shadow.radius = 5;
+    key.shadow.blurSamples = 12;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = size * 0.0012;
+    key.shadow.intensity = 0.55;
+    key.shadow.needsUpdate = true;
+    invalidate();
+  }, [c, size, invalidate]);
   return (
     <>
-      <hemisphereLight args={[colors['scene-light-sky'], colors['scene-floor'], 0.45]} />
-      <directionalLight position={at(1.1, 1.8, 1.4)} color={colors['scene-light-key']} intensity={1.15} />
+      <hemisphereLight args={[colors['scene-light-sky'], colors[studio ? 'scene-studio-floor' : 'scene-floor'], 0.45]} />
+      <directionalLight ref={keyRef} position={at(1.1, 1.8, 1.4)} color={colors['scene-light-key']} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} />
       <directionalLight position={at(-1.6, 1.2, -1.4)} color={colors['scene-light-rim']} intensity={0.7} />
       <directionalLight position={at(-1.4, 0.4, 1.2)} color={colors['scene-light-key']} intensity={0.3} />
+    </>
+  );
+}
+
+/**
+ * Soft contact shadow for one footprint: alpha falls off smoothly from the footprint's edge, so
+ * the object reads as resting on the floor. Greyscale data, no image, no colour string.
+ */
+const blobTextures = new Map<string, THREE.DataTexture>();
+function blobTexture(fx: number, fz: number) {
+  const key = `${Math.round((fx / Math.max(1e-6, fz)) * 20)}`;
+  let t = blobTextures.get(key);
+  if (t) return t;
+  const n = 128;
+  const aspect = fx / Math.max(1e-6, fz);
+  const data = new Uint8Array(n * n * 4);
+  // The plane is the footprint plus a margin of 18 % of the shorter side on every edge.
+  const margin = 0.18;
+  const hx = 0.5 / (1 + (2 * margin) / Math.min(1, aspect));
+  const hz = 0.5 / (1 + (2 * margin) / Math.min(1, 1 / aspect));
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n - 0.5;
+      const v = (j + 0.5) / n - 0.5;
+      const dx = Math.max(0, Math.abs(u) - hx) / (0.5 - hx);
+      const dz = Math.max(0, Math.abs(v) - hz) / (0.5 - hz);
+      const d = Math.min(1, Math.hypot(dx, dz));
+      const a = Math.round(255 * (1 - d) ** 2.2);
+      data.set([a, a, a, 255], (j * n + i) * 4);
+    }
+  t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  blobTextures.set(key, t);
+  return t;
+}
+
+/** Floor: a shadow catcher for the key light, and a soft contact shadow under each footprint. */
+function Ground({ footprints, colors, studio }: { footprints: Bounds[]; colors: SceneColors; studio: boolean }) {
+  const all = useMemo(() => {
+    const min = [0, 1, 2].map((k) => Math.min(...footprints.map((b) => b.min[k]!))) as V3;
+    const max = [0, 1, 2].map((k) => Math.max(...footprints.map((b) => b.max[k]!))) as V3;
+    return { min, max };
+  }, [footprints]);
+  const R = Math.max(all.max[0] - all.min[0], all.max[1] - all.min[1], all.max[2] - all.min[2]);
+  const y = all.min[1];
+  const cx = (all.min[0] + all.max[0]) / 2;
+  const cz = (all.min[2] + all.max[2]) / 2;
+  return (
+    <group raycast={() => null}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, y - R * 0.0006, cz]} receiveShadow raycast={() => null} renderOrder={-1}>
+        <planeGeometry args={[R * 5, R * 5]} />
+        <shadowMaterial color={colors['scene-shadow']} transparent opacity={studio ? 0.42 : 0.26} depthWrite={false} />
+      </mesh>
+      {footprints.map((b, i) => {
+        const fx = Math.max(1, b.max[0] - b.min[0]);
+        const fz = Math.max(1, b.max[2] - b.min[2]);
+        const m = Math.min(fx, fz) * 0.18;
+        return (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[(b.min[0] + b.max[0]) / 2, y - R * 0.0003, (b.min[2] + b.max[2]) / 2]} raycast={() => null} renderOrder={-1}>
+            <planeGeometry args={[fx + 2 * m, fz + 2 * m]} />
+            <meshBasicMaterial color={colors['scene-shadow']} alphaMap={blobTexture(fx, fz)} transparent opacity={studio ? 0.6 : 0.42} depthWrite={false} toneMapped={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Hairline links from the case to each docked peripheral; the selected one reads stronger. */
+function DockLinks({ links, color, selected }: { links: DockLink[]; color: string; selected: string | null }) {
+  const geos = useMemo(() => {
+    const make = (list: DockLink[]) => {
+      const pts: number[] = [];
+      for (const l of list) for (let i = 0; i + 1 < l.points.length; i++) pts.push(...l.points[i]!, ...l.points[i + 1]!);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      return g;
+    };
+    return { rest: make(links.filter((l) => l.part !== selected)), sel: make(links.filter((l) => l.part === selected)) };
+  }, [links, selected]);
+  useEffect(
+    () => () => {
+      geos.rest.dispose();
+      geos.sel.dispose();
+    },
+    [geos],
+  );
+  return (
+    <>
+      <lineSegments geometry={geos.rest} raycast={() => null}>
+        <lineBasicMaterial color={color} transparent opacity={0.3} depthWrite={false} />
+      </lineSegments>
+      <lineSegments geometry={geos.sel} raycast={() => null}>
+        <lineBasicMaterial color={color} transparent opacity={0.8} depthWrite={false} />
+      </lineSegments>
     </>
   );
 }
@@ -429,6 +551,10 @@ export type InspectorProps = {
   offsets?: Record<string, V3>;
   /** X-Ray view: the closed case as a frosted shell (models with a `shell`). */
   xray?: boolean;
+  /** Docked peripherals: link lines, and the case and shelf footprints for contact shadows. */
+  dock?: { links: DockLink[]; footprints: Bounds[] };
+  /** Neutral dark studio backdrop instead of the theme's scene background. */
+  studio?: boolean;
   /** A drop-in GLB replica that replaces the procedural meshes (see `replicas.ts`). */
   replica?: Replica;
   ledState?: (part: string, role: string, i: number) => LedState;
@@ -437,7 +563,8 @@ export type InspectorProps = {
   onError: () => void;
 };
 
-function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, replica, ledState, fitToken, reduced }: InspectorProps) {
+function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, dock, studio = false, replica, ledState, fitToken, reduced }: InspectorProps) {
+  const bg = colors[studio ? 'scene-studio-bg' : 'scene-bg'];
   const groups = useMemo(() => groupShapes(model, xray), [model, xray]);
   const caseShapes = useMemo(() => (xray ? [...model.parts.flatMap((p) => p.shapes.filter((s) => isCase(p.id, s))), ...(model.shell ?? [])] : []), [model, xray]);
   const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text').map((s) => ({ s, partId: p.id }))), [model]);
@@ -450,6 +577,7 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
     return [...m];
   }, [groups, texts]);
   const bounds = useMemo(() => modelBounds(model), [model]);
+  const footprints = useMemo(() => dock?.footprints.length ? dock.footprints : [bounds], [dock, bounds]);
   const pBounds = useMemo(() => partBounds(model), [model]);
   const setHover = useCallback(
     (id: string | null) => {
@@ -479,7 +607,7 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
   const tintFor = (id: string | null): Tint | undefined => {
     const h = id ? heat?.[id] : undefined;
     if (h) return { color: colors['scene-heat'], amount: h };
-    return mute ? { color: colors['scene-bg'], amount: 0.6 } : undefined;
+    return mute ? { color: bg, amount: 0.6 } : undefined;
   };
   const procedural = (
     <>
@@ -497,8 +625,9 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
   );
   return (
     <>
-      <color attach="background" args={[colors['scene-bg']]} />
-      <StudioLights bounds={bounds} colors={colors} />
+      <color attach="background" args={[bg]} />
+      <StudioLights bounds={bounds} colors={colors} studio={studio} />
+      <Ground footprints={footprints} colors={colors} studio={studio} />
       {replica ? (
         <Suspense fallback={procedural}>
           <ReplicaModel replica={replica} partIds={partIds} onPick={pick} onHover={setHover} fallback={procedural} />
@@ -506,6 +635,7 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
       ) : (
         procedural
       )}
+      {dock?.links.length ? <DockLinks links={dock.links} color={colors['scene-select']} selected={selectedPart} /> : null}
       {caseShapes.length ? <ShellEdges shapes={caseShapes} color={colors['scene-select']} /> : null}
       <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} offsets={offsets} />
       {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}
@@ -533,6 +663,8 @@ export default function Inspector(props: InspectorProps) {
     <Canvas
       frameloop="demand"
       dpr={[1, 2]}
+      // Filtered PCF (PCFSoftShadowMap is deprecated in three r182); softness from shadow.radius.
+      shadows="percentage"
       camera={{ fov: 30, near: Math.max(0.1, radius / 200), far: radius * 60, position: [radius * 3, radius * 3, radius * 6] }}
       // PBR Neutral tone mapping: base colours stay as the tokens give them; bright metal rolls
       // off instead of clipping to white under the key light.

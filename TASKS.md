@@ -197,3 +197,23 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       (RP-008347-DS), RTX 4070 SUPER Founders Edition from published specs and reviews; a lazy
       Draco GLB loader for future licensed replicas in `public/models/`. Screenshot review loop.
 - [x] 75. Final: screenshots at 1280x800, 1920x1080, 390x844; full check; log and summary.
+
+## Phase 7 — Peripherals, rendering fidelity and visual critique (v1.5.x)
+Commit after each passing milestone. No new dependencies; tokens test green; lean standalone build.
+- [x] 76. External peripherals: `src/lib/hardware/peripherals.ts` (pure classification of
+      systeminformation `usb()` / `serialPorts()` / `bluetoothDevices()` / `thunderbolt()` plus
+      sysfs speed and fixed / removable port) and `src/server/hosts/peripherals.ts` (every source
+      optional and bounded); external drives joined to their block device and mount; demo devices
+      (Coral USB + Zigbee on tiny-01, NVMe enclosure on forge, UPS on atlas); only reported
+      devices. `tests/peripherals.test.ts`.
+- [x] 77. 3D peripheral dock beside the chassis (`src/lib/hardware/dock.ts`) with hairline links;
+      click or Parts list opens the spec card (name, vendor / product ID, bus and speed, tty or
+      mount); external drives open their Storage panel with a Connection section.
+- [x] 78. Studio grounding: soft key-light shadows (filtered PCF) and per-footprint contact
+      shadows; neutral dark Studio backdrop toggle (kept per browser).
+- [ ] 79. Material and silhouette refinements (pi-witness, forge RTX 4070 SUPER FE, atlas,
+      tiny-01, vault); brand-safe silkscreen check; README nominative-use line.
+- [ ] 80. Fix the "inspect a tower" Parts list locator race.
+- [ ] 81. Refresh `docs/screenshots/`; full visual critique at 1280x800, 1920x1080, 390x844 in
+      dark and light; fixes re-screenshotted.
+- [ ] 82. Final: full check, lean build, Phase 7 summary with commit hashes.

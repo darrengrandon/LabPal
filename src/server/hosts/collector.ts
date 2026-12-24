@@ -8,6 +8,7 @@ import { detectArchetype, hostIdFrom, systemModel } from './archetype';
 import { readHwmon } from './hwmon';
 import { readPci, readUsb } from './pci';
 import { readStorage } from './storage';
+import { readPeripherals } from './peripherals';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
 type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic' | 'gpus' | 'pci'>;
@@ -103,6 +104,9 @@ export async function collectTelemetry(): Promise<Telemetry> {
     // The first storage read waits for smartctl on every drive; later ones are cached.
     bounded(readStorage(), STORAGE_MS, undefined),
   ]);
+  // Peripherals after storage, so an external drive is joined to its mount point.
+  const peripherals = hw ? await bounded(readPeripherals(storage?.drives), SOURCE_MS, []) : [];
+  if (hw && peripherals.length) hw.peripherals = peripherals;
   const n = net[0];
   const seen = new Set<string>();
   const disks = fs

@@ -50,6 +50,7 @@ export const FINISH: Record<Mat, Finish> = {
   copper: F(1, 0.3, 1.0, 'brushed', 16, 0.03),
   steel: F(1, 0.4, 0.5, 'grain', 8, 0.01),
   anodized: F(0.7, 0.42, 0.7, 'bead', 24, 0.05),
+  dock: F(0, 0.88, 0.2, 'grain', 14, 0.02),
 };
 
 const SIZE = 256;

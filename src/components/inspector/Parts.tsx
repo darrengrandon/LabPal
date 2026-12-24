@@ -8,6 +8,7 @@ import { isDrivePart } from '@/lib/hardware/drives';
 import { IconBack, IconClose, IconDownload } from '../icons';
 import { specFileName, specJson, specMarkdown } from '@/lib/hardware/specsheet';
 import { DrivePanel } from './DrivePanel';
+import { connectionRows, type Peripheral } from '@/lib/hardware/peripherals';
 
 const KIND_LABEL: Record<PartKind, string> = {
   cpu: 'Processor',
@@ -20,6 +21,7 @@ const KIND_LABEL: Record<PartKind, string> = {
   gpu: 'Graphics',
   management: 'Management',
   mechanical: 'Mechanical',
+  external: 'External',
 };
 
 export const kindLabel = (k: PartKind) => KIND_LABEL[k];
@@ -124,9 +126,10 @@ export function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; sel
 }
 
 /** Drawer shown while inspecting: what was matched, the selected part, then every part. */
-export function PartsDrawer({ host, resolved, parts, storage, open, state, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport; open: boolean; state: 'auto' | 'open' | 'closed'; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
+export function PartsDrawer({ host, resolved, parts, storage, peripherals, open, state, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport; peripherals?: Peripheral[] | undefined; open: boolean; state: 'auto' | 'open' | 'closed'; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
   const part = parts.find((p) => p.id === selected) ?? null;
   const drive = part && isDrivePart(part.id) ? storage?.drives.find((d) => `drive:${d.name}` === part.id) : undefined;
+  const enclosure = drive ? peripherals?.find((p) => p.drive === drive.name) : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) scrollRef.current?.scrollTo({ top: 0 });
@@ -150,7 +153,7 @@ export function PartsDrawer({ host, resolved, parts, storage, open, state, selec
         </button>
       </div>
       <div ref={scrollRef} className="drawer-scroll" tabIndex={0} aria-label="Parts and details">
-        {drive && storage ? <DrivePanel key={drive.name} drive={drive} storage={storage} /> : part ? <PartDetails part={part} live={live?.(part)} /> : <p className="small muted">Select a part in the model or in the list.</p>}
+        {drive && storage ? <DrivePanel key={drive.name} drive={drive} storage={storage} connection={enclosure ? connectionRows(enclosure) : undefined} /> : part ? <PartDetails part={part} live={live?.(part)} /> : <p className="small muted">Select a part in the model or in the list.</p>}
         <PartsList parts={parts} selected={selected} onSelect={onSelect} />
         <SpecExport host={host} resolved={resolved} parts={parts} storage={storage} />
       </div>

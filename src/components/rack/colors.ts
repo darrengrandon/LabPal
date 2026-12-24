@@ -5,7 +5,7 @@ import { MAT_TOKENS, type Mat } from '@/lib/hardware/shapes';
 export const matToken = (m: Mat) => MAT_TOKENS[m];
 const HW_KEYS = Object.values(MAT_TOKENS);
 
-const KEYS = ['scene-bg', 'scene-floor', 'scene-grid', 'scene-chassis', 'scene-chassis-light', 'scene-bezel', 'scene-slot', 'scene-rail', 'scene-select', 'scene-heat', 'scene-led-off', 'scene-light-key', 'scene-light-rim', 'scene-light-sky', 'up', 'degraded', 'down', 'maint', ...HW_KEYS] as const;
+const KEYS = ['scene-bg', 'scene-floor', 'scene-grid', 'scene-chassis', 'scene-chassis-light', 'scene-bezel', 'scene-slot', 'scene-rail', 'scene-select', 'scene-heat', 'scene-led-off', 'scene-light-key', 'scene-light-rim', 'scene-light-sky', 'scene-studio-bg', 'scene-studio-floor', 'scene-shadow', 'up', 'degraded', 'down', 'maint', ...HW_KEYS] as const;
 export type SceneColors = Record<(typeof KEYS)[number], string>;
 
 /**

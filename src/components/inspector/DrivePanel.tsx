@@ -101,7 +101,8 @@ function Breakdown({ scan }: { scan: MountScan }) {
 }
 
 /** Storage panel for one physical drive: identity, health, usage, partitions, what fills it. */
-export function DrivePanel({ drive: d, storage }: { drive: StorageDrive; storage: StorageReport }) {
+/** `connection`: how an external drive is attached (enclosure ids, bus and speed, port). */
+export function DrivePanel({ drive: d, storage, connection }: { drive: StorageDrive; storage: StorageReport; connection?: [string, string][] | undefined }) {
   const [reveal, setReveal] = useState(false);
   const { mounts, arrays } = driveMounts(d, storage);
   const scans = (storage.scans ?? []).filter((s) => mounts.some((m) => m.mount === s.mount));
@@ -123,6 +124,12 @@ export function DrivePanel({ drive: d, storage }: { drive: StorageDrive; storage
         </h3>
       </div>
       <Rows rows={ident} />
+      {connection?.length ? (
+        <section className="stack-sm gap-1" aria-label="Connection">
+          <span className="label">Connection</span>
+          <Rows rows={connection} />
+        </section>
+      ) : null}
       <div className="row small wrap">
         <span className="muted">Serial</span>
         <span className="mono num" aria-live="polite">

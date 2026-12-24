@@ -22,6 +22,7 @@ const KIND_MAT: Record<PartKind, Mat> = {
   gpu: 'chassis',
   management: 'package',
   mechanical: 'metalDark',
+  external: 'plasticLight',
 };
 
 export function genericAssembly(parts: PartDef[]): AssemblyModel {

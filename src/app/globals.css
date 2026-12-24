@@ -65,6 +65,12 @@
   --scene-hw-copper: #a0694a;
   --scene-hw-steel: #a7aca9;
   --scene-hw-anodized: #222425;
+  /* External-peripheral dock: a matte shelf beside the chassis. */
+  --scene-hw-dock: #3a3e3c;
+  /* Inspector studio backdrop (same in both themes) and the soft contact shadow under models. */
+  --scene-studio-bg: #1c1f1e;
+  --scene-studio-floor: #232726;
+  --scene-shadow: #050606;
   /* Inspector studio lights: neutral key, cool rim, sky of the hemisphere fill. */
   --scene-light-key: #fff8f0;
   --scene-light-rim: #d6e2ff;

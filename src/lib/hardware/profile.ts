@@ -7,7 +7,7 @@ import type { Mat } from './shapes';
  * geometry, carries a layout the procedural assembly for its class reads.
  */
 
-export type PartKind = 'cpu' | 'ram' | 'storage' | 'nic' | 'power' | 'cooling' | 'expansion' | 'gpu' | 'management' | 'mechanical';
+export type PartKind = 'cpu' | 'ram' | 'storage' | 'nic' | 'power' | 'cooling' | 'expansion' | 'gpu' | 'management' | 'mechanical' | 'external';
 
 export type PartDef = {
   /** Stable id used for picking, the parts list and deep links, e.g. "soc". */

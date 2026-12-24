@@ -85,7 +85,10 @@ describe('fitDrives', () => {
       if (!storage) continue;
       const { profile: p } = resolveProfile({ model: h.model, archetype: h.archetype });
       const fitted = fittedAssembly(p.id, buildAssembly(p), storage)!;
-      expect(fitted.placed.size, h.id).toBe(storage.drives.length);
+      // External (USB) drives stand on the peripheral dock beside the case, never in a bay.
+      const internal = storage.drives.filter((d) => d.kind !== 'usb');
+      expect(fitted.placed.size, h.id).toBe(internal.length);
+      for (const d of storage.drives.filter((x) => x.kind === 'usb')) expect(fitted.placed.has(d.name), `${h.id} ${d.name}`).toBe(false);
       const ids = [...new Set(fitted.model.parts.map((x) => x.id).filter((x): x is string => !!x))];
       for (const d of ids.filter((x) => x.startsWith('drive:')))
         for (const other of ids.filter((x) => x !== d)) expect(overlaps(fitted.model, d, other), `${h.id} ${d} × ${other}`).toBeLessThanOrEqual(2);

@@ -22,6 +22,8 @@ import { PowerPanel } from '../power/PowerPanel';
 import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 import { pct } from '@/lib/format';
 import { replicaFor } from '@/lib/hardware/replicas';
+import { dockedAssembly } from '@/lib/hardware/dock';
+import { withPeripherals } from '@/lib/hardware/peripherals';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
 const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading hardware model" /> });
@@ -71,6 +73,30 @@ function savedMode(): '3d' | '2d' {
   }
 }
 
+/** Inspector backdrop: the theme's scene background, or the neutral dark studio (kept per browser). */
+const STUDIO_KEY = 'labpal-inspector-studio';
+function subscribeStudio(cb: () => void) {
+  window.addEventListener('storage', cb);
+  window.addEventListener(STUDIO_KEY, cb);
+  return () => {
+    window.removeEventListener('storage', cb);
+    window.removeEventListener(STUDIO_KEY, cb);
+  };
+}
+function savedStudio() {
+  try {
+    return localStorage.getItem(STUDIO_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function setStudio(on: boolean) {
+  try {
+    localStorage.setItem(STUDIO_KEY, on ? '1' : '0');
+  } catch {}
+  window.dispatchEvent(new Event(STUDIO_KEY));
+}
+
 export function RackView({ initial }: { initial: Data }) {
   const { data, error } = usePoll<Data>('/api/hosts', 5000, initial);
   const hosts = useMemo(() => data?.hosts ?? [], [data]);
@@ -81,6 +107,7 @@ export function RackView({ initial }: { initial: Data }) {
   const now = useNow(5000, initial.now);
   const mode = useSyncExternalStore(subscribeMode, savedMode, () => '3d' as const);
   const hasGl = useSyncExternalStore(noop, webglAvailable, () => true);
+  const studio = useSyncExternalStore(subscribeStudio, savedStudio, () => false);
   const [glFailed, setGlFailed] = useState(false);
   const noGl = !hasGl || glFailed;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -186,8 +213,12 @@ export function RackView({ initial }: { initial: Data }) {
   const reported = inspected?.telemetry?.hw;
   const base = resolved ? buildAssembly(resolved.profile, reported) : null;
   // Reported drives go into the model's bays and slots (cached per drive set, likewise).
-  const assembly = resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null;
-  const parts = resolved ? inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage) : [];
+  const fitted = resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null;
+  // External peripherals stand on a dock beside the case (cached per peripheral set, likewise).
+  const peripherals = reported?.peripherals;
+  const docked = fitted ? dockedAssembly(fitted, peripherals) : null;
+  const assembly = docked?.model ?? null;
+  const parts = resolved ? withPeripherals(inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage), peripherals) : [];
   const readings = inspected && thermal ? thermalReadings(parts, inspected) : [];
   const offsets = assembly && exploded ? cachedExplode(assembly, parts) : undefined;
   const hasShell = !!assembly?.shell?.length;
@@ -265,6 +296,8 @@ export function RackView({ initial }: { initial: Data }) {
                         mute={thermal}
                         offsets={offsets}
                         xray={hasShell && xray}
+                        dock={docked?.links.length ? docked : undefined}
+                        studio={studio}
                         replica={replicaFor(resolved.profile.id)}
                         ledState={ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length)}
                         fitToken={inspectFit}
@@ -300,6 +333,9 @@ export function RackView({ initial }: { initial: Data }) {
                       <button type="button" aria-pressed={thermal} onClick={() => setThermal((v) => !v)}>
                         Thermal
                       </button>
+                      <button type="button" aria-pressed={studio} onClick={() => setStudio(!studio)} title="Neutral dark studio backdrop">
+                        Studio
+                      </button>
                     </div>
                   ) : null}
                   <button type="button" className="btn" aria-expanded={partsOpen} aria-controls="parts-drawer" onClick={() => setPartsOpen(!partsOpen)}>
@@ -331,7 +367,7 @@ export function RackView({ initial }: { initial: Data }) {
                     {(hoverPart && parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
                   </div>
                 ) : null}
-                <PartsDrawer host={inspected} resolved={resolved} parts={parts} storage={storage} open={partsOpen} state={partsState} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
+                <PartsDrawer host={inspected} resolved={resolved} parts={parts} storage={storage} peripherals={peripherals} open={partsOpen} state={partsState} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
               </>
             ) : (
               <>

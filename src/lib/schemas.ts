@@ -202,6 +202,24 @@ export const telemetrySchema = z.object({
         .max(128)
         .optional(),
       usb: z.array(z.object({ vendorId: hexId, productId: hexId })).max(64).optional(),
+      peripherals: z
+        .array(
+          z.object({
+            id: z.string().regex(/^[A-Za-z0-9._:/-]{1,80}$/),
+            bus: z.enum(['usb', 'thunderbolt', 'bluetooth', 'serial']),
+            kind: z.enum(['storage', 'zigbee', 'zwave', 'sdr', 'accelerator', 'ups', 'security-key', 'dock', 'egpu', 'serial', 'bluetooth', 'usb']),
+            name: z.string().min(1).max(120),
+            vendor: z.string().max(120).nullable(),
+            vendorId: z.string().regex(/^[0-9a-f]{4}$/).nullable(),
+            productId: z.string().regex(/^[0-9a-f]{4}$/).nullable(),
+            speedMbps: z.number().min(0).max(200_000).nullable(),
+            path: z.string().max(256).nullable(),
+            drive: devName.nullable().optional(),
+            form: z.enum(['nvme', 'portable', 'stick']).nullable().optional(),
+          }),
+        )
+        .max(32)
+        .optional(),
     })
     .optional(),
   storage: z

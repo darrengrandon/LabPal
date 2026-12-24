@@ -1,4 +1,5 @@
 import type { StorageReport } from './hardware/storage';
+import type { Peripheral } from './hardware/peripherals';
 // Shared client/server types (no server imports here).
 
 export type Archetype = 'sbc' | 'minipc' | 'nas' | 'tower' | 'rack1u' | 'rack2u' | 'rack4u' | 'switch';
@@ -50,6 +51,8 @@ export type HardwareTelemetry = {
   /** PCI devices (physical functions) and USB ids; `cards.ts` names the expansion cards. */
   pci?: { address: string; vendorId: string; deviceId: string; classId: string; inSlot: boolean | null }[];
   usb?: { vendorId: string; productId: string }[];
+  /** External peripherals (drives, dongles, UPS, keys, docks); see `hardware/peripherals.ts`. */
+  peripherals?: Peripheral[];
 };
 
 export type HostView = {

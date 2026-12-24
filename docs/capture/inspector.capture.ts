@@ -6,7 +6,7 @@ import path from 'node:path';
  * Inspector fidelity review (`pnpm screenshots docs/capture/inspector.capture.ts`): close-ups of
  * the procedural models into `/tmp/labpal-review/inspector/`: the Raspberry Pi 5 in three-quarter
  * and top views, normal and exploded, and the enclosed devices in X-Ray. Review only.
- * `ONLY=<name>` captures a single shot while iterating.
+ * `ONLY=<name>` captures a single shot while iterating; `THEME=light` captures the light theme.
  */
 const OUT = '/tmp/labpal-review/inspector';
 
@@ -62,6 +62,11 @@ const SHOTS: { name: string; go: (p: Page) => Promise<void> }[] = [
   { name: 'atlas-xray', go: (p) => open(p, 'atlas') },
   { name: 'tiny-xray', go: (p) => open(p, 'tiny-01') },
   { name: 'vault-xray', go: (p) => open(p, 'vault') },
+  { name: 'tiny-dock', go: async (p) => { await open(p, 'tiny-01'); await focus(p, 'tiny-01', /Coral USB Accelerator/); } },
+  { name: 'tiny-zigbee', go: async (p) => { await open(p, 'tiny-01'); await focus(p, 'tiny-01', /Sonoff Zigbee/); } },
+  { name: 'forge-dock', go: async (p) => { await open(p, 'forge'); await focus(p, 'forge', /Samsung SSD 990 PRO/); } },
+  { name: 'atlas-dock', go: async (p) => { await open(p, 'atlas'); await focus(p, 'atlas', /Smart-UPS/); } },
+  { name: 'forge-studio', go: async (p) => { await open(p, 'forge'); await toggle(p, 'Studio'); } },
 ];
 
 test('inspector review', async ({ browser }) => {
@@ -69,11 +74,12 @@ test('inspector review', async ({ browser }) => {
   mkdirSync(OUT, { recursive: true });
   const only = process.env.ONLY;
   for (const s of SHOTS.filter((x) => !only || only.split(',').includes(x.name))) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: 'dark', timezoneId: 'UTC', reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => localStorage.setItem('labpal-theme', 'dark'));
+    const theme = process.env.THEME === 'light' ? 'light' : 'dark';
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: theme, timezoneId: 'UTC', reducedMotion: 'reduce' });
+    await ctx.addInitScript((t) => localStorage.setItem('labpal-theme', t), theme);
     const page = await ctx.newPage();
     await s.go(page);
-    await page.getByTestId('stage').screenshot({ path: path.join(OUT, `${s.name}.png`), animations: 'disabled', caret: 'hide' });
+    await page.getByTestId('stage').screenshot({ path: path.join(OUT, `${s.name}${theme === 'light' ? '-light' : ''}.png`), animations: 'disabled', caret: 'hide' });
     await ctx.close();
   }
 });

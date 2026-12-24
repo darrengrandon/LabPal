@@ -39,6 +39,8 @@ const SPECS: Record<string, { drives: DriveSpec[]; arrays?: ArraySpec[] }> = {
   forge: {
     drives: [
       { name: 'nvme0n1', kind: 'nvme', interface: 'NVMe (PCIe)', model: 'WD_BLACK SN850X 2000GB', brand: 'WD', serial: '23110K800123', size: 2000 * GB, removable: false, temp: 49, hours: 3100, wear: 3, parts: [{ name: 'nvme0n1p1', size: 1 * GB, fsType: 'vfat', mount: '/boot/efi' }, { name: 'nvme0n1p2', size: 1_999 * GB, fsType: 'ext4', mount: '/' }] },
+      // In a USB NVMe enclosure on the desk (see the host's peripherals).
+      { name: 'sdb', kind: 'usb', interface: 'USB', model: 'Samsung SSD 990 PRO 1TB', brand: 'Samsung', serial: 'S6Z1NJ0W412345', size: 1000 * GB, removable: true, temp: 41, hours: 900, parts: [{ name: 'sdb1', size: 1000 * GB, fsType: 'ext4', label: 'scratch', mount: '/mnt/scratch' }] },
     ],
   },
   vault: {

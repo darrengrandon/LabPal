@@ -13,8 +13,14 @@ const partsDrawer = (page: Page, host: string) => page.getByRole('complementary'
 
 async function showParts(page: Page, host: string) {
   const parts = partsDrawer(page, host);
-  if (!(await parts.isVisible())) await page.getByRole('button', { name: 'Parts list' }).click();
-  await expect(parts).toBeVisible();
+  // Decide from the toggle's state, not the drawer's visibility: the drawer may still be opening
+  // (or the viewport default still settling after hydration) when this runs, and a click then
+  // would close it. `exact` keeps "Hide parts list" in the drawer from matching too.
+  const toggle = page.getByRole('button', { name: 'Parts list', exact: true });
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await expect(parts).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   // Audit the settled drawer, not a mid-transition blend.
   await expect.poll(() => parts.evaluate((e) => e.getAnimations().length)).toBe(0);
   return parts;
@@ -265,4 +271,44 @@ test('spec sheet export: Markdown and JSON downloads, serials masked unless aske
   expect(full.serialsMasked).toBe(false);
   expect(full.storage.drives.some((d: { serial: string | null }) => d.serial && !d.serial.startsWith('••••'))).toBe(true);
   await expectAccessible(page, 'spec sheet export');
+});
+
+test('external peripherals: on the dock, in the parts list with their spec card, and only when reported', async ({ page }) => {
+  await openInspector(page, 'tiny-01');
+  const parts = await showParts(page, 'tiny-01');
+  // The Coral is listed once (as the peripheral, not also as a USB card), the Zigbee stick with its tty.
+  await expect(parts.getByRole('button', { name: /Coral USB Accelerator/ })).toHaveCount(1);
+  const zigbee = parts.getByRole('button', { name: /Sonoff Zigbee 3\.0 USB Dongle Plus/ });
+  await zigbee.click();
+  await expect(zigbee).toHaveAttribute('aria-pressed', 'true');
+  await expect(parts.getByRole('heading', { name: 'Sonoff Zigbee 3.0 USB Dongle Plus' })).toBeVisible();
+  for (const t of ['Zigbee coordinator', '10c4:ea60', 'USB 1.1, 12 Mbit/s', '/dev/ttyUSB0']) await expect(parts.getByText(t, { exact: true })).toBeVisible();
+  await expect(parts.getByText('External', { exact: true }).first()).toBeVisible();
+  await expectAccessible(page, 'inspector with peripherals');
+  await expectNoOverflow(page);
+
+  // An external drive opens its Storage panel, with how it is connected.
+  await page.goto('/?device=forge&inspect=1');
+  const forge = await showParts(page, 'forge');
+  await forge.getByRole('button', { name: /Samsung SSD 990 PRO 1TB/ }).click();
+  const connection = forge.getByRole('region', { name: 'Connection' });
+  await expect(connection).toContainText('0bda:9210');
+  await expect(connection).toContainText('USB 3.2 Gen 2, 10 Gbit/s');
+  await expect(forge.getByText('/mnt/scratch').first()).toBeVisible();
+
+  // A host that reports none shows none.
+  await page.goto('/?device=pi-witness&inspect=1');
+  const pi = await showParts(page, 'pi-witness');
+  await expect(pi.getByText(/^External/)).toHaveCount(0);
+});
+
+test('studio backdrop: a toggle beside the model views, kept across visits', async ({ page }) => {
+  await openInspector(page, 'vault');
+  const studio = page.getByRole('button', { name: 'Studio', exact: true });
+  await expect(studio).toHaveAttribute('aria-pressed', 'false');
+  await studio.click();
+  await expect(studio).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/?device=vault&inspect=1');
+  await expect(page.getByRole('button', { name: 'Studio', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expectAccessible(page, 'studio backdrop');
 });
