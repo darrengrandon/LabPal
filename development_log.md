@@ -1313,3 +1313,27 @@ build, Playwright with axe) before its commit.
   expectation includes it), plus a test that reads a chip temperature.
 - Verification: lint, typecheck, Vitest 52 files / 833 tests, build, Playwright 180 passed /
   20 skipped (new: exploded and thermal toggles with axe at 1280x800 and 390x844).
+
+## M42 — Task 66: network topology map
+
+- `src/lib/topology.ts` (pure): `buildTopology(hosts, monitors, dockerNetworks)` builds a
+  logical tree. Internet → gateway (UDM / router models) → core switch (the switch with the
+  most ports) → other switches and hosts. Docker networks sit under the host LabPal runs on
+  (`source: 'local'`, or the hub host in demo). Monitors sit under their host (by `hostId`, or
+  their target's address or name), Docker monitors under the network holding the container,
+  and everything else under the internet. The internet's status is up while any outside
+  endpoint answers. `layoutTopology` is a deterministic tidy tree: leaves on rows, parents
+  centred, columns by depth.
+- Docker providers gain read-only `networks()` (bridge, macvlan, ipvlan and overlay drivers,
+  with running containers' names); the map never waits on Docker (1 s / 1.5 s bounds).
+- `/topology` ("Network"): an SVG map with hairline nodes, a status mark, status and latency in
+  words, elbow links (degraded / down coloured, down dashed) and a scroll region. Its
+  accessible equivalent is a nested "Network list" with `StatusLabel` (icon + text). The
+  viewport picks the default (map on wide screens, list on phones) through CSS, so there is no
+  flash. In the desktop sidebar, the command palette, and a "Network map" link on Rack (the
+  phone tab bar keeps five tabs). Polls `/api/topology` every 5 s.
+- Tests: `tests/topology.test.ts` (tree, attachment rules, internet status, layout invariants,
+  determinism); `e2e/topology.spec.ts` (map and list, axe at both viewports), `/topology` added
+  to the route sweep and the dead-link crawl.
+- Verification: lint, typecheck, Vitest 53 files / 843 tests, build, Playwright 184 passed /
+  20 skipped.

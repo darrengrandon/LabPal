@@ -38,6 +38,7 @@ export const IconMove = (p: P) => (<svg {...base(p)}><path d="M3 7a1 1 0 0 1 1-1
 export const IconSearch = (p: P) => (<svg {...base(p)}><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></svg>);
 export const IconClose = (p: P) => (<svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>);
 export const IconBack = (p: P) => (<svg {...base(p)}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>);
+export const IconNetwork = (p: P) => (<svg {...base(p)}><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></svg>);
 export const IconLayers = (p: P) => (<svg {...base(p)}><path d="m12 3 9 5-9 5-9-5Z" /><path d="m3 13 9 5 9-5" /></svg>);
 export const IconChevron = (p: P) => (<svg {...base(p)}><path d="m9 6 6 6-6 6" /></svg>);
 export const IconFile = (p: P) => (<svg {...base(p)}><path d="M6 3h8l4 4v14H6Z" /><path d="M14 3v4h4" /></svg>);

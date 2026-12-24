@@ -173,7 +173,7 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       Read-only PCI / USB sysfs reader. `tests/hardware-registry.test.ts`.
 - [x] 65. Inspector Exploded View (lift heatsink, shroud, drives, HAT) and Thermal View (matte
       heat tint from reported CPU / NVMe / chip temperatures) toggles; Esc / Back to Rack.
-- [ ] 66. Network topology map (Rack tab): devices, switches, Docker bridges and monitored
+- [x] 66. Network topology map (`/topology`, linked from Rack): devices, switches, Docker bridges and monitored
       endpoints with live latency / status, and an accessible list equivalent.
 - [ ] 67. Hardware spec sheet export (Markdown / JSON) from the Inspector, serials masked by default.
 - [ ] 68. Power cost tracker: optional price per kWh in Settings; daily / monthly / yearly cost per

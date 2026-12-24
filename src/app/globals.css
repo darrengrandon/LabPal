@@ -2161,3 +2161,128 @@ details > summary:hover {
     display: none;
   }
 }
+
+/* Network map (/topology): hairline boxes, status as a left mark and text, links as elbows. */
+.topo[data-view='auto'] .topo-list-panel,
+.topo[data-view='map'] .topo-list-panel,
+.topo[data-view='list'] .topo-map-panel {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .topo[data-view='auto'] .topo-map-panel {
+    display: none;
+  }
+
+  .topo[data-view='auto'] .topo-list-panel {
+    display: block;
+  }
+}
+
+.topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.topo-scroll {
+  max-width: 100%;
+  overflow: auto;
+  max-height: min(72vh, 900px);
+  padding: var(--s-2);
+}
+
+.topo-map {
+  display: block;
+  font-family: var(--font-sans);
+}
+
+.topo-node rect {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.topo-node .topo-mark {
+  fill: var(--idle);
+  stroke: none;
+}
+
+.topo-node[data-s='up'] .topo-mark {
+  fill: var(--up);
+}
+
+.topo-node[data-s='degraded'] .topo-mark {
+  fill: var(--degraded);
+}
+
+.topo-node[data-s='down'] .topo-mark {
+  fill: var(--down);
+}
+
+.topo-node[data-s='maintenance'] .topo-mark {
+  fill: var(--maint);
+}
+
+.topo-node[data-s='pending'] .topo-mark {
+  fill: var(--pending);
+}
+
+.topo-label {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.topo-sub {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.topo-link {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.topo-link[data-s='degraded'] {
+  stroke: var(--degraded);
+}
+
+.topo-link[data-s='down'] {
+  stroke: var(--down);
+  stroke-dasharray: 4 3;
+}
+
+.topo-map a:focus-visible {
+  outline: none;
+}
+
+.topo-map a:focus-visible rect:first-of-type,
+.topo-map a:hover rect:first-of-type {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.topo-tree,
+.topo-sub-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topo-sub-list {
+  margin-left: var(--s-4);
+  border-left: var(--hair);
+}
+
+.topo-row {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  min-height: 44px;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: var(--hair);
+}

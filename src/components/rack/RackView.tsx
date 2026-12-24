@@ -16,7 +16,8 @@ import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
 import { ledStates, liveRows, partTints } from '@/lib/hardware/live';
 import { cachedExplode, heatBand, thermalReadings, thermalTints } from '@/lib/hardware/views';
 import { Empty, Notice, StatusLabel } from '../ui';
-import { IconBack, IconCube, IconGrid, IconList, IconRefresh } from '../icons';
+import { IconBack, IconCube, IconGrid, IconList, IconNetwork, IconRefresh } from '../icons';
+import Link from 'next/link';
 import { pct } from '@/lib/format';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
@@ -206,6 +207,10 @@ export function RackView({ initial }: { initial: Data }) {
           {counts.down ? <StatusLabel s="down" label={`${counts.down} down`} /> : null}
         </div>
         <span className="spacer" />
+        <Link href="/topology" className="btn">
+          <IconNetwork width={16} height={16} />
+          Network map
+        </Link>
         <div className="seg" role="group" aria-label="View mode">
           <button type="button" aria-pressed={show3d} onClick={() => setModePersist('3d')} disabled={noGl} title={noGl ? 'WebGL is not available in this browser' : undefined}>
             <IconCube width={16} height={16} />

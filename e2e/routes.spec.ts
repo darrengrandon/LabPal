@@ -7,6 +7,7 @@ const ROUTES: { path: string; heading: RegExp; tab?: RegExp }[] = [
   { path: '/monitors?tab=maintenance', heading: /^Monitors$/, tab: /Maintenance/ },
   { path: '/monitors?tab=alerts', heading: /^Monitors$/, tab: /Alerts/ },
   { path: '/monitors/1', heading: /.+/ },
+  { path: '/topology', heading: /^Network$/ },
   { path: '/files', heading: /^Files$/ },
   { path: '/docker', heading: /^Docker$/ },
   { path: '/logs', heading: /^Logs$/ },
@@ -68,7 +69,7 @@ test('both themes pass axe on the main views', async ({ page }) => {
 
 test('no dead links: every internal link resolves', async ({ page, request }) => {
   const seen = new Set<string>();
-  for (const path of ['/', '/monitors', '/monitors/1', '/files', '/docker', '/logs', '/settings', '/status']) {
+  for (const path of ['/', '/topology', '/monitors', '/monitors/1', '/files', '/docker', '/logs', '/settings', '/status']) {
     await page.goto(path);
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? ''));

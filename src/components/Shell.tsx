@@ -4,12 +4,14 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { signOut, UNAUTHORIZED_EVENT } from './client';
 import { CommandPalette } from './CommandPalette';
-import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconPulse, IconRack, IconSearch } from './icons';
+import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconNetwork, IconPulse, IconRack, IconSearch } from './icons';
 import { ThemeToggle } from './ThemeToggle';
 import { isPaletteShortcut } from '@/lib/palette';
 
 const NAV = [
   { href: '/', label: 'Rack', Icon: IconRack },
+  // The phone tab bar keeps five tabs; the network map is linked from the Rack page there.
+  { href: '/topology', label: 'Network', Icon: IconNetwork, desktopOnly: true },
   { href: '/monitors', label: 'Monitors', Icon: IconPulse },
   { href: '/files', label: 'Files', Icon: IconFolder },
   { href: '/docker', label: 'Docker', Icon: IconBox },
@@ -106,7 +108,7 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
         </main>
       </div>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map(({ href, label, Icon }) => (
+        {NAV.filter((n) => !('desktopOnly' in n)).map(({ href, label, Icon }) => (
           <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
             <Icon />
             <span>{label}</span>

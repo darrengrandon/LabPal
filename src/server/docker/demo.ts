@@ -2,6 +2,7 @@ import 'server-only';
 import { shared } from '@/server/global';
 import type { ContainerView } from '@/lib/types';
 import type { ContainerAction, DockerProvider } from './types';
+import type { NetworkView } from '@/lib/topology';
 
 type DemoContainer = ContainerView & { baseCpu: number; baseMem: number };
 
@@ -66,6 +67,17 @@ export class DemoDocker implements DockerProvider {
       return { ...c, cpu: baseCpu * jitter, memUsed: Math.round(baseMem * MB * (0.95 + Math.random() * 0.1)) };
     });
   }
+  async networks(): Promise<NetworkView[]> {
+    const running = new Set(state().filter((c) => c.state === 'running').map((c) => c.name));
+    const nets: [string, string, string, string[]][] = [
+      ['bridge', 'bridge', '172.17.0.0/16', ['pihole']],
+      ['media', 'bridge', '172.20.0.0/24', ['jellyfin', 'immich-ml']],
+      ['proxy', 'bridge', '172.21.0.0/24', ['caddy', 'grafana', 'home-assistant', 'vaultwarden']],
+      ['db', 'bridge', '172.22.0.0/24', ['grafana', 'postgres']],
+    ];
+    return nets.map(([name, driver, subnet, cs], i) => ({ id: (0xdef000 + i * 977).toString(16).padStart(12, '0'), name, driver, subnet, containers: cs.filter((c) => running.has(c)) }));
+  }
+
   async health(nameOrId: string) {
     const c = state().find((x) => x.name === nameOrId || x.id.startsWith(nameOrId));
     return c ? { state: c.state, health: c.health } : null;

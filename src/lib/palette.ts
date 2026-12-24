@@ -116,6 +116,7 @@ export function fileHref(path: string, isDir: boolean): string {
 /** Static destinations. `keywords` hold words people type for them. */
 export const ROUTE_ITEMS: PaletteItem[] = [
   { id: 'route:/', kind: 'route', title: 'Rack', href: '/', keywords: 'home 3d hardware devices' },
+  { id: 'route:/topology', kind: 'route', title: 'Network map', href: '/topology', keywords: 'topology network switch latency docker bridges' },
   { id: 'route:/monitors', kind: 'route', title: 'Monitors', href: '/monitors', keywords: 'uptime checks' },
   { id: 'route:/monitors?new=1', kind: 'route', title: 'New monitor', href: '/monitors?new=1', keywords: 'create add check' },
   { id: 'route:/monitors?tab=maintenance', kind: 'route', title: 'Maintenance windows', href: '/monitors?tab=maintenance', keywords: 'schedule downtime' },

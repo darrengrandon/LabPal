@@ -4,6 +4,7 @@ import type { DockerTarget } from './target';
 import Docker from 'dockerode';
 import { PassThrough } from 'node:stream';
 import type { ContainerView } from '@/lib/types';
+import type { NetworkView } from '@/lib/topology';
 import { cpuPercent, memUsage, type RawStats } from './stats';
 import type { ContainerAction, DockerProvider } from './types';
 
@@ -69,6 +70,20 @@ export class RealDocker implements DockerProvider {
     data.sort((a, b) => a.name.localeCompare(b.name));
     this.cache = { at: Date.now(), data };
     return data;
+  }
+
+  async networks(): Promise<NetworkView[]> {
+    const [nets, items] = await Promise.all([this.d.listNetworks(), this.d.listContainers({ all: false })]);
+    const members = new Map<string, string[]>();
+    for (const c of items)
+      for (const n of Object.values(c.NetworkSettings?.Networks ?? {})) {
+        if (!n.NetworkID) continue;
+        members.set(n.NetworkID, [...(members.get(n.NetworkID) ?? []), (c.Names[0] ?? c.Id).replace(/^\//, '')]);
+      }
+    return nets
+      .filter((n) => /^(bridge|macvlan|ipvlan|overlay)$/.test(n.Driver) && n.Name !== 'none')
+      .map((n) => ({ id: n.Id.slice(0, 12), name: n.Name, driver: n.Driver, subnet: n.IPAM?.Config?.[0]?.Subnet ?? null, containers: (members.get(n.Id) ?? []).sort() }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async health(nameOrId: string) {
