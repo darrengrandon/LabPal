@@ -1,4 +1,5 @@
 import 'server-only';
+import { getSetting } from './db/settings';
 import { monitorQuiet } from '@/lib/schemas';
 import type { MonitorQuiet } from '@/lib/alerting';
 import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
@@ -286,5 +287,5 @@ export function statusPageData(db: DB, now = Date.now()) {
 
 /** Rack page payload (hosts + racks + server time). */
 export function rackData(db: DB, now = Date.now()) {
-  return { hosts: listHosts(db, now), racks: listRacks(db), now };
+  return { hosts: listHosts(db, now), racks: listRacks(db), power: getSetting(db, 'power'), now };
 }

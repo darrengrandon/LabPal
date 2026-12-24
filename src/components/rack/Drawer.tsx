@@ -8,10 +8,11 @@ import { IconClose, IconExternal, IconFolder, IconLayers } from '../icons';
 import { LineChart } from '../charts';
 import { hostLine } from './HostBits';
 import { apiFetch } from '../client';
+import { energyCost, hostPower, money, POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 
 type Tab = 'metrics' | 'monitors' | 'files';
 
-export function HostDrawer({ host, open, onClose, onInspect, now }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; now: number }) {
+export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_DEFAULT }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; now: number; power?: PowerSettings }) {
   const [tab, setTab] = useState<Tab>('metrics');
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -59,19 +60,21 @@ export function HostDrawer({ host, open, onClose, onInspect, now }: { host: Host
         ))}
       </div>
       <div className="drawer-scroll" role="tabpanel" id={`dpanel-${tab}`} aria-labelledby={`dtab-${tab}`} tabIndex={0}>
-        {host ? tab === 'metrics' ? <Metrics h={host} now={now} /> : tab === 'monitors' ? <Monitors h={host} /> : <Files h={host} /> : null}
+        {host ? tab === 'metrics' ? <Metrics h={host} now={now} power={power} /> : tab === 'monitors' ? <Monitors h={host} /> : <Files h={host} /> : null}
       </div>
     </aside>
   );
 }
 
-function Metrics({ h, now }: { h: HostView; now: number }) {
+function Metrics({ h, now, power }: { h: HostView; now: number; power: PowerSettings }) {
   const t = h.telemetry;
   if (!t) return <Empty title="No telemetry yet">This host has not reported. Agents push every 15 s.</Empty>;
   const mem = t.memTotal ? (t.memUsed / t.memTotal) * 100 : 0;
   const [mu, muu] = bytes(t.memUsed);
   const [rx, rxu] = rate(t.rx);
   const [tx, txu] = rate(t.tx);
+  const draw = hostPower(h);
+  const month = draw ? energyCost(draw.watts, power.pricePerKwh).month : null;
   return (
     <>
       <div className="stats">
@@ -86,6 +89,8 @@ function Metrics({ h, now }: { h: HostView; now: number }) {
         <Stat label="Net in" value={rx} unit={rxu} />
         <Stat label="Net out" value={tx} unit={txu} />
         <Stat label="Uptime" value={duration(t.uptimeSec)} />
+        {draw ? <Stat label="Power" value={Math.round(draw.watts)} unit={draw.source === 'measured' ? 'W' : 'W, estimated'} /> : null}
+        {month !== null ? <Stat label="Cost" value={money(month, power.currency)} unit="/ month" /> : null}
         {h.source === 'agent' ? <Stat label="Witness RTT" value={h.witnessLatencyMs !== null ? Math.round(h.witnessLatencyMs) : '—'} unit="ms" /> : <Stat label="Link" value={t.linkUp ? 'Up' : 'Down'} />}
       </div>
       <section className="stack-sm" aria-label="CPU history">

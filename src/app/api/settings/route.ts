@@ -6,6 +6,9 @@ import { env } from '@/server/env';
 import { logEvent } from '@/server/events';
 import { quietHoursInput } from '@/lib/schemas';
 import { RETENTION_DAYS, isRetentionDays, runRetention } from '@/server/retention';
+import { CURRENCIES } from '@/lib/power';
+
+const powerInput = z.object({ pricePerKwh: z.number().min(0).max(10).nullable(), currency: z.enum(CURRENCIES) });
 
 export const GET = api(async () => {
   const db = getDb();
@@ -16,6 +19,7 @@ export const GET = api(async () => {
     statusDescription: getSetting(db, 'statusDescription'),
     statusNotes: getSetting(db, 'statusNotes'),
     allowLinkLocal: getSetting(db, 'allowLinkLocal'),
+    power: getSetting(db, 'power'),
     retentionDays: getSetting(db, 'retentionDays'),
     quietHours: getSetting(db, 'quietHours'),
     updateCheck: getSetting(db, 'updateCheck'),
@@ -27,7 +31,7 @@ export const GET = api(async () => {
 });
 
 export const PATCH = api(async (req) => {
-  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), updateCheck: z.boolean().optional(), allowLinkLocal: z.boolean().optional() }));
+  const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), updateCheck: z.boolean().optional(), allowLinkLocal: z.boolean().optional(), power: powerInput.optional() }));
   const db = getDb();
   if (p.dockerActions !== undefined) {
     setSetting(db, 'dockerActions', p.dockerActions);
@@ -60,6 +64,10 @@ export const PATCH = api(async (req) => {
   if (p.allowLinkLocal !== undefined) {
     setSetting(db, 'allowLinkLocal', p.allowLinkLocal);
     logEvent(db, 'warn', 'system', `Link-local targets ${p.allowLinkLocal ? 'allowed' : 'blocked'} for checks and alerts`);
+  }
+  if (p.power !== undefined) {
+    setSetting(db, 'power', p.power);
+    logEvent(db, 'info', 'system', p.power.pricePerKwh === null ? 'Electricity price cleared' : `Electricity price set to ${p.power.pricePerKwh} ${p.power.currency} per kWh`);
   }
   return json({ ok: true });
 });

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { DB } from './index';
 import { settings } from './schema';
 import { QUIET_DEFAULT, type QuietHours } from '@/lib/alerting';
+import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 
 export type SettingsMap = {
   setupComplete: boolean;
@@ -25,6 +26,8 @@ export type SettingsMap = {
   retentionDays: number;
   /** Let checks and alerts reach link-local addresses (cloud metadata). Off by default. */
   allowLinkLocal: boolean;
+  /** Optional electricity price for the power cost tracker. */
+  power: PowerSettings;
   demoSeeded: boolean;
 };
 
@@ -42,6 +45,7 @@ const defaults: SettingsMap = {
   selfCheckAt: 0,
   updateCheck: false,
   allowLinkLocal: false,
+  power: POWER_DEFAULT,
   demoSeeded: false,
 };
 

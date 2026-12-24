@@ -1353,3 +1353,25 @@ build, Playwright with axe) before its commit.
   telemetry, file names); E2E downloads both formats and checks masking and opt-in, with axe.
 - Verification: lint, typecheck, Vitest 54 files / 848 tests, build, Playwright 186 passed /
   20 skipped.
+
+## M44 — Task 68: power cost tracker
+
+- `src/lib/power.ts` (pure): `hostPower` uses the host's measured draw (hwmon / power sensor)
+  when reported, otherwise estimates from its class (idle / full-load wall power), CPU load
+  and drives (HDD 6 W, NVMe 3 W, SSD 1.5 W), labelled "estimated". A down host counts as
+  nothing. `energyCost` gives kWh and cost per day, month (365.25 / 12 days) and year;
+  `rackPower` adds up the rack and counts measured against estimated. `money` formats in a
+  fixed locale so server and client render the same text.
+- Settings: an optional "Power cost" section (price per kWh, 0–10, and currency; empty clears
+  it). PATCH `/api/settings` validates `power` with zod and logs the change. Demo seeds
+  0.28 USD.
+- Rack page: a full-width "Power" table (device, draw, day, month, year, with the rack total),
+  energy only until a price is set, explaining which rows are estimated; the host drawer
+  shows Power (W) and Cost per month. `rackData` carries the setting, so polls keep it live.
+- Two regressions caught by the existing E2E suite and fixed in the app, not the tests: a
+  reused `pw-cur` id collided with the password form, and a "Settings" link in the panel
+  duplicated the nav link's name.
+- Tests: `tests/power.test.ts` (measured vs estimated, drives, down hosts, cost maths, rack
+  totals, formatting); `e2e/power.spec.ts` (panel, drawer, price validation, clearing, axe).
+- Verification: lint, typecheck, Vitest 56 files / 856 tests, build, Playwright 188 passed /
+  20 skipped.

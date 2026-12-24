@@ -2294,3 +2294,43 @@ details > summary:hover {
   padding-top: var(--s-3);
   border-top: var(--hair);
 }
+
+.power-table th[scope='row'] {
+  max-width: 220px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.power-table tfoot th[scope='row'],
+.power-table tfoot td {
+  font-weight: 600;
+  border-top: var(--hair);
+}
+
+/* Rack page side column: device list, then power. `hidden` while inspecting. */
+.side-col:not([hidden]) {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  min-width: 0;
+}
+
+.power-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.power-table tfoot th[scope='row'] {
+  border-bottom: 0;
+}
+
+@media (max-width: 767px) {
+  .power-table th,
+  .power-table td {
+    padding-inline: var(--s-2);
+  }
+}

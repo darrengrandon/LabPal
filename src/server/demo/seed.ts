@@ -211,5 +211,7 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
   if (env().demoStress) seedStress(db, now);
   setSetting(db, 'setupComplete', true);
   setSetting(db, 'statusTitle', 'Homelab status');
+  // A typical residential price, so the demo shows running costs.
+  setSetting(db, 'power', { pricePerKwh: 0.28, currency: 'USD' });
   setSetting(db, 'demoSeeded', true);
 }

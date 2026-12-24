@@ -18,12 +18,14 @@ import { cachedExplode, heatBand, thermalReadings, thermalTints } from '@/lib/ha
 import { Empty, Notice, StatusLabel } from '../ui';
 import { IconBack, IconCube, IconGrid, IconList, IconNetwork, IconRefresh } from '../icons';
 import Link from 'next/link';
+import { PowerPanel } from '../power/PowerPanel';
+import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 import { pct } from '@/lib/format';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
 const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading hardware model" /> });
 
-type Data = { hosts: HostView[]; racks: Rack[]; now: number };
+type Data = { hosts: HostView[]; racks: Rack[]; power?: PowerSettings; now: number };
 
 class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -72,6 +74,7 @@ export function RackView({ initial }: { initial: Data }) {
   const { data, error } = usePoll<Data>('/api/hosts', 5000, initial);
   const hosts = useMemo(() => data?.hosts ?? [], [data]);
   const racks = data?.racks ?? [];
+  const power = data?.power ?? initial.power ?? POWER_DEFAULT;
   const colors = useSceneColors();
   const reduced = usePrefersReducedMotion();
   const now = useNow(5000, initial.now);
@@ -354,10 +357,11 @@ export function RackView({ initial }: { initial: Data }) {
                 {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} /> : null}
               </>
             )}
-            <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} now={now} />
+            <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} now={now} power={power} />
           </div>
 
-          <section className="panel self-start" aria-labelledby="devices-h" hidden={!!inspected}>
+          <div className="side-col self-start" hidden={!!inspected}>
+          <section className="panel" aria-labelledby="devices-h">
             <div className="panel-head">
               <h2 id="devices-h">Devices</h2>
             </div>
@@ -378,8 +382,10 @@ export function RackView({ initial }: { initial: Data }) {
               ))}
             </ul>
           </section>
+          </div>
         </div>
       )}
+      {hosts.length && !inspected ? <PowerPanel hosts={hosts} power={power} /> : null}
     </div>
   );
 }

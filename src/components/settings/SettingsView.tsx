@@ -7,6 +7,7 @@ import { BackupSection } from './BackupSection';
 import { GeneralSection } from './GeneralSection';
 import { HostsSection } from './HostsSection';
 import { PasswordSection } from './PasswordSection';
+import { PowerSection } from './PowerSection';
 import { QuietSection } from './QuietSection';
 import { SelfCheckSection } from './SelfCheckSection';
 import type { Settings } from './types';
@@ -25,6 +26,7 @@ export function SettingsView() {
         <>
           <GeneralSection s={s.data} refresh={s.refresh} />
           <QuietSection s={s.data} refresh={s.refresh} />
+          <PowerSection s={s.data} refresh={s.refresh} />
           <BackupSection demo={s.data.demo} />
           <AgentSection s={s.data} refresh={s.refresh} />
           <SelfCheckSection s={s.data} refresh={s.refresh} />
