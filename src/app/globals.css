@@ -75,6 +75,10 @@
   --scene-light-key: #fff8f0;
   --scene-light-rim: #d6e2ff;
   --scene-light-sky: #f2f4f6;
+
+  /* High-contrast matte QR colors (same in both themes so phone cameras scan reliably). */
+  --qr-bg: #fafaf8;
+  --qr-fg: #121413;
 }
 
 [data-theme='light'] {
@@ -2443,4 +2447,39 @@ details > summary:hover {
   .power-table td {
     padding-inline: var(--s-2);
   }
+}
+
+/* ---------- short code & QR pairing ---------- */
+.qr-frame {
+  display: inline-grid;
+  place-items: center;
+  padding: var(--s-2);
+  background: var(--qr-bg);
+  color: var(--qr-fg);
+  border: var(--hair);
+  border-radius: var(--r-1);
+  width: fit-content;
+}
+
+.pair-qr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.pair-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+.pair-code-input {
+  font-size: var(--fs-lg);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
 }

@@ -50,6 +50,13 @@
       "when": 1798138591169,
       "tag": "0006_sleepy_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798148508977,
+      "tag": "0007_bored_the_fury",
+      "breakpoints": true
     }
   ]
 }

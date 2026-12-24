@@ -1,6 +1,6 @@
 import { expect, expectAccessible, expectNoOverflow, test } from './fixtures';
 
-test('Add device drawer lists LAN candidates, pairs via 1-tap token, and handles live connect', async ({ page }, info) => {
+test('Add device drawer lists LAN candidates, pairs via short code & QR, and handles live connect', async ({ page }, info) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Add device' }).click();
 
@@ -18,18 +18,31 @@ test('Add device drawer lists LAN candidates, pairs via 1-tap token, and handles
   await piRow.getByRole('button', { name: 'Add' }).click();
 
   await expect(drawer.getByRole('heading', { name: 'Pair & read hardware' })).toBeVisible();
+  // QR code SVG + formatted 6-character code + countdown timer
+  await expect(drawer.getByRole('img', { name: /QR code to link/ })).toBeVisible();
+  const codeText = ((await drawer.getByLabel('Pairing code').textContent()) ?? '').trim();
+  expect(codeText).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}$/);
+  await expect(drawer.getByText(/Expires in \d+:\d{2}/)).toBeVisible();
+
   const cmd = drawer.getByLabel('Pairing command');
-  await expect(cmd).toContainText(/curl -fsSL .+\/pair\/[A-Za-z0-9_-]+ \| sh/);
+  await expect(cmd).toContainText(/curl -sL .+\/p\/[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6} \| sh/);
   const posixText = (await cmd.textContent()) ?? '';
-  const tokenMatch = /\/pair\/([A-Za-z0-9_-]+)/.exec(posixText);
-  expect(tokenMatch).not.toBeNull();
-  const pairToken = tokenMatch![1]!;
+  const codeMatch = /\/p\/([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})/.exec(posixText);
+  expect(codeMatch).not.toBeNull();
+  const pairCode = codeMatch![1]!;
 
   await drawer.getByRole('button', { name: 'Windows (PowerShell)' }).click();
   await expect(cmd).toContainText(`irm '`);
-  await expect(cmd).toContainText(`/pair/${pairToken}?os=windows' | iex`);
+  await expect(cmd).toContainText(`/p/${pairCode}?os=windows' | iex`);
   await drawer.getByRole('button', { name: 'Linux / macOS' }).click();
+
+  // Verify copy works even when navigator.clipboard is unavailable (plain HTTP LAN fallback).
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    document.execCommand = () => true;
+  });
   await drawer.getByRole('button', { name: 'Copy command' }).click();
+  await expect(drawer.getByText('Command copied.')).toBeVisible();
   await expect(drawer.getByText('Waiting for device…')).toBeVisible();
   await expectAccessible(page, 'add device pairing');
 
@@ -38,16 +51,16 @@ test('Add device drawer lists LAN candidates, pairs via 1-tap token, and handles
     const testHostId = 'pair-test-optiplex';
     let createdMonitorId: number | null = null;
     try {
-      const scriptRes = await page.request.get(`/pair/${pairToken}`);
+      const scriptRes = await page.request.get(`/p/${pairCode}`);
       expect(scriptRes.status()).toBe(200);
       expect(await scriptRes.text()).toContain('/api/ingest');
 
-      const psRes = await page.request.get(`/pair/${pairToken}?os=windows`);
+      const psRes = await page.request.get(`/p/${pairCode}?os=windows`);
       expect(psRes.status()).toBe(200);
       expect(await psRes.text()).toContain('Win32_ComputerSystem');
 
       const ingestRes = await page.request.post('/api/ingest', {
-        headers: { authorization: `Bearer ${pairToken}` },
+        headers: { authorization: `Bearer ${pairCode}` },
         data: {
           hostId: testHostId,
           name: 'optiplex-paired',

@@ -1854,3 +1854,38 @@ summary commit (97).
   Standalone build **63 MB** (zero stray files). No new dependencies. Not pushed.
 - Next: ready to push and try Discover & 1-Tap Pair on the LAN.
 
+## M55 — Phase 11: Short Codes, QR & Zero-SSH Device Join (tasks 98–101)
+- 98 Short temporary pairing codes:
+  - Added `src/lib/pair-code.ts` (31-char unambiguous alphabet excluding `0/O/1/I/L`,
+    case-insensitive + hyphen/space-tolerant `normalizePairCode`, `formatPairCode`).
+  - Added `code_hash` column + index to `pair_tokens` (`drizzle/0007_bored_the_fury.sql`).
+  - Extended `src/server/discovery/pair.ts` with `generatePairCode`, `findValidPairCode`,
+    `consumePairCode`, and cross-lookup in `findValidPairToken` (10 min TTL, single-use atomic
+    consumption, constant-time `timingSafeEqual` hash checks).
+  - Extracted shared `resolvePairServerUrl` / `buildPairScriptResponse` in
+    `src/server/discovery/scripts.ts`; refactored `GET /pair/[token]` and added rate-limited
+    short alias `GET /p/[code]` (`?os=windows` for PowerShell).
+- 99 Zero-SSH browser/phone linking:
+  - Added pure browser device classifier (`src/lib/browser-device.ts`: iPhone, iPad incl.
+    `MacIntel` + touch, Android phone/tablet + high-entropy Client Hints, ChromeOS, macOS,
+    Windows, Linux).
+  - Added `browserPairSchema` and rate-limited, body-capped `POST /api/pair/browser`
+    (registered in `tests/routes.test.ts`).
+  - Added mobile-first `/join` and `/join/[code]` pages backed by
+    `src/components/pair/JoinDeviceView.tsx` (hydration-safe fact detection, pre-filled
+    formatted code, optional custom display name, single **Link this device** button, `<Link />`
+    navigation).
+- 100 QR code & HTTP LAN clipboard fallback:
+  - Added pure-TS ISO/IEC 18004 QR encoder (`src/lib/qr.ts`, Versions 1–10, Byte mode, EC
+    Level M, full 4-rule mask scoring) and inline SVG `<QrCode />` component
+    (`src/components/pair/QrCode.tsx`) using `--qr-bg`/`--qr-fg` tokens in `globals.css`.
+  - Updated `AddDeviceDrawer.tsx` with inline QR pointing to `<origin>/join/<code>`, large
+    monospace code (`ABC-DEF`), 1 s countdown timer, and short `/p/<code>` copyable commands.
+  - Added off-screen `<textarea>` + `focus({ preventScroll: true })` + `execCommand('copy')`
+    fallback in `useCopy()` (`src/components/client.ts`) for plain `http://` LAN URLs.
+- 101 Verification: lint ok, typecheck ok, Vitest **62 files / 932 tests passed** (incl.
+  `tests/qr.test.ts` GF(256) RS zero-syndrome round-trip across Versions 1–10, expanded
+  `tests/pair.test.ts`, `tests/tokens.test.ts`, `tests/routes.test.ts`). Playwright specs
+  (`e2e/discovery.spec.ts`, `e2e/join.spec.ts`) updated/added and run in full `./check.sh`
+  at the end of Phase 12. No new dependencies. Not pushed.
+

@@ -1,11 +1,35 @@
 import 'server-only';
+import { PAIR_CODE_RE } from '@/lib/pair-code';
 import { PAIR_TOKEN_RE } from './pair';
 
 const SERVER_URL_RE = /^https?:\/\/[A-Za-z0-9._:[\]-]+$/;
 
 function assertInputs(serverUrl: string, rawToken: string) {
   if (!SERVER_URL_RE.test(serverUrl)) throw new Error('Invalid server URL');
-  if (!PAIR_TOKEN_RE.test(rawToken)) throw new Error('Invalid pairing token');
+  if (!PAIR_TOKEN_RE.test(rawToken) && !PAIR_CODE_RE.test(rawToken)) throw new Error('Invalid pairing token');
+}
+
+/** Resolves the server base URL from forwarded headers or the request URL. */
+export function resolvePairServerUrl(req: Request): string {
+  const u = new URL(req.url);
+  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || u.protocol.replace(':', '');
+  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || u.host;
+  const scheme = proto === 'https' ? 'https' : 'http';
+  return `${scheme}://${host}`;
+}
+
+/** Builds the HTTP Response serving either the PowerShell (`?os=windows`) or POSIX pairing script. */
+export function buildPairScriptResponse(req: Request, secret: string): Response {
+  const serverUrl = resolvePairServerUrl(req);
+  const os = new URL(req.url).searchParams.get('os');
+  if (os === 'windows') {
+    return new Response(renderPowerShellPairScript({ serverUrl, token: secret }), {
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+    });
+  }
+  return new Response(renderPosixPairScript({ serverUrl, token: secret }), {
+    headers: { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  });
 }
 
 /** Renders a minimal POSIX shell script that reads exact hardware facts and POSTs to `/api/ingest`. */

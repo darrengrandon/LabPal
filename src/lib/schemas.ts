@@ -271,6 +271,26 @@ export const pairCreateSchema = z.object({
   targetIp: z.string().trim().max(64).optional().default(''),
 });
 
+export const browserPairSchema = z.object({
+  code: z.string().trim().min(1, 'Enter the 6-character code').max(20),
+  displayName: z.string().trim().max(80).optional().default(''),
+  userAgent: z.string().max(400).optional().default(''),
+  platform: z.string().max(80).optional().default(''),
+  uaModel: z.string().max(80).optional().default(''),
+  uaPlatform: z.string().max(80).optional().default(''),
+  uaPlatformVersion: z.string().max(40).optional().default(''),
+  uaArch: z.string().max(32).optional().default(''),
+  uaMobile: z.boolean().nullable().optional().default(null),
+  screenWidth: z.number().int().min(0).max(20_000).nullable().optional().default(null),
+  screenHeight: z.number().int().min(0).max(20_000).nullable().optional().default(null),
+  pixelRatio: z.number().min(0).max(16).nullable().optional().default(null),
+  maxTouchPoints: z.number().int().min(0).max(64).nullable().optional().default(null),
+  hardwareConcurrency: z.number().int().min(0).max(512).nullable().optional().default(null),
+  deviceMemoryGb: z.number().min(0).max(1024).nullable().optional().default(null),
+  timezone: z.string().max(80).optional().default(''),
+  language: z.string().max(32).optional().default(''),
+});
+
 export const ingestSchema = z.object({
   hostId: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
   name: z.string().trim().min(1).max(80),

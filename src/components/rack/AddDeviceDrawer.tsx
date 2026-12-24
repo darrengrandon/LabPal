@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { formatPairCode } from '@/lib/pair-code';
 import { archetypeInfo } from '@/lib/types';
 import type { DiscoveredDevice } from '@/server/discovery/scan';
-import { apiFetch, useCopy } from '../client';
+import { apiFetch, useCopy, useNow } from '../client';
+import { QrCode } from '../pair/QrCode';
 import { Empty, Notice, Skeleton, StatusLabel } from '../ui';
 import { IconBack, IconClose, IconCopy, IconPlus, IconRefresh } from '../icons';
 
-type PairSession = { id: string; token: string; expiresAt: number; label: string };
+type PairSession = { id: string; token: string; code: string; expiresAt: number; label: string };
 type PairStatus = {
   id: string;
   status: 'waiting' | 'connected' | 'expired';
@@ -14,6 +16,14 @@ type PairStatus = {
   hostId: string | null;
   host: { id: string; name: string; model: string; archetype: string; ip: string } | null;
 };
+
+function PairCountdown({ expiresAt }: { expiresAt: number }) {
+  const now = useNow(1000, expiresAt - 600_000);
+  const remSec = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const mm = Math.floor(remSec / 60);
+  const ss = String(remSec % 60).padStart(2, '0');
+  return <span className="xsmall muted num">{remSec > 0 ? `Expires in ${mm}:${ss}` : 'Expired'}</span>;
+}
 
 type Props = {
   open: boolean;
@@ -92,7 +102,7 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
     setPairErr(null);
     setPairingBusy(targetIp || label || 'manual');
     try {
-      const created = await apiFetch<{ id: string; token: string; expiresAt: number }>('/api/pair', {
+      const created = await apiFetch<{ id: string; token: string; code: string; expiresAt: number }>('/api/pair', {
         method: 'POST',
         json: { label, targetIp },
       });
@@ -141,10 +151,11 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
   }
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://labpal.lan:3000';
+  const joinUrl = pair ? `${origin}/join/${pair.code}` : '';
   const command = pair
     ? osTab === 'windows'
-      ? `irm '${origin}/pair/${pair.token}?os=windows' | iex`
-      : `curl -fsSL ${origin}/pair/${pair.token} | sh`
+      ? `irm '${origin}/p/${pair.code}?os=windows' | iex`
+      : `curl -sL ${origin}/p/${pair.code} | sh`
     : '';
 
   return (
@@ -247,8 +258,18 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
             <div className="stack">
               <div className="stack-sm gap-1">
                 <span className="small w-medium">{pair.label}</span>
-                <p className="small muted">Run this one-time command on the target machine. It reads real DMI, CPU, memory, disk and sensor facts and posts them straight to LabPal.</p>
+                <p className="small muted">Scan the QR code to link a phone or tablet with zero SSH, or run the short command on a computer.</p>
               </div>
+
+              <section className="panel panel-body pair-qr-row" aria-label="QR pairing code">
+                <QrCode value={joinUrl} label={`QR code to link ${pair.label}`} size={132} />
+                <div className="stack-sm gap-1 min-0 grow">
+                  <span className="label">Temporary code</span>
+                  <span className="pair-code" aria-label="Pairing code">{formatPairCode(pair.code)}</span>
+                  <PairCountdown expiresAt={pair.expiresAt} />
+                  <p className="xsmall muted">Scan to link a phone or tablet, or open /join</p>
+                </div>
+              </section>
 
               <div className="seg" role="group" aria-label="Target operating system">
                 <button type="button" aria-pressed={osTab === 'posix'} onClick={() => setOsTab('posix')}>
@@ -264,7 +285,7 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
               </pre>
 
               <div className="row-wrap">
-                <button type="button" className="btn btn-primary" onClick={() => void copy(command, 'Command copied')}>
+                <button type="button" className="btn btn-primary" onClick={() => void copy(command, 'Command')}>
                   <IconCopy width={16} height={16} />
                   Copy command
                 </button>

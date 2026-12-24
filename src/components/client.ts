@@ -134,14 +134,54 @@ export async function signOut() {
   window.location.replace('/login');
 }
 
-/** Copy to the clipboard with a status line for a Notice: "<what> copied." or how to recover. */
+function fallbackCopy(text: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const prev = document.getSelection?.();
+  const prevRange = prev && prev.rangeCount > 0 ? prev.getRangeAt(0) : null;
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.top = '-9999px';
+  area.style.left = '-9999px';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  let ok = false;
+  try {
+    area.focus({ preventScroll: true });
+    area.select();
+    area.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  } finally {
+    document.body.removeChild(area);
+    if (prev && prevRange) {
+      try {
+        prev.removeAllRanges();
+        prev.addRange(prevRange);
+      } catch {}
+    }
+  }
+  return ok;
+}
+
+/** Copy to the clipboard with an execCommand fallback for plain http:// LAN URLs. */
 export function useCopy() {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = useCallback(async (text: string, what: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopied(`${what} copied.`);
+        return;
+      } catch {
+        // Fall through to execCommand fallback (e.g. insecure LAN origins).
+      }
+    }
+    if (fallbackCopy(text)) {
       setCopied(`${what} copied.`);
-    } catch {
+    } else {
       setCopied('Copy failed: select the text manually.');
     }
   }, []);

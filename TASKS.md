@@ -269,3 +269,20 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
       `e2e/discovery.spec.ts` (desktop + mobile + live pairing + Add as monitor).
 - [x] 97. Final: lint, typecheck, Vitest (61/924), build, Playwright + Axe (207/207 incl. mobile
       reruns), lean 63 MB standalone build, Phase 10 summary with commit hashes.
+
+## Phase 11 — Short Codes, QR & Zero-SSH Device Join
+Commit after passing verification. No new dependencies; tokens test green; lean standalone build.
+- [x] 98. Short 6-char pairing codes: `src/lib/pair-code.ts` (31-char unambiguous alphabet,
+      case-insensitive/hyphen-tolerant normalization), `pair_tokens.code_hash` migration
+      (`drizzle/0007_bored_the_fury.sql`), atomic single-use `consumePairCode` &
+      `findValidPairCode`, and short alias route `GET /p/[code]` (`?os=windows` support).
+- [x] 99. Zero-SSH browser/phone linking: `src/lib/browser-device.ts`, `browserPairSchema`,
+      rate-limited `POST /api/pair/browser`, mobile-first `/join` & `/join/[code]` pages
+      (`JoinDeviceView.tsx`), registered in `tests/routes.test.ts`.
+- [x] 100. Pure-TS QR encoder & clipboard fallback: zero-dependency ISO/IEC 18004 QR encoder
+      (`src/lib/qr.ts`, v1–v10 EC M), inline token-styled `<QrCode />` + countdown timer +
+      short `/p/<code>` command in `AddDeviceDrawer.tsx`, and `execCommand('copy')` fallback
+      in `useCopy()` for plain `http://` LAN URLs.
+- [x] 101. Unit tests (`tests/qr.test.ts` with GF(256) RS syndrome + round-trip decoder,
+      expanded `tests/pair.test.ts`) and Playwright specs (`e2e/discovery.spec.ts`,
+      `e2e/join.spec.ts`); verified with lint, typecheck, and Vitest (62/932).

@@ -191,12 +191,13 @@ export type Channel = typeof channels.$inferSelect;
 export type Rack = typeof racks.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 
-/** Short-lived, single-use pairing tokens for 1-tap device onboarding (`/pair/[token]`). */
+/** Short-lived, single-use pairing tokens for 1-tap device onboarding (`/pair/[token]`, `/p/[code]`, `/join/[code]`). */
 export const pairTokens = sqliteTable(
   'pair_tokens',
   {
     id: text('id').primaryKey(),
     tokenHash: text('token_hash').notNull(),
+    codeHash: text('code_hash').notNull().default(''),
     label: text('label').notNull().default(''),
     targetIp: text('target_ip').notNull().default(''),
     createdAt: integer('created_at').notNull(),
@@ -204,5 +205,9 @@ export const pairTokens = sqliteTable(
     usedAt: integer('used_at'),
     hostId: text('host_id'),
   },
-  (t) => [index('pair_tokens_hash').on(t.tokenHash), index('pair_tokens_expires').on(t.expiresAt)],
+  (t) => [
+    index('pair_tokens_hash').on(t.tokenHash),
+    index('pair_tokens_code_hash').on(t.codeHash),
+    index('pair_tokens_expires').on(t.expiresAt),
+  ],
 );

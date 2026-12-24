@@ -13,6 +13,7 @@ const PUBLIC: Record<string, string> = {
   'GET /api/setup': 'first-run discovery; 409 once set up; rate-limited',
   'POST /api/setup': 'first-run wizard; 409 once set up; rate-limited',
   'POST /api/ingest': 'agents; bearer token, rate-limited, body-capped',
+  'POST /api/pair/browser': 'zero-SSH browser/phone pairing; gated by valid single-use 6-char code, rate-limited, body-capped',
 };
 /** Plain handlers outside `api()`: public, read-only, no cookies needed. */
 const PLAIN: Record<string, string> = {
@@ -21,6 +22,7 @@ const PLAIN: Record<string, string> = {
   'GET /status/rss.xml': 'public incident feed',
   'GET /api/status/feed': 'public incident feed, RSS or Atom; public monitors only',
   'GET /pair/[token]': 'one-time pairing script; unauthenticated curl/irm, rate-limited, requires valid single-use token',
+  'GET /p/[code]': 'short one-time pairing script alias; unauthenticated curl/irm, rate-limited, requires valid single-use 6-char code',
 };
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];

@@ -1,17 +1,9 @@
 import { getDb } from '@/server/db';
 import { clientKey, limiter } from '@/server/auth/limit';
 import { findValidPairToken } from '@/server/discovery/pair';
-import { renderPosixPairScript, renderPowerShellPairScript } from '@/server/discovery/scripts';
+import { buildPairScriptResponse } from '@/server/discovery/scripts';
 
 const scriptLimiter = () => limiter('pair-script', { limit: 30, windowMs: 5 * 60_000, maxBackoffMs: 30 * 60_000 });
-
-function resolveServerUrl(req: Request): string {
-  const u = new URL(req.url);
-  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || u.protocol.replace(':', '');
-  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || u.host;
-  const scheme = proto === 'https' ? 'https' : 'http';
-  return `${scheme}://${host}`;
-}
 
 export async function GET(req: Request, ctx: { params: Promise<{ token: string }> }) {
   const key = clientKey(req.headers);
@@ -33,14 +25,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
     });
   }
 
-  const serverUrl = resolveServerUrl(req);
-  const os = new URL(req.url).searchParams.get('os');
-  if (os === 'windows') {
-    return new Response(renderPowerShellPairScript({ serverUrl, token: raw }), {
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-    });
-  }
-  return new Response(renderPosixPairScript({ serverUrl, token: raw }), {
-    headers: { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-  });
+  return buildPairScriptResponse(req, raw);
 }
