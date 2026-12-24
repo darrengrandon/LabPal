@@ -41,7 +41,7 @@ export function PowerSection({ s, refresh }: { s: Settings; refresh: () => Promi
             void save(n);
           }}
         >
-          <div style={{ flex: '1 1 180px' }}>
+          <div style={{ flex: '0 1 280px' }}>
             <Field label="Price per kWh" htmlFor="power-price" error={error} hint="Leave empty to show energy only">
               <input id="power-price" className="input num" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.28" aria-invalid={!!error} aria-describedby={error ? 'power-price-err' : 'power-price-hint'} />
             </Field>

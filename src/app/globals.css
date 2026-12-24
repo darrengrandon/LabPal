@@ -550,7 +550,6 @@ fieldset.field > legend {
   gap: var(--s-4);
   align-content: start;
   min-width: 0;
-  max-width: 1440px;
 }
 
 .page-head {
@@ -988,6 +987,16 @@ a.list-row:hover {
   visibility: hidden;
 }
 
+/* The device drawer's way into the hardware inspector: the one primary action in the drawer. */
+.drawer-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: var(--hair);
+}
+
 .drawer-scroll {
   overflow-y: auto;
   padding: var(--s-4);
@@ -1251,7 +1260,7 @@ a.list-row:hover {
   position: relative;
   min-height: 520px;
   height: calc(100dvh - 160px);
-  max-height: 820px;
+  max-height: 1200px;
   border: var(--hair);
   border-radius: var(--r-2);
   background: var(--scene-bg);
@@ -1702,6 +1711,25 @@ a.mon-row:hover {
 
 .lvl[data-l='info'] {
   color: var(--text-muted);
+}
+
+/* Settings: one column up to laptop widths; two balanced columns of cards on wide screens. */
+.settings-cols {
+  display: grid;
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.settings-col {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
+  .settings-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---------- auth / setup ---------- */

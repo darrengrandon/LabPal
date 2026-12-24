@@ -33,24 +33,31 @@ export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_
 
   return (
     <aside className="drawer" data-open={open && !!host} aria-label={host ? `${host.name} details` : 'Device details'} aria-hidden={!open || !host} inert={!open || !host}>
-      <div className="panel-head" style={{ minHeight: 56 }}>
-        <div className="stack-sm gap-1 min-0">
-          <div className="row">
-            <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{host?.name ?? ''}</h2>
-            {host ? <StatusLabel s={host.status} /> : null}
+      <div>
+        <div className="panel-head" style={{ minHeight: 56 }}>
+          <div className="stack-sm gap-1 min-0">
+            <div className="row">
+              <h2 className="truncate" style={{ fontSize: 'var(--fs-md)' }}>{host?.name ?? ''}</h2>
+              {host ? <StatusLabel s={host.status} /> : null}
+            </div>
+            <span className="xsmall muted truncate">{host ? hostLine(host) : ''}</span>
           </div>
-          <span className="xsmall muted truncate">{host ? hostLine(host) : ''}</span>
-        </div>
-        <span className="spacer" />
-        {host ? (
-          <button type="button" className="btn" onClick={() => onInspect(host.id)} aria-label={`Inspect ${host.name} hardware`}>
-            <IconLayers />
-            Inspect
+          <span className="spacer" />
+          <button ref={closeRef} type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close details">
+            <IconClose />
           </button>
+        </div>
+        {host ? (
+          <div className="drawer-inspect">
+            <button type="button" className="btn btn-primary" onClick={() => onInspect(host.id)}>
+              <IconLayers />
+              <span>
+                Inspect <span className="sr-only">{host.name} </span>hardware
+              </span>
+            </button>
+            <span className="xsmall muted">Board, parts, exploded and thermal views</span>
+          </div>
         ) : null}
-        <button ref={closeRef} type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close details">
-          <IconClose />
-        </button>
       </div>
       <div className="tabs" role="tablist" aria-label="Device sections" style={{ padding: '0 var(--s-2)' }}>
         {tabs.map((t) => (

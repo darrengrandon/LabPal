@@ -180,3 +180,20 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       device and for the rack from live or estimated wattage.
 - [x] 69. Real DEMO_MODE screenshots in `docs/screenshots/` (desktop, Raspberry Pi 5 inspector, mobile).
 - [x] 70. Final: full check, lean standalone build, Phase 5 summary with commit hashes.
+
+## Phase 6 — Visual fidelity and wide layout (v1.5.x)
+- [x] 71. Full-width fluid desktop layout: no fixed page cap on the app pages (Rack 3D / 2D,
+      Network, Monitors, Files, Docker, Logs, Settings); Settings in two balanced columns on wide
+      screens with inputs kept to readable widths; `/status` stays narrow and centred. A clear
+      "Inspect hardware" action in the device drawer. `e2e/layout.spec.ts`.
+- [ ] 72. X-Ray chassis cutaway: enclosed devices (tower, rack server, mini PC, NAS) keep their
+      closed case as a frosted translucent shell with hairline edges; X-Ray toggle beside
+      Exploded and Thermal.
+- [ ] 73. Studio lighting and procedural PBR in the Inspector: key, cool rim and hemisphere
+      lights, PMREM room reflections; metalness / roughness per finish, procedural bump and
+      roughness maps (solder-mask traces, brushed aluminium, bead-blasted shroud), bevelled hero
+      parts. No new dependencies; tokens test green.
+- [ ] 74. Reference rebuilds: Raspberry Pi 5 from the official mechanical drawing
+      (RP-008347-DS), RTX 4070 SUPER Founders Edition from published specs and reviews; a lazy
+      Draco GLB loader for future licensed replicas in `public/models/`. Screenshot review loop.
+- [ ] 75. Final: screenshots at 1280x800, 1920x1080, 390x844; full check; log and summary.

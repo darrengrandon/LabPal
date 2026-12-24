@@ -16,25 +16,36 @@ export function SettingsView() {
   const s = usePoll<Settings>('/api/settings', 60_000);
   const h = usePoll<{ hosts: HostView[]; racks: RackView[] }>('/api/hosts', 15_000);
   return (
-    <div className="page" style={{ maxWidth: 960 }}>
+    <div className="page">
       <div className="page-head">
         <h1>Settings</h1>
       </div>
       {s.error ? <Notice tone="error">{s.error}</Notice> : null}
-      <HostsSection data={h.data} loading={h.loading} refresh={h.refresh} />
-      {s.data ? (
-        <>
-          <GeneralSection s={s.data} refresh={s.refresh} />
-          <QuietSection s={s.data} refresh={s.refresh} />
-          <PowerSection s={s.data} refresh={s.refresh} />
-          <BackupSection demo={s.data.demo} />
-          <AgentSection s={s.data} refresh={s.refresh} />
-          <SelfCheckSection s={s.data} refresh={s.refresh} />
-          {!s.data.demo ? <PasswordSection /> : null}
-        </>
-      ) : (
-        <div className="panel panel-body"><Skeleton rows={6} /></div>
-      )}
+      {/* Two columns on wide screens: devices and their data on the left, the install on the right. */}
+      <div className="settings-cols">
+        <div className="settings-col">
+          <HostsSection data={h.data} loading={h.loading} refresh={h.refresh} />
+          {s.data ? (
+            <>
+              <PowerSection s={s.data} refresh={s.refresh} />
+              <BackupSection demo={s.data.demo} />
+            </>
+          ) : null}
+        </div>
+        <div className="settings-col">
+          {s.data ? (
+            <>
+              <GeneralSection s={s.data} refresh={s.refresh} />
+              <QuietSection s={s.data} refresh={s.refresh} />
+              <AgentSection s={s.data} refresh={s.refresh} />
+              <SelfCheckSection s={s.data} refresh={s.refresh} />
+              {!s.data.demo ? <PasswordSection /> : null}
+            </>
+          ) : (
+            <div className="panel panel-body"><Skeleton rows={6} /></div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

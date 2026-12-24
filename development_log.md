@@ -1431,3 +1431,34 @@ build, Playwright with axe) before its commit.
     to suit the release you want to tag.
   - DMI cannot tell LFF from SFF bays, or a switch's model. Profiles take the most common
     homelab configuration, and switches match from their host model string.
+
+## M46 — Task 71: full-width fluid desktop layout
+
+- `.page` lost its `max-width: 1440px`, and Settings lost its inline 960 px cap. App pages now
+  fill the width beside the sidebar with the same 24 px page padding on both sides (16 px on
+  phones). At 1920x1080 the right-hand gap went from 288 px (768 px on Settings) to the page
+  padding. `/status` keeps its own centred 820 px column.
+- The 3D stage grows with the viewport beside the 280 px device list (1360 px wide at 1920).
+  Its height cap went from 820 to 1200 px, so tall screens are not left with an empty band.
+- Settings: two columns from 1440 px viewport width (`.settings-cols` / `.settings-col`). The
+  left column holds Hardware, Power cost and Backup and export; the right holds General, Alert
+  quiet hours, Agents, Self-check and Password. Below 1440 px it is one column in the same
+  order. Each column holds its cards at their natural height, so one tall card leaves no gap
+  in the other. The price-per-kWh field is capped at 280 px instead of stretching.
+- Device drawer: the inspector entry is now a primary "Inspect hardware" button in its own row
+  under the drawer head, with a one-line hint (board, parts, exploded and thermal views). It
+  was a plain "Inspect" button beside Close. The accessible name stays "Inspect <host>
+  hardware" (the host name is visually hidden), so the visible label is part of the name.
+- Tests: `e2e/layout.spec.ts` checks at 1920x1080 that every app page ends one page padding
+  from the edge, that the stage is wider than 1300 px with the device list at the right edge,
+  that Settings shows two columns, and that `/status` stays at most 820 px and centred. It
+  failed on the previous build (gaps of 288 / 768 px) and passes now.
+- Review captures: `docs/capture/layout.capture.ts` (run with
+  `pnpm screenshots docs/capture/layout.capture.ts`) captures every page at 1280, 1440, 1920 and
+  390 px into `/tmp/labpal-review/layout/`.
+- Verification: lint, typecheck, Vitest 55 files / 856 tests, build; Playwright 197 passed /
+  30 skipped, 1 failed: `inspector.spec.ts` "inspect a tower", a strict-mode clash between
+  "Parts list" and the drawer's "Hide parts list" when the parts drawer finished opening between
+  the helper's visibility check and its click. It passed 6 of 6 on its own
+  (`--repeat-each=6`) and is not touched by this change. The first full run also tripped the
+  timing budget in `heartbeats.test.ts` once (285 ms against 250); it passed on both re-runs.
