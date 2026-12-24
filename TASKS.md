@@ -253,3 +253,19 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
       toggle and admin password form; updated `e2e/setup.spec.ts` and `README.md`.
 - [x] 93. Final: lint, typecheck, Vitest (59/915), build, Playwright + Axe (205/205 incl. mobile
       storage rerun), lean 63 MB standalone build, Phase 9 summary with commit hashes.
+
+## Phase 10 — Discover & 1-Tap Pair
+Commit after each passing milestone. No new dependencies; tokens test green; lean standalone build.
+- [x] 94. LAN discovery: `src/server/discovery/arp.ts` (`/host/proc/net/arp` / `/proc/net/arp`),
+      `src/server/discovery/scan.ts` (mDNS + reverse DNS + lightweight TCP port hints, 3 s cap,
+      `DEMO_MODE` candidates), `GET /api/discovery/scan` (auth-protected), `tests/discovery.test.ts`.
+- [x] 95. 1-tap pairing: `pair_tokens` table (`drizzle/0006_sleepy_miracleman.sql`),
+      `src/server/discovery/pair.ts` (10 min single-use hashed tokens, atomic consume),
+      `src/server/discovery/scripts.ts` (POSIX + PowerShell real-hardware scripts, `sh -n`
+      verified), `/api/pair`, `/pair/[token]`, paired `/api/ingest` (`archetype: 'auto'` +
+      `chassisType`), `tests/routes.test.ts`, `tests/pair.test.ts`.
+- [x] 96. Add Device drawer UI: `AddDeviceDrawer.tsx` wired into Rack View and Settings (with
+      compact mobile header), `.drawer-global`/`.drawer-backdrop` tokens in `globals.css`,
+      `e2e/discovery.spec.ts` (desktop + mobile + live pairing + Add as monitor).
+- [x] 97. Final: lint, typecheck, Vitest (61/924), build, Playwright + Axe (207/207 incl. mobile
+      reruns), lean 63 MB standalone build, Phase 10 summary with commit hashes.

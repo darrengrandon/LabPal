@@ -1807,3 +1807,50 @@ Commits: `c30d748` (90), `803fa6f` (91), `3bb77e6` (92), and this summary commit
   immediate rerun). Standalone build **63 MB** (zero stray files). No new dependencies. Not pushed.
 - Next: ready to push and redeploy on the Dell OptiPlex 3060 Docker host.
 
+## M54 — Phase 10: Discover & 1-Tap Pair (tasks 94–97)
+Commits: `8772491` (94), `2589938` (95), `1d868e6` (96), mobile Rack header fix, and this
+summary commit (97).
+- 94 LAN device discovery:
+  - Added `src/server/discovery/arp.ts` (`import 'server-only'`, `/*turbopackIgnore: true*/`) to
+    parse `/host/proc/net/arp` (fallback `/proc/net/arp`), filtering incomplete, loopback,
+    link-local, multicast, and zero/broadcast addresses.
+  - Added `src/server/discovery/scan.ts` with read-only mDNS (`224.0.0.251:5353`), reverse DNS,
+    and fast TCP port probes (`22`, `80`, `443`, `3389`), 3 s cap, `classifyCandidate`, and
+    `DEMO_CANDIDATES` (`pi-garage.local`, `media-box.local`, `gateway.lan`).
+  - Exposed auth-protected `GET /api/discovery/scan` excluding already-added host IPs.
+  - Added `tests/discovery.test.ts`.
+- 95 1-tap pairing tokens, scripts & paired ingest:
+  - Added `pair_tokens` table (`drizzle/0006_sleepy_miracleman.sql`, indexed on `token_hash` and
+    `expires_at`) with SHA-256 hashed 10-minute single-use tokens (`src/server/discovery/pair.ts`).
+  - Added `src/server/discovery/scripts.ts` rendering minimal zero-estimate POSIX (`sh -n`
+    verified) and PowerShell 5+ hardware reader scripts that POST exact DMI/CPU/RAM/disk/temp
+    payloads to `/api/ingest` (with continuous `AGENT_MODE=true` / `peer.mjs` hint).
+  - Added auth-protected `POST / GET /api/pair` and rate-limited public `GET /pair/[token]`
+    (`?os=windows` for PowerShell), registered in `tests/routes.test.ts`.
+  - Extended `ingestSchema` with `archetype: 'auto'` (default, backwards-compatible) and
+    optional `chassisType`; updated `POST /api/ingest` to accept valid single-use pairing tokens,
+    resolve exact archetype/model on the server, and consume tokens atomically.
+  - Added `tests/pair.test.ts`.
+- 96 Add Device drawer UI:
+  - Added `.drawer-global`, `.drawer-backdrop`, and `.hide-mobile` token-based utilities in
+    `src/app/globals.css` (`tests/tokens.test.ts` green).
+  - Created `src/components/rack/AddDeviceDrawer.tsx` (auto-scan, Refresh, 1-tap **Add** →
+    **Pair & read hardware** with Linux/macOS & PowerShell toggle, **Copy command**, live
+    `"Waiting for device…"` → `"Connected · Exact hardware loaded"` polling, and 1-tap
+    **Add as monitor** for appliances). Only renders drawer contents when `open` so closed
+    drawers never leave `aria-busy="true"` skeletons in the DOM.
+  - Wired into `RackView.tsx` (hiding **Add device** and **Network map** while inspecting, and
+    folding **Network map** to an icon button on mobile so controls stay on one row clear of the
+    bottom sheets) and `HostsSection.tsx`.
+  - Added `e2e/discovery.spec.ts` covering discovery, pairing toggle, copy, real `/pair/[token]`
+    script fetch + `/api/ingest` live connect transition, and **Add as monitor**.
+- 97 Verification: lint ok, typecheck ok, build ok, Vitest **61 files / 924 tests passed**
+  (run with `--maxWorkers=2` due to unrelated host load ~21 from headless Godot autotests).
+  Full Playwright run passed **205/207** (31 skipped); mobile `storage.spec.ts` (`NAS drive`)
+  timed out on the `getAnimations()` 10 s poll under load and passed **1/1** (14.9 s) on rerun.
+  Mobile `inspector.spec.ts` (`deep link opens the inspector`) surfaced the wrapped Rack header
+  regression; after the compact mobile header fix it passed **1/1** (15.0 s), alongside
+  `discovery.spec.ts` + `layout.spec.ts` + `build.spec.ts` (**13/13 passed**, 11 skipped).
+  Standalone build **63 MB** (zero stray files). No new dependencies. Not pushed.
+- Next: ready to push and try Discover & 1-Tap Pair on the LAN.
+
