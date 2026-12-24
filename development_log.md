@@ -1560,3 +1560,27 @@ build, Playwright with axe) before its commit.
   the steps, and `tests/replicas.test.ts` guards files, credits, decoder and strays.
 - Verification: lint, typecheck, Vitest 57 files / 864 tests, build, Playwright 198 passed /
   30 skipped (full `./check.sh`). Standalone build 63 MB, unchanged; no new dependencies.
+
+## Phase 6 Summary: visual fidelity and wide layout
+
+| Task | Commit | What |
+| --- | --- | --- |
+| 71 | `31036ac` | Full-width fluid desktop layout; Settings in two columns; Inspect hardware in the drawer. |
+| 72–73 | `1b74fdf` | X-Ray chassis cutaway; studio lighting, PMREM reflections, procedural PBR finishes, bevels; lazy GLB / Draco replica loader. |
+| 74 | `62e71f7` | Raspberry Pi 5 from RP-008347-DS; RTX 4070 SUPER Founders Edition flow-through card. |
+| 75 | this entry | Final captures and check. |
+
+- Final captures in `/tmp/labpal-review/`. `layout/` has every page at 1280, 1440, 1920 and
+  390 px, including the pi-witness and forge inspectors. `inspector/` has close-ups (`pnpm
+  screenshots docs/capture/inspector.capture.ts`). The README set is at the top level. At
+  1920x1080 every app page ends one page padding from the right edge.
+- `./check.sh` passes: lint, typecheck, Vitest (57 files, 864 tests), build, and Playwright
+  (198 passed, 30 skipped by project), axe included. `tests/tokens.test.ts` is green, and
+  `e2e/build.spec.ts` confirms the lean standalone output (63 MB). No new dependencies.
+- Not done / worth knowing:
+  - `docs/screenshots/*.png` (README) still show the previous models. Run `SAVE=1 pnpm
+    screenshots` to refresh them.
+  - `inspector.spec.ts` "inspect a tower" can race under load (see M46).
+  - The Pi 5's wireless can, RAM lettering and silkscreen placement follow the drawing's
+    outlines and the free board area. The drawing does not show the silkscreen, so its
+    position is approximate.
