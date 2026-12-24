@@ -1192,3 +1192,34 @@ updating the machine is the owner's call.
     build machine's data and `.env` never shipped; an upgrade that keeps settings and the
     drop-in, changes only the port and keeps the previous version; uninstall versus purge.
   - Plus the unit's hardening lines and `systemd-analyze verify` (when available).
+
+## M39 — Task 62: README launch polish
+
+- **Quickstart in 60 seconds:** clone, `docker compose up -d`, open port 3000, set a password,
+  with demo mode as the no-hardware option. The first steps after that are a monitor, an alert
+  channel, and the Uptime Kuma import.
+- **Features:** rewritten as one list. The Phase 4 work is now included:
+  - alerts (quiet hours, reminders, notification log)
+  - the status page notice and Atom feed
+  - retention, the self-check and the opt-in release check
+  - towers and GPU, and lettering in the inspector
+- **Security in one minute:**
+  - Tailscale first, instead of a forwarded port.
+  - The Docker socket is root on the host: actions are off by default, there is a socket proxy
+    command, and the socket mount can be removed.
+  - The hardening defaults.
+  - An exact statement of outbound traffic (monitors, alert channels, the opt-in release check).
+  - A link to SECURITY.md.
+- **Install without Docker:** `sudo ./install.sh`, what it puts where, how to upgrade, the main
+  options, logs, and the smartmontools note. The configuration table lists the bare-metal
+  `DATA_DIR`.
+- **Screenshot placeholders:** in `docs/screenshots/`, matte neutral SVGs at the real capture sizes
+  (desktop 1280×800, mobile 390×844, Raspberry Pi 5 inspector 1280×800), each with alt text. The
+  README says to replace them with captures under the same names before a release.
+- **Tests:** `tests/readme.test.ts` (3):
+  - Every local link and image in the README exists.
+  - The files it names exist.
+  - Every `--option` it mentions is one `install.sh` accepts.
+  - Every image has alt text, and the placeholders keep their sizes.
+
+  Writing it caught a missing link to `deploy/labpal.service`.

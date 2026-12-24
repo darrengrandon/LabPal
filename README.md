@@ -2,48 +2,120 @@
 
 A self-hosted command center for a homelab: a 3D view of your hardware, uptime monitoring with
 alerts, Docker containers, and a file hub that works on a phone. One container, SQLite, no YAML.
+MIT licensed, 100% TypeScript.
 
-- **Rack view.** Single-board computers, mini PCs, NAS boxes and 1U/2U/4U servers and switches in a
-  10" or 19" rack, with status LEDs, thermal tint and link activity. Click a device for its
-  metrics, monitors and files. A 2D grid and a plain device list cover the same data. Arrange
-  devices in Settings: rack size, slot and height, checked for fit and overlap.
-- **Hardware inspector.** Open a device to see its parts: CPU, memory, drives, fans, ports, with
-  live load, temperature and activity on each. Drives show capacity, space used, mounts, RAID
-  membership, S.M.A.R.T. health (when `smartctl` is available) and the largest folders per
-  mount; serial numbers stay masked until you reveal them. Every part is also listed in plain
-  text and as 2D cards.
+![LabPal on a desktop: the rack view with status LEDs and the device list](docs/screenshots/desktop.svg)
+
+## Quickstart (60 seconds)
+
+You need Docker with Compose.
+
+```sh
+git clone https://github.com/darrengrandon/LabPal.git labpal && cd labpal
+docker compose up -d
+```
+
+Open `http://<this machine>:3000`. The setup wizard detects the machine and Docker and asks for
+an admin password; there is nothing else to configure. To look around first without your own
+hardware, set `DEMO_MODE: "true"` in `docker-compose.yml`: a sample homelab, no login.
+
+Then add your first monitor (Monitors, New monitor) and an alert channel (Monitors, Alerts).
+Coming from Uptime Kuma? Settings, Backup and export, imports its JSON backup or a CSV list.
+
+## Features
+
+- **Rack view.** Single-board computers, mini PCs, towers, NAS boxes and 1U/2U/4U servers and
+  switches in a 10" or 19" rack, with status LEDs, thermal tint and link activity. Click a device
+  for its metrics, monitors and files. A 2D grid and a plain device list cover the same data.
+  Arrange devices in Settings: rack size, slot and height, checked for fit and overlap.
+- **Hardware inspector.** Open a device to see its parts: CPU, memory, GPU, drives, fans, ports,
+  with live load, temperature and activity on each, lettered like the real parts. Drives show
+  capacity, space used, mounts, RAID membership, S.M.A.R.T. health (when `smartctl` is available)
+  and the largest folders per mount; serial numbers stay masked until you reveal them. Every
+  part is also listed in plain text and as 2D cards.
 - **Uptime.** HTTP(S) with status, keyword and TLS expiry checks; TCP; ping; DNS; Docker health.
   24 h / 7 d / 30 d uptime, response charts, incidents, maintenance windows, retries before an
-  alert. Alerts to Discord, Slack, Telegram, ntfy or any webhook, with a test button. A public
-  `/status` page for the monitors you choose, with your title and description, notes on
-  incidents, an RSS feed (`/status/rss.xml`) and SVG badges for READMEs (`/api/badge/<id>`).
+  alert.
+- **Alerts.** Discord, Slack, Telegram, ntfy or any webhook, with a test button. Quiet hours
+  (global, or per monitor) hold alerts overnight and send what is still true when they end.
+  Optional reminders while a monitor stays down. Every delivery is in the notification log:
+  sent, failed, or held, with the reason.
+- **Status page.** A public `/status` page for the monitors you choose, with your title,
+  description and a notice, incident notes, an RSS or Atom feed (`/api/status/feed`) and SVG
+  badges for READMEs (`/api/badge/<id>`).
 - **Docker.** Status, CPU and memory, live logs. Start, stop, restart and prune are opt-in.
 - **Agents.** Run the same image with `AGENT_MODE=true` on another machine to report its
   telemetry. A silent agent shows as down.
 - **Files.** Browse, search, preview images, video, PDF and code, upload large files in chunks,
   download, rename, move and delete, all inside one folder you choose.
 - **Find anything.** Ctrl+K (Cmd+K) jumps to pages, devices, monitors, containers and files.
-- **Backups.** Download a consistent database snapshot and restore it in Settings, export and
-  import the configuration as JSON, import monitors from Uptime Kuma, and export monitors,
-  incidents and events as CSV or JSON.
+- **Backups and history.** A consistent database snapshot to download and restore, configuration
+  export and import as JSON, monitors from Uptime Kuma, and monitors, incidents and events as CSV
+  or JSON. History is kept for 7, 30, 90 or 365 days and pruned hourly.
+- **System self-check.** Settings shows whether the database accepts writes, the scheduler is
+  ticking, and smartmontools and Docker are reachable. An optional release check asks GitHub for
+  new versions; it is off until you turn it on.
 
-## Run it
+<p>
+  <img src="docs/screenshots/mobile.svg" alt="LabPal on a phone: monitors and the bottom navigation" width="260">
+  <img src="docs/screenshots/raspberry-pi-5.svg" alt="The hardware inspector open on a Raspberry Pi 5" width="520">
+</p>
+
+## Security in one minute
+
+- **Reach it over Tailscale, not the internet.** LabPal is built for a private network. For
+  remote access, use the bundled Tailscale profile instead of forwarding a port; you get HTTPS
+  and only your tailnet can connect:
+
+  ```sh
+  TS_AUTHKEY=tskey-... docker compose --profile tailscale up -d   # https://labpal.<tailnet>.ts.net
+  ```
+
+- **The Docker socket is root on the host.** Container actions stay off until you enable them in
+  Settings. For narrower access, put a read-only socket proxy in front, so LabPal never sees the
+  socket:
+
+  ```sh
+  docker compose -f docker-compose.yml -f deploy/socket-proxy.yml up -d
+  ```
+
+  Without the proxy, Docker features need the socket's group:
+  `DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d`. If you do not need Docker
+  features, remove the socket mount.
+- **Hardened by default.** It runs as an unprivileged user with every capability dropped and a
+  read-only filesystem except its data folder. There is one admin account (scrypt, signed
+  HTTP-only cookies) and rate-limited sign-in. The file hub is locked to one folder, and it never
+  runs uploaded HTML or SVG in LabPal's origin. The only outbound requests are your monitors'
+  checks, your alert channels and, if you turn it on, the release check.
+
+The full threat model is in [SECURITY.md](SECURITY.md).
+
+## Install without Docker (Linux, Raspberry Pi)
+
+On a Raspberry Pi 5 or any 64-bit Linux with systemd, and Node.js 22 or newer installed
+system-wide (Raspberry Pi OS ships an older Node: install 22 from nodejs.org first):
 
 ```sh
-git clone <this repository> labpal && cd labpal
-docker compose up -d
+git clone https://github.com/darrengrandon/LabPal.git && cd LabPal
+sudo ./install.sh
 ```
 
-Open `http://<host>:3000`. The setup wizard detects the machine and Docker and asks for an admin
-password. To try it without your own hardware, set `DEMO_MODE: "true"` in `docker-compose.yml`.
+It builds the checkout as you (not as root), installs the server to `/opt/labpal` and the
+`labpal` systemd service, keeps data in `/var/lib/labpal` and settings in
+`/etc/labpal/labpal.env`, and prints the address when LabPal answers. The service
+([`deploy/labpal.service`](deploy/labpal.service)) runs as the unprivileged `labpal` user with
+systemd's sandboxing and no Linux capabilities.
 
-Docker features need the socket's group: `DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d`.
+- **Upgrade:** `git pull && sudo ./install.sh`. Data and settings are kept; the previous version
+  stays in `/opt/labpal.previous`.
+- **Options:** `--port 8080`, `--storage /srv/files` for the file hub, `--docker` to join the
+  docker group (root-equivalent; prefer `DOCKER_HOST` with a socket proxy), and `--uninstall`.
+  `--help` lists them all.
+- **Logs:** `journalctl -u labpal -f`.
 
-Private remote access over Tailscale, without opening ports:
-
-```sh
-TS_AUTHKEY=tskey-... docker compose --profile tailscale up -d   # https://labpal.<tailnet>.ts.net
-```
+For drive health install `smartmontools`. Reading S.M.A.R.T. data needs root, so on bare metal
+Storage marks the drives the service cannot read; the self-check shows whether `smartctl` is
+there.
 
 ### Another machine as an agent
 
@@ -58,7 +130,7 @@ docker run -d --name labpal-agent --restart unless-stopped \
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATA_DIR` | `/data` (image), `./data` | SQLite database, upload temp files |
+| `DATA_DIR` | `/data` (image), `/var/lib/labpal` (install.sh), `./data` | SQLite database, upload temp files |
 | `STORAGE_ROOT` | `$DATA_DIR/files` | Folder served by the file hub |
 | `DEMO_MODE` | `false` | Seeded sample homelab, no login |
 | `AGENT_MODE` | `false` | Report telemetry to `LABPAL_SERVER` instead of running the UI |
@@ -68,6 +140,9 @@ docker run -d --name labpal-agent --restart unless-stopped \
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Docker API socket |
 | `DOCKER_HOST` | unset | `tcp://host:port` or `unix:///path`; overrides `DOCKER_SOCKET` (used by `deploy/socket-proxy.yml`) |
 | `PORT` | `3000` | HTTP port |
+
+Everything else (alert channels, quiet hours, retention, the status page, rack layout) is set in
+the app and travels with the configuration export.
 
 ## Develop
 
@@ -79,6 +154,9 @@ DEMO_MODE=true pnpm dev
 
 Next.js (App Router), React Three Fiber, SQLite with Drizzle, zod, systeminformation, dockerode.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+The images in `docs/screenshots/` are placeholders; replace them with real captures (PNG, same
+names and sizes) before a release.
 
 ## License
 

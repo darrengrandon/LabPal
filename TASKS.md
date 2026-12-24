@@ -159,6 +159,6 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 60. System Self-Check panel in Settings: SQLite write access, smartmontools, Docker socket,
       last scheduler tick, opt-in non-blocking update check against GitHub releases.
 - [x] 61. Bare-metal `install.sh` + `labpal.service` (systemd) for Linux / Raspberry Pi.
-- [ ] 62. README launch polish: 60-second quickstart, features, security note (Tailscale-first,
+- [x] 62. README launch polish: 60-second quickstart, features, security note (Tailscale-first,
       socket proxy), screenshot placeholders (desktop, mobile, Raspberry Pi 5).
 - [ ] 63. Final: full check, Phase 4 summary with commit hashes.
