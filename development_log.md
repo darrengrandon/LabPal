@@ -1462,3 +1462,53 @@ build, Playwright with axe) before its commit.
   the helper's visibility check and its click. It passed 6 of 6 on its own
   (`--repeat-each=6`) and is not touched by this change. The first full run also tripped the
   timing budget in `heartbeats.test.ts` once (285 ms against 250); it passed on both re-runs.
+
+## M47 — Task 72: X-Ray chassis cutaway
+
+- `AssemblyModel.shell` holds the panels an open model leaves out: the tower's right side panel,
+  the rack server's and mini PC's lids, and the NAS's right side and top. `Builder.shell()`
+  adds them. The shell is never pickable.
+- X-Ray view, on by default for models with a shell and toggled beside Exploded and Thermal:
+  the shell and the case structure (part-less `chassis` / `chassisLight` shapes) draw as frosted
+  panels. Those panels are 10 % opaque, matte, double-sided and write no depth, so everything
+  inside stays visible and pickable. One line set draws their hairline edges at 32 %, with no
+  glow. With X-Ray off the model is the open case it was before.
+- Bug found on the way: `fitDrives` rebuilt the model without `shell`, so every host with a
+  storage report lost its X-Ray. `tests/xray.test.ts` (shell present for forge, atlas, tiny-01
+  and vault, inside the outline, case material only, kept through drive fitting; none on the
+  Pi) failed on that and passes with the fix in `drives.ts`.
+
+## M48 — Task 73: studio lighting and procedural PBR
+
+- Lights (`StudioLights` in `Inspector.tsx`):
+  - a neutral key from the front right above;
+  - a cool rim from behind;
+  - a dim fill and a hemisphere;
+  - the three.js `RoomEnvironment` through `PMREMGenerator` as `scene.environment`, at
+    intensity 0.4.
+
+  Positions scale with the model. The colours are tokens (`--scene-light-key`, `-rim`,
+  `-sky`). The Inspector canvas now uses PBR Neutral tone mapping, so bright metal rolls off
+  instead of clipping; base colours stay as the tokens give them. The rack scene is unchanged.
+- `src/components/inspector/finish.ts` gives every material key metalness, roughness and
+  environment strength, and one of five grains:
+  - solder-mask traces (copper runs at 0 / 45 / 90° with vias);
+  - brushed aluminium;
+  - bead blast;
+  - fine grain;
+  - none.
+
+  Grains are greyscale bump and roughness `DataTexture`s from a seeded hash: no images, no
+  colour strings. A small shader patch box-projects them in model millimetres (instance
+  transform applied), so grain density is the same on every instance whatever its scale.
+- New materials:
+  - `copper`: heat pipes and cold plates;
+  - `steel`: stainless port shields, the nickel SoC lid and shield cans;
+  - `anodized`: black anodised shrouds.
+- Shapes can be bevelled (`rbox`, radius in mm; drawn unbatched with `RoundedBoxGeometry`, one
+  geometry per size) and turned about y (`ry`; bounds take the rotated footprint).
+- Review loop (`docs/capture/inspector.capture.ts`): the first pass showed the trace bump as
+  crackle and nickel / stainless clipping to white. Bump went from 0.35 to 0.1. Steel and
+  brushed metal reflect less. Neutral tone mapping and a softer key and rim brought the SoC lid
+  from 240 to about 205.
+

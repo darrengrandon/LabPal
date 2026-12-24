@@ -61,6 +61,14 @@
   --scene-hw-label-blue: #3f566f;
   --scene-hw-label-silver: #a9aeac;
   --scene-hw-cable: #3a3f3c;
+  /* Metal finishes: heat pipes, stainless port shields, black anodised shrouds. */
+  --scene-hw-copper: #a0694a;
+  --scene-hw-steel: #a7aca9;
+  --scene-hw-anodized: #222425;
+  /* Inspector studio lights: neutral key, cool rim, sky of the hemisphere fill. */
+  --scene-light-key: #fff8f0;
+  --scene-light-rim: #d6e2ff;
+  --scene-light-sky: #f2f4f6;
 }
 
 [data-theme='light'] {

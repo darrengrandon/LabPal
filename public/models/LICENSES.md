@@ -23,3 +23,24 @@ replace.
 Record it here before committing the file: title, author, source URL, licence with a link to its
 text, the date it was checked, and any changes made (decimation, compression, renamed nodes).
 CC BY assets also need the attribution shown in the app where the model is used.
+
+## Drop-in replicas (GLB loader)
+
+The Inspector can show a licensed glTF / GLB replica in place of a procedural model. Nothing is
+installed today, so the loader costs nothing: its code is a separate chunk fetched only when a
+profile has a replica, and no model files or Draco decoder ship.
+
+To add one:
+
+1. Check the asset against the rules above and record it in the table, with the file name.
+2. Author or convert it into the procedural model's frame: millimetres (or set `scale`), y up,
+   origin at the centre of the footprint on the floor, +z towards the front of the device. Name
+   the nodes that are parts after their part ids (`soc`, `ram`, `gpu`, `usb3`, ...) so they stay
+   pickable; see the profile in `src/lib/hardware/catalog/`.
+3. Put the file in this folder and add it to `REPLICAS` in `src/lib/hardware/replicas.ts`.
+4. Draco-compressed files: set `draco: true` and copy `draco_decoder.wasm` and
+   `draco_wasm_wrapper.js` from `node_modules/three/examples/jsm/libs/draco/gltf/` into
+   `public/models/draco/` (Apache-2.0, from the three.js distribution; about 250 KB).
+
+`tests/replicas.test.ts` fails if a replica's file, credit or decoder is missing, or if a model
+file ships that no replica uses.

@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { PowerPanel } from '../power/PowerPanel';
 import { POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 import { pct } from '@/lib/format';
+import { replicaFor } from '@/lib/hardware/replicas';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
 const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading hardware model" /> });
@@ -109,6 +110,8 @@ export function RackView({ initial }: { initial: Data }) {
   const [inspectFit, setInspectFit] = useState(0);
   const [exploded, setExploded] = useState(false);
   const [thermal, setThermal] = useState(false);
+  // X-Ray: enclosed devices show their closed case as a frosted shell; on until turned off.
+  const [xray, setXray] = useState(true);
   const startInspect = (id: string) => {
     setSelectedId(id);
     setDrawerOpen(false);
@@ -118,6 +121,7 @@ export function RackView({ initial }: { initial: Data }) {
     setPartsOpen(null);
     setExploded(false);
     setThermal(false);
+    setXray(true);
   };
   if (!deviceParam && handledParam) setHandledParam(null);
   const paramKey = deviceParam ? `${deviceParam}${inspectParam ? '+inspect' : ''}` : null;
@@ -186,6 +190,7 @@ export function RackView({ initial }: { initial: Data }) {
   const parts = resolved ? inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage) : [];
   const readings = inspected && thermal ? thermalReadings(parts, inspected) : [];
   const offsets = assembly && exploded ? cachedExplode(assembly, parts) : undefined;
+  const hasShell = !!assembly?.shell?.length;
   const toggleExploded = () => {
     setExploded((v) => !v);
     setInspectFit((t) => t + 1);
@@ -259,6 +264,8 @@ export function RackView({ initial }: { initial: Data }) {
                         heat={thermal ? thermalTints(readings) : partTints(resolved.profile, inspected)}
                         mute={thermal}
                         offsets={offsets}
+                        xray={hasShell && xray}
+                        replica={replicaFor(resolved.profile.id)}
                         ledState={ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length)}
                         fitToken={inspectFit}
                         reduced={reduced}
@@ -282,6 +289,11 @@ export function RackView({ initial }: { initial: Data }) {
                   ) : null}
                   {show3d ? (
                     <div className="seg" role="group" aria-label="Model views">
+                      {hasShell ? (
+                        <button type="button" aria-pressed={xray} onClick={() => setXray((v) => !v)}>
+                          X-Ray
+                        </button>
+                      ) : null}
                       <button type="button" aria-pressed={exploded} onClick={toggleExploded}>
                         Exploded
                       </button>

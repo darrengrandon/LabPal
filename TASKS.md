@@ -186,10 +186,10 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
       Network, Monitors, Files, Docker, Logs, Settings); Settings in two balanced columns on wide
       screens with inputs kept to readable widths; `/status` stays narrow and centred. A clear
       "Inspect hardware" action in the device drawer. `e2e/layout.spec.ts`.
-- [ ] 72. X-Ray chassis cutaway: enclosed devices (tower, rack server, mini PC, NAS) keep their
+- [x] 72. X-Ray chassis cutaway: enclosed devices (tower, rack server, mini PC, NAS) keep their
       closed case as a frosted translucent shell with hairline edges; X-Ray toggle beside
       Exploded and Thermal.
-- [ ] 73. Studio lighting and procedural PBR in the Inspector: key, cool rim and hemisphere
+- [x] 73. Studio lighting and procedural PBR in the Inspector: key, cool rim and hemisphere
       lights, PMREM room reflections; metalness / roughness per finish, procedural bump and
       roughness maps (solder-mask traces, brushed aluminium, bead-blasted shroud), bevelled hero
       parts. No new dependencies; tokens test green.

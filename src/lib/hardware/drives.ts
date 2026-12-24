@@ -128,7 +128,7 @@ export function fitDrives(model: AssemblyModel, drives: StorageDrive[]): Fitted 
   });
 
   // Slots are consumed here: the fitted model is final.
-  return { model: { parts: lifted, leds, ...(model.view ? { view: model.view } : {}) }, placed };
+  return { model: { parts: lifted, leds, ...(model.view ? { view: model.view } : {}), ...(model.shell ? { shell: model.shell } : {}) }, placed };
 }
 
 const cache = new Map<string, Fitted>();

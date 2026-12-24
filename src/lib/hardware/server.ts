@@ -194,5 +194,7 @@ export function serverAssembly(profile: HardwareProfile, brand?: Branding): Asse
   // Optional M.2 boot card (BOSS-style) flat on the board between the CPUs' DIMMs and the rear I/O.
   const bootZ = Math.max(rear + 215, cpuZ - dimmLen / 2 - 75);
   for (const dz of [-14, 14]) b.optionalSlot('m2', m2([0, top + 6.6, bootZ + dz]), 'boot', [box([0, top + 5.8, bootZ], [96, 1.6, 58], 'pcb'), ...[-40, 40].map((dx) => box([dx, top + 2.5, bootZ], [5, 5, 5], 'metalDark'))]);
+  // The lid, for the X-Ray view.
+  b.shell(box([0, H - 0.75, 0], [W, 1.5, D], 'chassis'));
   return b.build();
 }

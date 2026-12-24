@@ -182,6 +182,8 @@ export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
     }
     b.led([W / 2 - 22, 12, front + 0.3], 'power', 'power');
   }
+  // The lid, for the X-Ray view.
+  b.shell(box([0, H - 0.75, 0], [W, 1.5, D], 'chassis'));
   return b.build();
 }
 
@@ -264,6 +266,8 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
   }
   if (pcie) b.part('pcie', box([pcieX, boardTop + 5, boardZ], [8, 10, Math.min(50, depth - 6)], 'plastic'), box([pcieX, 34, rear + 2.6], [24, 44, 1.2], 'metal'), box([pcieX, 34, rear - 0.05], [16, 34, 0.1], 'slot'));
   // Open top and right side: look down past the trays at the drives and the board.
+  // Right side panel and top cover, for the X-Ray view.
+  b.shell(box([W / 2 - 1, H / 2, 0], [2, H, D], 'chassis'), box([0, H - 1, 0], [W, 2, D], 'chassis'));
   return b.viewFrom([0.85, 0.95, 0.7]).build();
 }
 

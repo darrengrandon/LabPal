@@ -28,11 +28,15 @@ export const MAT_TOKENS = {
   labelBlue: 'scene-hw-label-blue',
   labelSilver: 'scene-hw-label-silver',
   cable: 'scene-hw-cable',
+  copper: 'scene-hw-copper',
+  steel: 'scene-hw-steel',
+  anodized: 'scene-hw-anodized',
 } as const;
 export type Mat = keyof typeof MAT_TOKENS;
 
 export type Shape =
-  | { t: 'box'; p: V3; s: V3; m: Mat }
+  /** `r`: edge bevel radius (hero parts, drawn unbatched); `ry`: turn about y, radians. */
+  | { t: 'box'; p: V3; s: V3; m: Mat; r?: number; ry?: number }
   /** Cylinder of radius r and length h along `axis` (default y). */
   | { t: 'cyl'; p: V3; r: number; h: number; m: Mat; axis?: 'x' | 'y' | 'z' }
   /**
@@ -73,6 +77,11 @@ export type AssemblyModel = {
   leds: { p: V3; part: string; role: 'power' | 'activity' | 'link' | 'status' }[];
   /** Direction from the model towards the default camera; defaults to a front-right three-quarter view. */
   view?: V3;
+  /**
+   * The closed case of an enclosed device (lid, side panel): left out of the open model, drawn
+   * as a frosted translucent shell in X-Ray view. Never pickable.
+   */
+  shell?: Shape[];
 };
 
 export type Bounds = { min: V3; max: V3 };
@@ -87,7 +96,13 @@ export function shapeBounds(s: Shape): Bounds {
   }
   if (s.t === 'box') {
     const [x, y, z] = s.p;
-    const [w, h, d] = s.s;
+    const h = s.s[1];
+    let [w, , d] = s.s;
+    if (s.ry) {
+      const c = Math.abs(Math.cos(s.ry));
+      const n = Math.abs(Math.sin(s.ry));
+      [w, d] = [w * c + d * n, w * n + d * c];
+    }
     return { min: [x - w / 2, y - h / 2, z - d / 2], max: [x + w / 2, y + h / 2, z + d / 2] };
   }
   const half: V3 = s.axis === 'x' ? [s.h / 2, s.r, s.r] : s.axis === 'z' ? [s.r, s.r, s.h / 2] : [s.r, s.h / 2, s.r];
@@ -150,6 +165,12 @@ export class Builder {
     return this;
   }
   view?: V3;
+  shellShapes: Shape[] = [];
+  /** Panels of the closed case, shown only in X-Ray view (see `AssemblyModel.shell`). */
+  shell(...shapes: (Shape | Shape[])[]) {
+    this.shellShapes.push(...shapes.flat());
+    return this;
+  }
   /** Look in from this direction by default (e.g. through an open side panel). */
   viewFrom(v: V3) {
     this.view = v;
@@ -160,6 +181,7 @@ export class Builder {
       parts: this.parts,
       leds: this.leds,
       ...(this.view ? { view: this.view } : {}),
+      ...(this.shellShapes.length ? { shell: this.shellShapes } : {}),
       ...(this.slots.length ? { slots: this.slots } : {}),
       ...(this.optional.length ? { optional: { slots: this.optional, carriers: this.carriers } } : {}),
     };
@@ -167,6 +189,8 @@ export class Builder {
 }
 
 export const box = (p: V3, s: V3, m: Mat): Shape => ({ t: 'box', p, s, m });
+/** A box with bevelled edges (radius r, mm), optionally turned about y by ry radians. */
+export const rbox = (p: V3, s: V3, m: Mat, r: number, ry?: number): Shape => ({ t: 'box', p, s, m, r, ...(ry ? { ry } : {}) });
 export const text = (p: V3, w: number, d: number, value: string, size: number, m: Mat = 'silk', rot: 0 | 90 = 0): Shape => ({ t: 'text', p, w, d, text: value, size, m, rot });
 
 /** Lettering in a given style and orientation, with an optional sublabel (see `Shape`). */

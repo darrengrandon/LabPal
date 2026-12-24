@@ -96,6 +96,8 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
     b.led([boardX + 17, H - 84.5, rear - 0.3], 'nic', 'link');
   }
   b.part('fans', [...fan([20, H - 140, front - 20], 120, 25), ...fan([20, cpuY, rear + 15], 120, 25)].slice(0, count('fans', 2) >= 2 ? 12 : 6));
+  // The right side panel, for the X-Ray view.
+  b.shell(box([W / 2 - 1, H / 2, 0], [2, H, D], 'chassis'));
   // Look in through the open right side.
   return b.viewFrom([1, 0.3, 0.42]).build();
 }

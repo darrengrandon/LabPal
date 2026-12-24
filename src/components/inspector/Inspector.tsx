@@ -1,8 +1,15 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { finishMaterial } from './finish';
+import type { Replica } from '@/lib/hardware/replicas';
+
+/** Licensed GLB replicas load in their own chunk, fetched only when a profile has one. */
+const ReplicaModel = lazy(() => import('./ReplicaModel'));
 import { modelBounds, partBounds, type AssemblyModel, type Bounds, type Mat, type Shape, type TextFace, type V3 } from '@/lib/hardware/shapes';
 import { shifted } from '@/lib/hardware/views';
 import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
@@ -17,27 +24,64 @@ const AXIS_ROT: Record<'x' | 'y' | 'z', THREE.Quaternion> = {
   z: new THREE.Quaternion().setFromUnitVectors(Y_UP, new THREE.Vector3(0, 0, 1)),
 };
 
-const MAT_FINISH: Partial<Record<Mat, { roughness: number; metalness: number }>> = {
-  gold: { roughness: 0.45, metalness: 0.7 },
-  metal: { roughness: 0.4, metalness: 0.75 },
-  metalDark: { roughness: 0.5, metalness: 0.6 },
-  pcb: { roughness: 0.7, metalness: 0.05 },
-};
-
 export type Tint = { color: string; amount: number };
 
-/** One instanced mesh: all shapes of one part, one material, one primitive. */
-function ShapeInstances({ shapes, color, mat, partId, tint, onPick, onHover }: { shapes: Shape[]; color: string; mat: Mat; partId: string | null; tint?: Tint; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+type BoxShape = Extract<Shape, { t: 'box' }>;
+
+/** Shared bevelled box geometry per size and radius (hero parts are few, sizes repeat). */
+const bevelGeos = new Map<string, THREE.BufferGeometry>();
+function bevelGeometry(s: BoxShape) {
+  const [w, h, d] = s.s;
+  const r = Math.max(0.01, Math.min(s.r ?? 0, Math.min(w, h, d) / 2 - 0.01));
+  const key = `${w}|${h}|${d}|${r}`;
+  let g = bevelGeos.get(key);
+  if (!g) {
+    if (bevelGeos.size > 512) bevelGeos.clear();
+    g = new RoundedBoxGeometry(w, h, d, 3, r);
+    bevelGeos.set(key, g);
+  }
+  return g;
+}
+
+/** Pointer handlers for a pickable part; structure ignores the pointer entirely. */
+function pickHandlers(partId: string | null, onPick: (id: string) => void, onHover: (id: string | null) => void) {
+  if (partId === null) return { raycast: () => null };
+  return {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      if (e.delta > 6) return; // orbit drag, not a click
+      onPick(partId);
+    },
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      onHover(partId);
+    },
+    onPointerOut: () => onHover(null),
+  };
+}
+
+/** Frosted case panel for the X-Ray view: translucent, matte, never hiding what is inside. */
+function frostedMaterial(color: string) {
+  return new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.1, roughness: 0.95, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+}
+
+/**
+ * One part's shapes of one material and primitive: an instanced mesh for plain boxes and
+ * cylinders, one mesh per bevelled box. `frosted` draws them as the X-Ray shell.
+ */
+function ShapeInstances({ shapes, color, mat, partId, tint, frosted, onPick, onHover }: { shapes: Shape[]; color: string; mat: Mat; partId: string | null; tint?: Tint; frosted?: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   const cyl = shapes[0]?.t === 'cyl';
+  const bevelled = shapes[0]?.t === 'box' && !!shapes[0].r;
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
     shapes.forEach((s, i) => {
       tmpObj.position.set(...s.p);
       if (s.t === 'box') {
-        tmpObj.quaternion.identity();
+        if (s.ry) tmpObj.quaternion.setFromAxisAngle(Y_UP, s.ry);
+        else tmpObj.quaternion.identity();
         tmpObj.scale.set(...s.s);
       } else if (s.t === 'cyl') {
         tmpObj.quaternion.copy(AXIS_ROT[s.axis ?? 'y']);
@@ -55,35 +99,87 @@ function ShapeInstances({ shapes, color, mat, partId, tint, onPick, onHover }: {
     if (!tint || tint.amount <= 0) return color;
     return `#${new THREE.Color(color).lerp(new THREE.Color(tint.color), Math.min(1, tint.amount)).getHexString()}`;
   }, [color, tint]);
-  const finish = MAT_FINISH[mat] ?? { roughness: 0.85, metalness: 0.1 };
-  const pickable = partId !== null;
+  const material = useMemo(() => (frosted ? frostedMaterial(finalColor) : finishMaterial(mat, finalColor)), [frosted, mat, finalColor]);
+  useEffect(() => () => material.dispose(), [material]);
+  const handlers = pickHandlers(frosted ? null : partId, onPick, onHover);
+  if (bevelled)
+    return (
+      <>
+        {(shapes as BoxShape[]).map((s, i) => (
+          <mesh key={i} geometry={bevelGeometry(s)} material={material} position={s.p} rotation={[0, s.ry ?? 0, 0]} renderOrder={frosted ? 2 : 0} {...handlers} />
+        ))}
+      </>
+    );
   return (
-    <instancedMesh
-      ref={ref}
-      args={[undefined, undefined, shapes.length]}
-      raycast={pickable ? undefined : () => null}
-      onClick={
-        pickable
-          ? (e: ThreeEvent<MouseEvent>) => {
-              e.stopPropagation();
-              if (e.delta > 6) return; // orbit drag, not a click
-              onPick(partId);
-            }
-          : undefined
-      }
-      onPointerOver={
-        pickable
-          ? (e: ThreeEvent<PointerEvent>) => {
-              e.stopPropagation();
-              onHover(partId);
-            }
-          : undefined
-      }
-      onPointerOut={pickable ? () => onHover(null) : undefined}
-    >
-      {cyl ? <cylinderGeometry args={[1, 1, 1, 20]} /> : <boxGeometry args={[1, 1, 1]} />}
-      <meshStandardMaterial color={finalColor} roughness={finish.roughness} metalness={finish.metalness} />
+    <instancedMesh ref={ref} args={[undefined, material, shapes.length]} renderOrder={frosted ? 2 : 0} {...handlers}>
+      {cyl ? <cylinderGeometry args={[1, 1, 1, 28]} /> : <boxGeometry args={[1, 1, 1]} />}
     </instancedMesh>
+  );
+}
+
+/** Hairline edges of the X-Ray shell's boxes, one line set for the whole case. */
+function ShellEdges({ shapes, color }: { shapes: Shape[]; color: string }) {
+  const geo = useMemo(() => {
+    const pts: number[] = [];
+    const corner = new THREE.Vector3();
+    for (const s of shapes) {
+      if (s.t !== 'box') continue;
+      const half = s.s.map((v) => v / 2) as V3;
+      const rot = new THREE.Quaternion().setFromAxisAngle(Y_UP, s.ry ?? 0);
+      const c = (i: number) => corner.set(i & 1 ? half[0] : -half[0], i & 2 ? half[1] : -half[1], i & 4 ? half[2] : -half[2]).applyQuaternion(rot).add(new THREE.Vector3(...s.p)).toArray();
+      for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const) pts.push(...c(a), ...c(b));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [shapes]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} raycast={() => null} renderOrder={3}>
+      <lineBasicMaterial color={color} transparent opacity={0.32} depthWrite={false} />
+    </lineSegments>
+  );
+}
+
+/**
+ * Studio rig: soft neutral key from the front right above, a cool rim from behind, a dim fill
+ * and a hemisphere, with the room environment (PMREM) for reflections on metal. No shadows, no
+ * glow: highlights come from roughness and the environment.
+ */
+function StudioLights({ bounds, colors }: { bounds: Bounds; colors: SceneColors }) {
+  const gl = useThree((s) => s.gl);
+  const get = useThree((s) => s.get);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const scene = get().scene;
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const env = pmrem.fromScene(room, 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = 0.4;
+    invalidate();
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
+      room.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
+    };
+  }, [gl, get, invalidate]);
+  const size = Math.max(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]);
+  const c = bounds.min.map((v, i) => (v + bounds.max[i]!) / 2) as V3;
+  const at = (dx: number, dy: number, dz: number): V3 => [c[0] + dx * size, c[1] + dy * size, c[2] + dz * size];
+  return (
+    <>
+      <hemisphereLight args={[colors['scene-light-sky'], colors['scene-floor'], 0.45]} />
+      <directionalLight position={at(1.1, 1.8, 1.4)} color={colors['scene-light-key']} intensity={1.15} />
+      <directionalLight position={at(-1.6, 1.2, -1.4)} color={colors['scene-light-rim']} intensity={0.7} />
+      <directionalLight position={at(-1.4, 0.4, 1.2)} color={colors['scene-light-key']} intensity={0.3} />
+    </>
   );
 }
 
@@ -208,7 +304,10 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
   return null;
 }
 
-type Group = { key: string; partId: string | null; mat: Mat; shapes: Shape[] };
+type Group = { key: string; partId: string | null; mat: Mat; shapes: Shape[]; frosted?: boolean };
+
+/** Case panels: structure in a chassis finish, frosted in the X-Ray view. */
+const isCase = (partId: string | null, s: Shape) => partId === null && (s.m === 'chassis' || s.m === 'chassisLight');
 
 const ZERO: V3 = [0, 0, 0];
 
@@ -235,16 +334,18 @@ function PartGroup({ offset, reduced, children }: { offset: V3; reduced: boolean
 }
 type TextShape = Extract<Shape, { t: 'text' }>;
 
-function groupShapes(model: AssemblyModel): Group[] {
+function groupShapes(model: AssemblyModel, xray: boolean): Group[] {
   const map = new Map<string, Group>();
-  for (const part of model.parts)
-    for (const s of part.shapes) {
-      if (s.t === 'text') continue;
-      const key = `${part.id ?? '-'}|${s.m}|${s.t}`;
-      const g = map.get(key) ?? { key, partId: part.id, mat: s.m, shapes: [] };
-      g.shapes.push(s);
-      map.set(key, g);
-    }
+  const add = (partId: string | null, s: Shape, frosted: boolean) => {
+    if (s.t === 'text') return;
+    const kind = s.t === 'box' && s.r ? 'rbox' : s.t;
+    const key = `${partId ?? '-'}|${s.m}|${kind}${frosted ? '|x' : ''}`;
+    const g = map.get(key) ?? { key, partId, mat: s.m, shapes: [], frosted };
+    g.shapes.push(s);
+    map.set(key, g);
+  };
+  for (const part of model.parts) for (const s of part.shapes) add(part.id, s, xray && isCase(part.id, s));
+  if (xray) for (const s of model.shell ?? []) add(null, s, true);
   return [...map.values()];
 }
 
@@ -326,14 +427,19 @@ export type InspectorProps = {
   mute?: boolean;
   /** Exploded view: offset per part id in millimetres. */
   offsets?: Record<string, V3>;
+  /** X-Ray view: the closed case as a frosted shell (models with a `shell`). */
+  xray?: boolean;
+  /** A drop-in GLB replica that replaces the procedural meshes (see `replicas.ts`). */
+  replica?: Replica;
   ledState?: (part: string, role: string, i: number) => LedState;
   fitToken: number;
   reduced: boolean;
   onError: () => void;
 };
 
-function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, ledState, fitToken, reduced }: InspectorProps) {
-  const groups = useMemo(() => groupShapes(model), [model]);
+function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, replica, ledState, fitToken, reduced }: InspectorProps) {
+  const groups = useMemo(() => groupShapes(model, xray), [model, xray]);
+  const caseShapes = useMemo(() => (xray ? [...model.parts.flatMap((p) => p.shapes.filter((s) => isCase(p.id, s))), ...(model.shell ?? [])] : []), [model, xray]);
   const texts = useMemo(() => model.parts.flatMap((p) => p.shapes.filter((s): s is TextShape => s.t === 'text').map((s) => ({ s, partId: p.id }))), [model]);
   // Meshes and lettering per part, so each part moves as one in the exploded view.
   const byPart = useMemo(() => {
@@ -369,27 +475,38 @@ function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPa
     const all = [bounds, ...[...pBounds].map(([id, b]) => shifted(b, offsets[id]))];
     return { min: [0, 1, 2].map((k) => Math.min(...all.map((b) => b.min[k]!))) as V3, max: [0, 1, 2].map((k) => Math.max(...all.map((b) => b.max[k]!))) as V3 };
   }, [bounds, pBounds, offsets]);
+  const partIds = useMemo(() => new Set(model.parts.flatMap((p) => (p.id ? [p.id] : []))), [model]);
   const tintFor = (id: string | null): Tint | undefined => {
     const h = id ? heat?.[id] : undefined;
     if (h) return { color: colors['scene-heat'], amount: h };
     return mute ? { color: colors['scene-bg'], amount: 0.6 } : undefined;
   };
-  return (
+  const procedural = (
     <>
-      <color attach="background" args={[colors['scene-bg']]} />
-      <hemisphereLight args={[0xffffff, colors['scene-floor'], 1.2]} />
-      <directionalLight position={[bounds.max[0] * 2 + 40, bounds.max[1] * 4 + 120, bounds.max[2] * 2 + 80]} intensity={1.4} />
-      <directionalLight position={[-bounds.max[0] * 3 - 60, 60, -bounds.max[2] * 2 - 40]} intensity={0.4} />
       {byPart.map(([id, p]) => (
         <PartGroup key={id || '-'} offset={(id && offsets?.[id]) || ZERO} reduced={reduced}>
           {p.groups.map((g) => (
-            <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={tintFor(g.partId)} onPick={pick} onHover={setHover} />
+            <ShapeInstances key={g.key} shapes={g.shapes} mat={g.mat} color={colors[matToken(g.mat)]} partId={g.partId} tint={g.frosted ? undefined : tintFor(g.partId)} frosted={g.frosted} onPick={pick} onHover={setHover} />
           ))}
           {p.texts.map((s, i) => (
             <PrintedText key={i} s={s} color={colors[matToken(s.m)]} />
           ))}
         </PartGroup>
       ))}
+    </>
+  );
+  return (
+    <>
+      <color attach="background" args={[colors['scene-bg']]} />
+      <StudioLights bounds={bounds} colors={colors} />
+      {replica ? (
+        <Suspense fallback={procedural}>
+          <ReplicaModel replica={replica} partIds={partIds} onPick={pick} onHover={setHover} fallback={procedural} />
+        </Suspense>
+      ) : (
+        procedural
+      )}
+      {caseShapes.length ? <ShellEdges shapes={caseShapes} color={colors['scene-select']} /> : null}
       <Leds model={model} colors={colors} ledState={ledState ?? (() => 'off')} offsets={offsets} />
       {selB ? <PartOutline b={selB} color={colors['scene-select']} opacity={1} /> : null}
       {hovB ? <PartOutline b={hovB} color={colors['scene-select']} opacity={0.45} /> : null}
@@ -416,9 +533,10 @@ export default function Inspector(props: InspectorProps) {
     <Canvas
       frameloop="demand"
       dpr={[1, 2]}
-      flat
       camera={{ fov: 30, near: Math.max(0.1, radius / 200), far: radius * 60, position: [radius * 3, radius * 3, radius * 6] }}
-      gl={{ antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false }}
+      // PBR Neutral tone mapping: base colours stay as the tokens give them; bright metal rolls
+      // off instead of clipping to white under the key light.
+      gl={{ antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false, toneMapping: THREE.NeutralToneMapping }}
       onPointerMissed={(e) => e.button === 0 && onSelectPart(null)}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
