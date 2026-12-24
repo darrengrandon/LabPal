@@ -266,10 +266,16 @@ export const bayLayoutSchema = z.enum(['35', '25']);
  */
 export const INGEST_MAX_BYTES = 1024 * 1024;
 
+export const pairCreateSchema = z.object({
+  label: z.string().trim().max(80).optional().default(''),
+  targetIp: z.string().trim().max(64).optional().default(''),
+});
+
 export const ingestSchema = z.object({
   hostId: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
   name: z.string().trim().min(1).max(80),
-  archetype: archetypeSchema,
+  archetype: z.union([archetypeSchema, z.literal('auto')]).optional().default('auto'),
+  chassisType: z.string().max(64).optional().default(''),
   model: z.string().max(200).default(''),
   os: z.string().max(200).default(''),
   arch: z.string().max(32).default(''),
@@ -277,7 +283,7 @@ export const ingestSchema = z.object({
   telemetry: telemetrySchema,
   witness: z.object({ serverLatencyMs: z.number().min(0).max(120000).nullable() }).optional(),
 });
-export type IngestPayload = z.infer<typeof ingestSchema>;
+export type IngestPayload = Omit<z.infer<typeof ingestSchema>, 'archetype' | 'chassisType'> & { archetype: z.infer<typeof archetypeSchema>; chassisType?: string };
 
 export const hostUpdate = z.object({
   name: z.string().trim().min(1).max(80).optional(),

@@ -43,6 +43,13 @@
       "when": 1798129048520,
       "tag": "0005_warm_thing",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798138591169,
+      "tag": "0006_sleepy_miracleman",
+      "breakpoints": true
     }
   ]
 }

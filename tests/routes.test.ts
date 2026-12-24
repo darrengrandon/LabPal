@@ -20,6 +20,7 @@ const PLAIN: Record<string, string> = {
   'GET /api/badge/[monitorId]': 'embeddable badge; public monitors only',
   'GET /status/rss.xml': 'public incident feed',
   'GET /api/status/feed': 'public incident feed, RSS or Atom; public monitors only',
+  'GET /pair/[token]': 'one-time pairing script; unauthenticated curl/irm, rate-limited, requires valid single-use token',
 };
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
