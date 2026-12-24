@@ -1717,3 +1717,57 @@ Commits: `b0d7eed` (tasks 76–78, M50), `c0f9a1e` (79), `3be4a69` (80), `8c6695
     files). No new dependencies. Not pushed.
 - Next: nothing queued in Phase 7.
 
+## M52 — Phase 8: Final cleanup & hardening (tasks 83–89)
+Commits: `2fd92ed` (83), `9c618f6` (84), `d5d259c` (85), `9363fea` (86), `1d36f15` (87),
+`15fe966` + `0106785` (PartDetails sibling-span fix), and this summary commit (88–89).
+- 83 `AGENTS.md` & `GEMINI.md`: kept `AGENTS.md` lean (80 lines), updated package-manager notes
+  to reflect `pnpm@10.34.10` via `corepack pnpm` (bare `pnpm` is not shimmed on PATH on this
+  host), added Windows host prerequisites, and added `GEMINI.md` (3 lines) delegating directly
+  to `@AGENTS.md`.
+- 84 True HTTP `404` on invalid dynamic routes: removed `src/app/(app)/loading.tsx` so Next.js
+  does not stream HTTP 200 headers before `monitors/[id]/page.tsx` calls `notFound()`; guarded
+  `generateMetadata` against invalid numeric IDs; updated `e2e/monitors.spec.ts` to assert HTTP
+  `404` on `/monitors/999999` and `/monitors/not-a-number` (verified on desktop & mobile).
+- 85 Settings overrides (`bayLayout` & `switchModel`): added nullable `bay_layout` and
+  `switch_model` columns to `hosts` (`drizzle/0005_warm_thing.sql`); preserved across telemetry
+  ingest; validated via Zod + `switchProfileById` on `PATCH /api/hosts/[id]`; round-tripped in
+  config export/import (invalid switch model cleared safely); added `SWITCH_MODEL_OPTIONS` and
+  `applyBayLayout` (caps 1U 3.5″ to 4 LFF); updated NAS and tower 3D assemblies for 2.5″ bays;
+  included bay form in `assemblyKey` / `buildAssembly` cache key; added Settings UI controls in
+  `HostsSection.tsx`; added unit tests (`tests/hardware-registry.test.ts`, `tests/backup.test.ts`)
+  and E2E test (`e2e/rack-layout.spec.ts`).
+- 86 Authentic RTX 4070 SUPER FE side-edge label: updated `+x` side-edge silkscreen in
+  `src/lib/hardware/kit.ts` to `"GeForce RTX"` (matching the real card); kept full model and
+  VRAM on the backplate and added `part.sub` (`12 GB`) to the GPU Inspector drawer/spec header
+  via `src/lib/hardware/branding.ts` and `src/components/inspector/Parts.tsx` (rendered as
+  sibling spans in `.row.gap-1` so `PartDetails` preserves exact `"External"` and avoids strict-
+  mode collisions with `<dd>` values). Updated `tests/textures.test.ts` with a brief comment.
+- 87 Missing-sensor UI & Windows docs: replaced missing-sensor labels with calm muted
+  `"Unavailable on this host"` across `live.ts`, `Parts.tsx`, `Drawer.tsx`, `HostBits.tsx` (no
+  longer renders `—°C`), `smart.ts`, `DrivePanel.tsx`, `RackView.tsx`, and `selfcheck.ts` (also
+  corrected note claiming `smartmontools` is in the Docker image); updated `tests/live.test.ts`;
+  documented Windows prerequisites (Docker Desktop/WSL2, Node 22+, PowerShell 5+, optional
+  `smartmontools`) and `corepack pnpm` commands in `README.md`.
+- 88 License, trademark & container audit:
+  - `LICENSE` is standard MIT (`2026 LabPal contributors`), `package.json` specifies
+    `"license": "MIT"`, `README.md` carries the nominative-use disclaimer (`tests/readme.test.ts`),
+    and `public/` ships only the app icons, OFL fonts, and model notes (`tests/textures.test.ts`).
+  - Zero GPL/AGPL dependencies: `node_modules/.pnpm` has 476 unique packages (MIT 380, Apache-2.0
+    37, ISC 23, BSD-3-Clause 16, BSD-2-Clause 7, MPL-2.0 4, OFL-1.1 2, BlueOak-1.0.0 2,
+    Python-2.0 1, Unlicense 1, CC-BY-4.0 1, CC0-1.0 1, LGPL-3.0-or-later 1:
+    `@img/sharp-libvips-linux-x64@1.3.5`, dynamically-linked optional dep of Apache-2.0 `sharp`);
+    `.next/standalone/node_modules/.pnpm` has 61 unique packages (MIT 30, Apache-2.0 11,
+    BSD-3-Clause 11, ISC 7, Unlicense 1, LGPL-3.0-or-later 1: `@img/sharp-libvips-linux-x64@1.3.5`).
+  - Static container/CI audit: `.nvmrc` (`22.24.0`) matches `Dockerfile`
+    (`node:22.24.0-bookworm-slim@sha256:...`); `Dockerfile` and `.github/workflows/ci.yml` both
+    use `corepack enable` + `pnpm install --frozen-lockfile`; `Dockerfile` copies
+    `.next/standalone`, `.next/static`, `public`, `drizzle` (incl. `0005_warm_thing.sql`), and
+    `scripts/peer.mjs`; `docker-compose.yml`, `deploy/socket-proxy.yml` (Compose `!reset` tag),
+    `.github/workflows/ci.yml`, and `deploy/tailscale/serve.json` all parse cleanly.
+- 89 Verification: `./check.sh` passed — lint, typecheck, Vitest **58 files / 907 tests**,
+  production build, Playwright **205 passed / 31 skipped** (desktop `1280x800` and mobile
+  `390x844`, axe audits, `e2e/build.spec.ts`, `e2e/layout.spec.ts`), `tests/tokens.test.ts`
+  green. Standalone build **63 MB** (only `.next`, `drizzle`, `node_modules`, `package.json`,
+  `peer.mjs`, `public`, `server.js`). No new dependencies. Not pushed.
+- Next: ready to push and deploy on Linux / Windows / Docker.
+

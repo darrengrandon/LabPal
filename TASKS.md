@@ -217,3 +217,25 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
 - [x] 81. Refresh `docs/screenshots/`; full visual critique at 1280x800, 1920x1080, 390x844 in
       dark and light; fixes re-screenshotted.
 - [x] 82. Final: full check, lean build, Phase 7 summary with commit hashes.
+
+## Phase 8 — Final Cleanup & Hardening (v1.5.x)
+Commit after each passing milestone. No new dependencies; tokens test green; lean standalone build.
+- [x] 83. `AGENTS.md` & `GEMINI.md` parity: accurate `corepack pnpm` package manager notes and
+      Windows prerequisites in `AGENTS.md` (80 lines); lean `GEMINI.md` delegating to `@AGENTS.md`.
+- [x] 84. True HTTP `404` on invalid dynamic routes: removed `src/app/(app)/loading.tsx`, guarded
+      `generateMetadata` in `src/app/(app)/monitors/[id]/page.tsx`, asserted HTTP `404` on
+      `/monitors/999999` and `/monitors/not-a-number` in `e2e/monitors.spec.ts`.
+- [x] 85. Settings overrides for drive bay size (`bayLayout: Auto / 3.5″ / 2.5″`) and switch model
+      (`switchModel`): Drizzle schema + migration `0005_warm_thing.sql`, API validation, config
+      export/import, `applyBayLayout`, 3D NAS/tower/server assemblies, cache key isolation,
+      Settings UI, unit + E2E tests.
+- [x] 86. Authentic RTX 4070 SUPER FE side-edge silkscreen (`"GeForce RTX"`), VRAM (`12 GB`) in
+      Inspector drawer/spec header (sibling spans preserving `"External"` text), updated
+      `tests/textures.test.ts` with comment.
+- [x] 87. Graceful missing-sensor UI (`"Unavailable on this host"` across Inspector, Drawer,
+      HostBits, DrivePanel, Thermal legend, Self-Check) and Windows + `corepack pnpm` docs in
+      `README.md`.
+- [x] 88. MIT license audit (0 GPL/AGPL deps), trademark safety check, static audit of
+      `Dockerfile`, `docker-compose.yml`, `deploy/socket-proxy.yml`, `.github/workflows/ci.yml`,
+      and `deploy/tailscale/serve.json`.
+- [x] 89. Final: full `./check.sh`, lean 63 MB standalone build, Phase 8 summary with commit hashes.
