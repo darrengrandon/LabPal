@@ -135,11 +135,11 @@ test('monitor detail shows chart, beats and incidents for a failing monitor', as
 
 test('unknown monitor id shows not-found with a way back', async ({ page, allowHttp }) => {
   allowHttp(404);
-  // Inside the app shell, (app)/loading.tsx starts streaming, which fixes the HTTP status at 200
-  // (documented Next.js behaviour); Next marks the page noindex instead. The UI must still be right.
-  await page.goto('/monitors/999999');
+  const res = await page.goto('/monitors/999999');
+  expect(res?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
-  await expect(page.locator('meta[name="robots"][content="noindex"]').first()).toBeAttached();
+  const bad = await page.request.get('/monitors/not-a-number');
+  expect(bad.status()).toBe(404);
   await page.getByRole('link', { name: 'Back to rack' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rack' })).toBeVisible();
 });
