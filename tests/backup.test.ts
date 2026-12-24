@@ -308,6 +308,20 @@ describe('SQLite snapshot and restore', () => {
     await expect(saveBody(stream([]), dest, 100)).rejects.toThrow(/empty/);
     await expect(saveBody(null, dest, 100)).rejects.toThrow(/Expected a file/);
   });
+
+  it('saveBody leaves no file behind once it rejects, even when the cap trips on the first chunk', async () => {
+    const dest = path.join(dir, 'big.bin');
+    const big = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array(500));
+        c.close();
+      },
+    });
+    await expect(saveBody(big, dest, 100)).rejects.toThrow(/larger/);
+    // The write stream opens its file asynchronously: wait past that before looking.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(fs.existsSync(dest)).toBe(false);
+  });
 });
 
 describe('tabular exports', () => {

@@ -146,6 +146,8 @@ export async function saveBody(body: ReadableStream<Uint8Array> | null, dest: st
   if (!body) throw new BackupError('Expected a file in the request body');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const out = fs.createWriteStream(dest);
+  // Errors reach the end() callback or the catch below; without a listener they would be thrown.
+  out.on('error', () => {});
   let size = 0;
   try {
     const reader = body.getReader();
@@ -160,7 +162,12 @@ export async function saveBody(body: ReadableStream<Uint8Array> | null, dest: st
       if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()));
     }
   } catch (e) {
-    out.destroy();
+    // The stream opens its file asynchronously: remove it only once the stream has closed, or a
+    // late open would recreate it.
+    await new Promise<void>((r) => {
+      out.once('close', () => r());
+      out.destroy();
+    });
     fs.rmSync(dest, { force: true });
     throw e;
   }
