@@ -1251,3 +1251,40 @@ build, Playwright with axe) before its commit.
 - **Still open for a release:** replace the screenshot placeholders in `docs/screenshots/` with
   real captures; publish the first GitHub release, which the opt-in release check reports as
   "no published release yet" until then.
+
+## M40 — Task 64: hardware registry expansion
+
+- **Profiles** move into `src/lib/hardware/catalog/` (`sbc`, `minipc`, `servers`, `network`,
+  `nas`), each a list of exact-model rules, family rules and a class archetype; `registry.ts`
+  only orders them (exact → series → class) and checks the archetype agrees with the host's.
+  Shared types and layouts live in `profile.ts`. A profile carries a `layout` (board footprint
+  and components, chassis size and cooler, bay count / form, port counts) that the assembly
+  builders in `devices.ts` / `server.ts` read, so a new model is data, not code.
+- **Coverage**: Raspberry Pi 5 / 4B / 3B+ / Zero 2 W, Orange Pi 5, Rock 5B, Jetson Orin Nano,
+  ODROID-N2+; ThinkCentre M720q / M920q / M75q, OptiPlex Micro 3070 / 5070 / 7090 / 7010, HP
+  800 G4–G6 Mini, NUC 8–14 (Intel and ASUS), Beelink SER / EQ, Minisforum UM790 / MS-01, Mac
+  mini M1 / M2 / M2 Pro / M4; PowerEdge R630–R650 and R720–R750, ProLiant DL360 / DL380 Gen9 /
+  Gen10, Supermicro by SuperServer / CSE number, whitebox chassis; UniFi USW-16/24/48-PoE,
+  Aggregation, UDM-Pro / SE, MikroTik CRS305–328, TP-Link Omada and Netgear managed (parsed from
+  the model number); Synology DS220+ – DS1821+, QNAP TS-x53 / x64, TrueNAS Mini X / XL, Fractal
+  Node 304 / 804.
+- **Detection**: the collector now sends the DMI product version when it is meaningful (Lenovo
+  keeps "ThinkCentre M720q" there), and `archetype.ts` learns the new vendors. Expansion cards
+  come from `src/server/hosts/pci.ts` (read-only sysfs, virtual functions skipped, slot
+  membership from `/sys/bus/pci/slots`) and USB ids; `cards.ts` names ConnectX-3 – 6, Intel
+  X520 / X540 / X710, LSI SAS2008 – SAS3816 HBAs and Coral TPUs.
+- **Strictly conditional**: a card is drawn only when reported (tower slots below the GPU,
+  server risers, where empty risers stay closed cages); mini PCs and NAS list them. GPUs gain
+  single-fan and low-profile shapes (Arc A310 / A380, RTX A2000, Tesla T4 / P4). Drive labels
+  carry a matte sticker by product line (WD Red / Blue / Black, IronWolf / Exos silver,
+  Samsung / Crucial black, enterprise NVMe bare) through four new `--scene-hw-label-*` tokens;
+  the Inspector lists the product line.
+- **Spec changes in existing tests** (documented in place): the Arc A380 is single-fan dual-slot
+  (no blower A380 exists); the Samsung 980 and WD80EFZZ now carry product-line accents; the
+  registry fallback examples moved to models that are still unknown (Pi 3B+ is now exact).
+- **Tests**: `tests/hardware-registry.test.ts` covers exact matching in all seven categories,
+  family and class fallbacks, Supermicro / Omada / Netgear parsing, PCI / USB card naming,
+  conditional rendering, the demo fleet with its reported cards, and per profile: every part
+  drawn, nothing else drawn, no colliding parts, parts inside the chassis.
+- Verification: lint, typecheck, Vitest 51 files / 825 tests, build, Playwright 178 passed /
+  20 skipped (axe at 1280x800 and 390x844), tokens test green.

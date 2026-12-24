@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Archetype } from '@/lib/types';
+import { supermicroUnits } from '@/lib/hardware/catalog/servers';
 
 export type HardwareInfo = {
   manufacturer?: string;
@@ -14,9 +15,12 @@ export function detectArchetype(info: HardwareInfo): Archetype {
   const s = `${info.manufacturer ?? ''} ${info.model ?? ''}`.toLowerCase();
   const chassis = (info.chassisType ?? '').toLowerCase();
 
-  if (/raspberry pi|rock ?pi|rock ?\d|orange ?pi|odroid|jetson|pine64|rockpro|radxa|banana ?pi|libre computer|le potato/.test(s)) return 'sbc';
-  if (/synology|qnap|truenas|asustor|terramaster|ugreen nas|\bnas\b|ds\d{3,4}\+?|unraid/.test(s)) return 'nas';
-  if (/switch|unifi|usw-|edgeswitch|mikrotik crs|netgear gs/.test(s)) return 'switch';
+  if (/raspberry pi|rock ?pi|rock ?\d|orange ?pi|odroid|hardkernel|jetson|pine64|rockpro|radxa|banana ?pi|libre computer|le potato/.test(s)) return 'sbc';
+  if (/synology|qnap|truenas|asustor|terramaster|ugreen nas|\bnas\b|ds\d{3,4}\+?|unraid|\bts-\d{3}|fractal.*node|node (304|804)/.test(s)) return 'nas';
+  if (/switch|unifi|usw-|\budm\b|dream machine|edgeswitch|mikrotik|\bcrs\d{3}|tl-s[gx]\d{4}|omada|netgear (gs|ms|xs)\d/.test(s)) return 'switch';
+
+  const smc = /supermicro|super ?server|\b(sys|cse)-\d/.test(s) ? supermicroUnits(s) : null;
+  if (smc) return smc === 4 ? 'rack4u' : smc === 2 ? 'rack2u' : 'rack1u';
 
   const rackModel = /poweredge r(\d)\d{2}|proliant dl(\d)\d{2}|supermicro|thinksystem sr(\d)\d{2}|ucs c(\d)\d{2}/.exec(s);
   if (rackModel || chassis.includes('rack')) {
@@ -28,13 +32,27 @@ export function detectArchetype(info: HardwareInfo): Archetype {
     return 'rack1u';
   }
 
-  if (/optiplex.*(micro|tiny|mff)|thinkcentre.*(tiny|m\d{2,3}q)|elitedesk.*(mini|dm)|prodesk.*(mini|dm)|\bnuc|mini ?pc|beelink|minisforum|gmktec|mac ?mini|asus pn\d|zotac zbox|chuwi|trigkey|acemagic/.test(s))
+  if (/optiplex.*(micro|tiny|mff)|optiplex micro|thinkcentre.*(tiny|m\d{2,3}q)|elitedesk.*(mini|dm)|prodesk.*(mini|dm)|\bnuc|mini ?pc|beelink|\bazw\b|minisforum|\bum\d{3}\b|\bms-01\b|gmktec|mac ?mini|macmini\d|\bmac1(4,3|4,12|6,10|6,11)\b|asus pn\d|zotac zbox|chuwi|trigkey|acemagic/.test(s))
     return 'minipc';
   if (/mini pc|low profile|sealed-case|stick|lunch box|space-saving/.test(chassis)) return 'minipc';
   if (/tower|desktop|main server/.test(chassis)) return 'tower';
   if (/notebook|laptop|portable|convertible/.test(chassis)) return 'minipc';
   if (info.arch && /arm|aarch64/.test(info.arch) && !info.manufacturer) return 'sbc';
   return 'tower';
+}
+
+const JUNK = /to be filled|default string|system (product name|version)|^(not specified|none|n\/a|0|1\.0|x\.x)$/i;
+
+/**
+ * The model string a host reports: manufacturer, product name and, when it is a name rather than
+ * a revision, the product version. Lenovo puts the friendly name there ("10T7S0LM00" /
+ * "ThinkCentre M720q"); Pi revision codes and "1.0" style versions are left out. Pure.
+ */
+export function systemModel(sys: { manufacturer?: string; model?: string; version?: string }): string {
+  const parts = [sys.manufacturer, sys.model].map((x) => (x ?? '').trim()).filter((x) => x && !JUNK.test(x));
+  const version = (sys.version ?? '').trim();
+  if (version && !JUNK.test(version) && /[a-z]{3,}/i.test(version) && !parts.some((p) => p.toLowerCase().includes(version.toLowerCase()))) parts.push(version);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Stable host id from a hostname: lowercase, [a-z0-9-]. */

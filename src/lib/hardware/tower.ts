@@ -1,0 +1,101 @@
+import type { HardwareProfile } from './registry';
+import { SLOT_MM, aioCooler, expansionCard, fan, gpuCard, rj45, times } from './kit';
+import { cardPartId } from './cards';
+import { classifyGpu, type Branding } from './branding';
+import { Builder, box, cyl, lettering, type AssemblyModel, type Mat, type Shape } from './shapes';
+
+const hasPart = (p: HardwareProfile) => (id: string) => p.parts.some((x) => x.id === id);
+const countOf = (p: HardwareProfile) => (id: string, d: number) => p.parts.find((x) => x.id === id)?.count ?? d;
+
+/** ATX mid tower (210 × 450 × 450), right side panel off; the board hangs on the left wall. */
+export function towerAssembly(profile: HardwareProfile, brand?: Branding): AssemblyModel {
+  const has = hasPart(profile);
+  const count = countOf(profile);
+  const W = 210;
+  const H = 450;
+  const D = 450;
+  const front = D / 2;
+  const rear = -D / 2;
+  const wallX = -W / 2 + 2;
+  const boardX = wallX + 12; // board plane, components grow towards +x
+  const b = new Builder();
+  b.part(null, [
+    box([wallX, H / 2, 0], [2, H, D], 'chassis'),
+    box([0, 1, 0], [W, 2, D], 'chassis'),
+    box([0, H - 1, 0], [W, 2, D], 'chassis'),
+    box([0, H / 2, front - 1.5], [W, H, 3], 'chassisLight'),
+    box([0, H / 2, rear + 1], [W, H, 2], 'chassis'),
+    // PSU shroud floor.
+    box([0, 96, -40], [W - 4, 2, D - 90], 'chassis'),
+    // ATX board: 305 tall × 244 deep, rear-aligned.
+    box([boardX, H - 30 - 152.5, rear + 20 + 122], [1.6, 305, 244], 'board'),
+  ]);
+  const cpuY = H - 110;
+  const cpuZ = rear + 120;
+  if (brand?.cpu?.cooler === 'aio-block') {
+    // All-in-one: pump block on the CPU, radiator under the top panel.
+    // The reported CPU is lettered on the pump cap.
+    const cpuText = brand.cpu.ihsBrand || brand.cpu.ihsModel ? [lettering([boardX + 33.6, cpuY, cpuZ], 34, 22, brand.cpu.ihsBrand || brand.cpu.ihsModel, 5, { font: brand.cpu.font, face: '+x', sub: brand.cpu.ihsBrand ? brand.cpu.ihsModel : null })] : [];
+    b.part('cpu', [...aioCooler([boardX, cpuY, cpuZ], H, -10), ...cpuText]);
+  } else {
+    // Tower cooler: fin stack sticking out from the board, heat pipes from the base; the reported
+    // CPU is lettered on the top fin.
+    const c = brand?.cpu;
+    const cpuText = c && (c.ihsBrand || c.ihsModel) ? [lettering([boardX + 70, cpuY + 64.52, cpuZ], 100, 40, c.ihsBrand || c.ihsModel, 9, { font: c.font, sub: c.ihsBrand ? c.ihsModel : null, m: 'plastic' })] : [];
+    b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')]), ...cpuText]);
+  }
+  if (has('ram')) {
+    const n = count('ram', 4);
+    const spreader = brand?.ram?.style === 'heatspreader';
+    b.part(
+      'ram',
+      times(n, (i) => {
+        const z = cpuZ + 72 + i * 8;
+        return spreader
+          ? [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 22, cpuY, z], [42, 133, 6.4], 'metalDark'), box([boardX + 43.4, cpuY, z], [1, 128, 6.6], 'metal')]
+          : [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 18, cpuY, z + 1], [18, 110, 0.8], 'package')];
+      }),
+    );
+  }
+  // The graphics card: what the host reported, nothing if it reported none, the profile's
+  // generic card if it reported nothing about adapters.
+  // The generic card carries no lettering: only what the host reported is named.
+  const generic = classifyGpu({ vendor: '', model: 'Graphics card' });
+  const card = brand?.gpu === undefined ? (generic ? { ...generic, model: '' } : null) : brand.gpu;
+  if (card && has('gpu')) b.part('gpu', gpuCard(card, [boardX + 1, cpuY - 150], rear));
+  // Reported add-in cards (NICs, HBAs) in the slots below the graphics card, while they clear the
+  // PSU shroud; any others are listed but not drawn.
+  let slotY = card && has('gpu') ? cpuY - 150 - (Math.ceil(card.slots) + 1) * SLOT_MM : cpuY - 150;
+  for (const c of (brand?.cards ?? []).filter((x) => x.addIn && x.form === 'pcie')) {
+    if (slotY - 14 < 100) break;
+    b.part(cardPartId(c), expansionCard(c, [boardX + 1, slotY], rear));
+    slotY -= 2 * SLOT_MM;
+  }
+  if (has('psu')) {
+    b.part('psu', box([0, 45, rear + 82], [150, 86, 160], 'plastic'), box([0, 45, rear - 0.05], [60, 40, 0.1], 'slot'));
+    b.led([60, H - 20, front + 0.2], 'psu', 'power');
+  }
+  if (has('bays')) {
+    const n = count('bays', 2);
+    // M.2 socket on the board face between the CPU and the graphics slot (the stick lies flat on
+    // the vertical board, so it is thin along x).
+    const mx = boardX + 0.8;
+    const my = cpuY - 80;
+    const mz = cpuZ;
+    const stick = (dz: number, w: number, t: number, d: number, m: Mat, dx = 0): Shape => box([mx + dx + t / 2, my, mz + dz], [t, d, w], m);
+    b.slot('m2', 'bays', [stick(0, 80, 0.8, 22, 'pcb'), stick(-26, 11, 1, 11, 'package', 0.8), stick(-4, 15, 1.2, 13, 'package', 0.8), stick(16, 15, 1.2, 13, 'package', 0.8), stick(39, 5, 1.6, 5, 'metal', 0.8)]);
+    // Front-loading 3.5″ bays below the shroud line, drives flat.
+    for (let i = 0; i < n; i++) {
+      const y = 22 + i * 34;
+      const tray = box([0, y, front - 4], [110, 30, 4], 'plastic');
+      b.slot('35', 'bays', [tray, box([0, y, front - 4 - 77], [101.6, 26.1, 147], 'metal')], [tray], [45, 30 + i * 34, front + 0.2]);
+    }
+  }
+  if (has('nic')) {
+    b.part('nic', rj45([boardX + 12, H - 90, rear], -1));
+    b.led([boardX + 17, H - 84.5, rear - 0.3], 'nic', 'link');
+  }
+  b.part('fans', [...fan([20, H - 140, front - 20], 120, 25), ...fan([20, cpuY, rear + 15], 120, 25)].slice(0, count('fans', 2) >= 2 ? 12 : 6));
+  // Look in through the open right side.
+  return b.viewFrom([1, 0.3, 0.42]).build();
+}

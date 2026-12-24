@@ -1,5 +1,6 @@
 import { box, cyl, ink, lettering, type Mat, type Shape, type V3 } from './shapes';
 import type { GpuProfile } from './branding';
+import type { Cage, CardProfile } from './cards';
 
 /**
  * Reusable component geometry for the procedural assemblies. Millimetres; +z is the front of the
@@ -62,11 +63,12 @@ export function m2(base: V3, along: 'x' | 'z' = 'x'): Shape[] {
 /** 3.5″ drive (101.6 × 26.1 × 147) in a carrier whose bezel is the front face at `front`. */
 export function drive35(front: V3, carrierW = 104, carrierH = 30): Shape[] {
   const [x, y, z] = front;
+  const h = Math.min(26.1, carrierH - 0.4); // a tightly stacked 3U / 2U-12 cage leaves less room
   return [
     box([x, y, z - 2], [carrierW, carrierH, 4], 'plastic'),
-    box([x, y, z - 2 - 147 / 2 - 4], [101.6, 26.1, 147], 'metal'),
+    box([x, y, z - 2 - 147 / 2 - 4], [101.6, h, 147], 'metal'),
     box([x, y + carrierH * 0.18, z - 0.1], [carrierW * 0.7, carrierH * 0.3, 0.4], 'slot'),
-    box([x, y - 26.1 / 2 + 3, z - 2 - 147 / 2 - 4], [102, 1, 140], 'label'),
+    box([x, y - h / 2 + 3, z - 2 - 147 / 2 - 4], [102, 1, 140], 'label'),
   ];
 }
 
@@ -100,9 +102,11 @@ export const SLOT_MM = 20.32;
  * below the PCB (fans face -y). `slot` is the PCIe slot centre on the board face (x, y).
  * Returns the card's shapes, with the edge that faces the side window at x = slot x + height.
  */
-export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'> & Partial<Pick<GpuProfile, 'brand' | 'model' | 'vram' | 'font'>>, slot: [number, number], bracketZ: number): Shape[] {
+export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'slots' | 'colourway'> & Partial<Pick<GpuProfile, 'brand' | 'model' | 'vram' | 'font' | 'lowProfile'>>, slot: [number, number], bracketZ: number): Shape[] {
   const [sx, sy] = slot;
-  const height = g.shroud === 'triple-fan' ? 128 : 112;
+  // Half-height cards: 68.9 mm bracket, ~64 mm PCB.
+  const height = g.lowProfile ? 64 : g.shroud === 'triple-fan' ? 128 : 112;
+  const bracketH = height + 8;
   const L = g.lengthMm;
   const T = g.slots * SLOT_MM - 4; // cooler thickness below the PCB
   const x = sx + height / 2;
@@ -113,7 +117,7 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
     box([x, sy + 0.8, zc], [height, 1.6, L], 'pcb'),
     box([x, sy + 3.2, zc], [height - 4, 2, L - 6], backplate),
     box([sx + 2, sy - 1, z0 + 45], [4, 2, 85], 'gold'), // edge connector in the slot
-    box([sx + 60, sy - T / 2, bracketZ + 0.8], [120, T + 8, 1.6], 'metal'), // bracket
+    box([sx + bracketH / 2, sy - T / 2, bracketZ + 0.8], [bracketH, T + 8, 1.6], 'metal'), // bracket
     box([x, sy - T / 2 - 0.5, zc], [height, T - 1, L], shroud),
     // The top edge, facing the side window: an accent strip carrying the card's lettering.
     box([sx + height + 0.4, sy - T / 2, zc], [0.8, T * 0.5, L * 0.82], accent),
@@ -123,6 +127,10 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
   const bottom = sy - T - 0.6;
   const fanAt = (z: number, r: number, y = bottom, depth = 2) => [cyl([x, y, z], r, depth, 'fan', 'y'), cyl([x, y + (y < sy ? -0.3 : 0.3), z], r * 0.3, depth + 0.6, 'plastic', 'y')];
   switch (g.shroud) {
+    case 'single-fan': {
+      out.push(...fanAt(z0 + L * 0.45, Math.min(height * 0.42, L * 0.3)));
+      break;
+    }
     case 'triple-fan':
     case 'dual-fan': {
       const n = g.fans;
@@ -144,7 +152,7 @@ export function gpuCard(g: Pick<GpuProfile, 'shroud' | 'fans' | 'lengthMm' | 'sl
     case 'blower': {
       // Radial fan at the far end, sealed shroud, exhaust through the bracket.
       out.push(...fanAt(z0 + L - 40, Math.min(32, height * 0.3)));
-      out.push(box([sx + 60, sy - T / 2, bracketZ + 2], [70, T * 0.6, 1], 'slot'));
+      out.push(box([sx + bracketH / 2, sy - T / 2, bracketZ + 2], [height * 0.62, T * 0.6, 1], 'slot'));
       break;
     }
     case 'passive-workstation': {
@@ -171,4 +179,47 @@ export function aioCooler(cpu: V3, top: number, radiatorZ: number, radiatorLen =
     box([rx, ry, radiatorZ], [120, 27, radiatorLen], 'metalDark'),
     ...times(Math.floor(radiatorLen / 140), (i) => [cyl([rx, ry - 26, radiatorZ - radiatorLen / 2 + 70 + i * 140], 58, 25, 'fan', 'y'), cyl([rx, ry - 26.5, radiatorZ - radiatorLen / 2 + 70 + i * 140], 20, 26, 'plastic', 'y')]),
   ];
+}
+
+const CAGE: Record<Exclude<Cage, null>, { w: number; h: number; external: boolean }> = {
+  'SFP+': { w: 14.2, h: 9.8, external: true },
+  SFP28: { w: 14.2, h: 9.8, external: true },
+  SFP56: { w: 14.2, h: 9.8, external: true },
+  'QSFP+': { w: 18.4, h: 8.5, external: true },
+  QSFP28: { w: 18.4, h: 8.5, external: true },
+  RJ45: { w: 15.9, h: 13.4, external: true },
+  'SFF-8087': { w: 18, h: 7, external: false },
+  'SFF-8643': { w: 12, h: 8, external: false },
+  'SFF-8654': { w: 22, h: 8, external: false },
+};
+
+/**
+ * A NIC / HBA / accelerator card in a slot on a vertical board, oriented like `gpuCard`: the PCB
+ * lies flat at y = slot y, standing out along +x, running along +z from the bracket. Network
+ * cages sit in the bracket; internal SAS connectors on the card's top edge; a passive heatsink
+ * over the controller under the PCB. The card is lettered on its upper face.
+ */
+export function expansionCard(c: Pick<CardProfile, 'ports' | 'cage' | 'lowProfile' | 'lengthMm' | 'name' | 'font' | 'speed'>, slot: [number, number], bracketZ: number): Shape[] {
+  const [sx, sy] = slot;
+  const h = c.lowProfile ? 64 : 100;
+  const L = Math.max(60, c.lengthMm);
+  const z0 = bracketZ + 4;
+  const zc = z0 + L / 2;
+  const out: Shape[] = [
+    box([sx + h / 2, sy + 0.8, zc], [h, 1.6, L], 'pcb'),
+    box([sx + 2, sy - 1, z0 + 30], [4, 2, 50], 'gold'),
+    box([sx + (h + 8) / 2, sy - 4, bracketZ + 0.8], [h + 8, 18, 1.6], 'metal'),
+    // Passive heatsink hanging under the PCB: a plate on the controller, fins below it.
+    box([sx + h * 0.55, sy - 1, z0 + L * 0.55], [32, 2, 32], 'metalDark'),
+    ...times(8, (i) => [box([sx + h * 0.55 - 14 + i * 4, sy - 6.5, z0 + L * 0.55], [1.2, 9, 32], 'metal')]),
+  ];
+  const spec = c.cage ? CAGE[c.cage] : null;
+  if (spec && c.ports) {
+    for (let i = 0; i < c.ports; i++) {
+      if (spec.external) out.push(box([sx + 16 + i * (spec.w + 4), sy - 1 - spec.h / 2, bracketZ - 10], [spec.w, spec.h, 22], 'metal'), box([sx + 16 + i * (spec.w + 4), sy - 1 - spec.h / 2, bracketZ - 21.05], [spec.w * 0.8, spec.h * 0.7, 0.1], 'slot'));
+      else out.push(box([sx + h - 6, sy + 1.6 + spec.h / 2, z0 + 30 + i * (spec.w + 6)], [10, spec.h, spec.w], 'plastic'));
+    }
+  }
+  out.push(lettering([sx + h * 0.4, sy + 1.62, z0 + L * 0.3], Math.min(L * 0.45, 80), h * 0.3, c.name, h * 0.06, { font: c.font, sub: c.speed, rot: 90 }));
+  return out;
 }

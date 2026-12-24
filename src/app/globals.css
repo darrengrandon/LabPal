@@ -55,6 +55,11 @@
   --scene-hw-slot: #0e100f;
   --scene-hw-fan: #2a2d2c;
   --scene-hw-label: #c9ccc6;
+  /* Drive label stickers by product line: matte, desaturated. */
+  --scene-hw-label-dark: #26292a;
+  --scene-hw-label-red: #7a3f3b;
+  --scene-hw-label-blue: #3f566f;
+  --scene-hw-label-silver: #a9aeac;
   --scene-hw-cable: #3a3f3c;
 }
 

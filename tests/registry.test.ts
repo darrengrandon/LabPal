@@ -26,12 +26,13 @@ describe('resolveProfile', () => {
   });
 
   it('falls back to the series, then to the device class', () => {
-    expect(r('Raspberry Pi 3 Model B Plus Rev 1.3', 'sbc')).toMatchObject({ level: 'series', profile: { id: 'raspberry-pi' } });
-    expect(r('Dell Inc. PowerEdge R650', 'rack1u')).toMatchObject({ level: 'series', profile: { id: 'dell-poweredge-rack1u', archetype: 'rack1u' } });
+    // (Pi 3B+, R650, DS220+, M720q and ROCK 5B became exact profiles; these models have none.)
+    expect(r('Raspberry Pi 2 Model B Rev 1.1', 'sbc')).toMatchObject({ level: 'series', profile: { id: 'raspberry-pi' } });
+    expect(r('Dell Inc. PowerEdge R440', 'rack1u')).toMatchObject({ level: 'series', profile: { id: 'dell-poweredge-rack1u', archetype: 'rack1u' } });
     expect(r('Ubiquiti USW-Pro-48', 'switch')).toMatchObject({ level: 'series', profile: { id: 'unifi-switch' } });
-    expect(r('Synology DS220+', 'nas').level).toBe('series');
-    expect(r('LENOVO ThinkCentre M720q', 'minipc').level).toBe('series');
-    expect(r('Radxa ROCK 5B', 'sbc')).toMatchObject({ level: 'class', profile: { id: 'sbc-generic' } });
+    expect(r('Synology DS118', 'nas').level).toBe('series');
+    expect(r('LENOVO ThinkCentre M70q Gen 3', 'minipc').level).toBe('series');
+    expect(r('Pine64 RockPro64', 'sbc')).toMatchObject({ level: 'class', profile: { id: 'sbc-generic' } });
     expect(r('', 'tower')).toMatchObject({ level: 'class', profile: { id: 'tower-generic' } });
   });
 

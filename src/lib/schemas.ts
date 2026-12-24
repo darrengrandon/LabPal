@@ -117,6 +117,7 @@ export const maintenanceInput = z
 
 const bytes = z.number().min(0).max(1e18);
 const count = z.number().min(0).max(1e15).nullable();
+const hexId = z.string().regex(/^(0x)?[0-9a-f]{4}$/i);
 const devName = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
 const driveSchema = z.object({
   name: devName,
@@ -194,6 +195,12 @@ export const telemetrySchema = z.object({
       fans: z.array(z.object({ label: z.string().max(64), rpm: z.number().min(0).max(100_000) })).max(16).optional(),
       watts: z.number().min(0).max(100_000).nullable().optional(),
       volts: z.number().min(0).max(1000).nullable().optional(),
+      /** PCI devices (physical functions) and USB ids, for expansion-card detection. */
+      pci: z
+        .array(z.object({ address: z.string().regex(/^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$/i), vendorId: hexId, deviceId: hexId, classId: z.string().regex(/^(0x)?[0-9a-f]{6}$/i), inSlot: z.boolean().nullable() }))
+        .max(128)
+        .optional(),
+      usb: z.array(z.object({ vendorId: hexId, productId: hexId })).max(64).optional(),
     })
     .optional(),
   storage: z

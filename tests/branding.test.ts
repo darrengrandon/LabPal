@@ -32,7 +32,8 @@ describe('classifyGpu', () => {
   it('Intel Arc: dual-fan Limited Edition, small single-fan A3xx and Pro', () => {
     expect(classifyGpu({ vendor: 'Intel Corporation', model: 'DG2 [Arc A770]', vramMb: 16032 })).toMatchObject({ vendor: 'intel', line: 'arc', shroud: 'dual-fan', brand: 'INTEL ARC', model: 'A770', font: 'intel' });
     expect(classifyGpu({ vendor: 'Intel Corporation', model: 'Battlemage G21 [Arc B580]' })).toMatchObject({ shroud: 'dual-fan', model: 'B580' });
-    expect(classifyGpu({ vendor: 'Intel Corporation', model: 'DG2 [Arc A380]' })).toMatchObject({ shroud: 'blower', slots: 1 });
+    // Arc A380 cards are single-fan, dual-slot (there is no blower A380); A310 is half-height.
+    expect(classifyGpu({ vendor: 'Intel Corporation', model: 'DG2 [Arc A380]' })).toMatchObject({ shroud: 'single-fan', slots: 2 });
     expect(classifyGpu({ vendor: 'Intel Corporation', model: 'DG2 [Arc Pro A40/A50]' })).toMatchObject({ brand: 'INTEL ARC PRO', model: 'A40' });
   });
 
@@ -97,8 +98,10 @@ describe('classifyRam', () => {
 
 describe('driveBranding and chassis lettering', () => {
   it('drive forms, accents and capacity', () => {
-    expect(driveBranding({ kind: 'nvme', brand: 'Samsung', model: 'Samsung SSD 980 500GB', size: 500e9 }, capacityStr)).toMatchObject({ form: 'm2', brand: 'SAMSUNG', label: 'Samsung SSD 980 500GB', accent: 'package', font: 'mono' });
-    expect(driveBranding({ kind: 'hdd', brand: 'WD', model: 'WDC WD80EFZZ', size: 8e12 }, capacityStr)).toMatchObject({ form: '35', accent: 'label', sub: capacityStr(8e12) });
+    expect(driveBranding({ kind: 'nvme', brand: 'Samsung', model: 'Samsung SSD 980 500GB', size: 500e9 }, capacityStr)).toMatchObject({ form: 'm2', brand: 'SAMSUNG', label: 'Samsung SSD 980 500GB', accent: 'labelDark', font: 'mono', line: 'Samsung 980' });
+    expect(driveBranding({ kind: 'hdd', brand: 'WD', model: 'WDC WD80EFZZ', size: 8e12 }, capacityStr)).toMatchObject({ form: '35', accent: 'labelRed', line: 'WD Red Plus', sub: capacityStr(8e12) });
+    // An unknown model keeps the plain sticker of its form.
+    expect(driveBranding({ kind: 'hdd', brand: null, model: 'ACME 4TB', size: 4e12 }, capacityStr)).toMatchObject({ form: '35', accent: 'label', line: null });
     expect(driveBranding({ kind: 'sd', brand: null, model: '', size: 64e9 }, capacityStr)).toMatchObject({ form: 'sd', label: 'Drive' });
   });
   it('rackmount servers and switches use the hairline grotesque', () => {

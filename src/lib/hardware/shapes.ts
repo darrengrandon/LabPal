@@ -23,6 +23,10 @@ export const MAT_TOKENS = {
   slot: 'scene-hw-slot',
   fan: 'scene-hw-fan',
   label: 'scene-hw-label',
+  labelDark: 'scene-hw-label-dark',
+  labelRed: 'scene-hw-label-red',
+  labelBlue: 'scene-hw-label-blue',
+  labelSilver: 'scene-hw-label-silver',
   cable: 'scene-hw-cable',
 } as const;
 export type Mat = keyof typeof MAT_TOKENS;
@@ -190,6 +194,6 @@ export function grid(make: (x: number, z: number, i: number, j: number) => Shape
 
 /** The same shape moved up by dy. */
 /** Ink that reads on a surface: dark on the light materials, silkscreen white on the rest. */
-export const ink = (surface: Mat): Mat => (surface === 'metal' || surface === 'plasticLight' || surface === 'label' || surface === 'chassisLight' ? 'plastic' : 'silk');
+export const ink = (surface: Mat): Mat => (surface === 'metal' || surface === 'plasticLight' || surface === 'label' || surface === 'labelSilver' || surface === 'chassisLight' ? 'plastic' : 'silk');
 
 export const raised = (s: Shape, dy: number): Shape => ({ ...s, p: [s.p[0], s.p[1] + dy, s.p[2]] });

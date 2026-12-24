@@ -4,12 +4,13 @@ import { bounded } from '@/lib/timeout';
 import * as si from 'systeminformation';
 import type { HardwareTelemetry, Telemetry } from '@/lib/types';
 import type { IngestPayload } from '@/lib/schemas';
-import { detectArchetype, hostIdFrom } from './archetype';
+import { detectArchetype, hostIdFrom, systemModel } from './archetype';
 import { readHwmon } from './hwmon';
+import { readPci, readUsb } from './pci';
 import { readStorage } from './storage';
 
 type Static = Omit<IngestPayload, 'telemetry' | 'witness'>;
-type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic' | 'gpus'>;
+type StaticHw = Pick<HardwareTelemetry, 'cpu' | 'mem' | 'nic' | 'gpus' | 'pci'>;
 const slot = shared('hostFacts', (): { info?: Static; hw?: StaticHw } => ({}));
 
 /** Per-call budgets: a hung mount or sensor must not stall telemetry (see tests/telemetry-timeouts). */
@@ -21,7 +22,7 @@ const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 /** CPU, memory and NIC facts that do not change while running; read once. */
 async function staticHardware(): Promise<StaticHw> {
   if (slot.hw) return slot.hw;
-  const [cpu, layout, ifaces, graphics] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null), bounded(si.graphics(), SOURCE_MS, null)]);
+  const [cpu, layout, ifaces, graphics, pci] = await Promise.all([bounded(si.cpu(), SOURCE_MS, null), bounded(si.memLayout(), SOURCE_MS, []), bounded(si.networkInterfaces('default'), SOURCE_MS, null), bounded(si.graphics(), SOURCE_MS, null), bounded(readPci(), SOURCE_MS, [])]);
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
   const modules = layout.filter((m) => m.size > 0);
   const typed = modules.find((m) => m.type && !/unknown|other/i.test(m.type));
@@ -40,16 +41,19 @@ async function staticHardware(): Promise<StaticHw> {
     hw.mem = { type: typed?.type?.slice(0, 32) ?? null, mhz: modules.find((m) => m.clockSpeed)?.clockSpeed ?? null, modules: modules.length, vendor: named?.manufacturer?.slice(0, 64) || null, part: named?.partNum?.trim().slice(0, 64) || null };
   }
   if (graphics) hw.gpus = graphics.controllers.slice(0, 8).map((c) => ({ vendor: clean(c.vendor).slice(0, 120), subVendor: clean(c.subVendor).slice(0, 120), model: clean(c.model).slice(0, 160), vramMb: typeof c.vram === 'number' && c.vram > 0 && !c.vramDynamic ? Math.round(c.vram) : null }));
+  if (pci.length) hw.pci = pci;
   if (iface && 'iface' in iface) hw.nic = { iface: iface.iface.slice(0, 32), mbps: typeof iface.speed === 'number' && iface.speed > 0 ? iface.speed : null };
   if (cpu) slot.hw = hw; // a timed-out read is retried next time
   return hw;
 }
 
 async function hardware(): Promise<HardwareTelemetry> {
-  const [base, speed, mon] = await Promise.all([staticHardware(), bounded(si.cpuCurrentSpeed(), SOURCE_MS, null), readHwmon()]);
+  // USB is re-read each time: an accelerator can be plugged in while running.
+  const [base, speed, mon, usb] = await Promise.all([staticHardware(), bounded(si.cpuCurrentSpeed(), SOURCE_MS, null), readHwmon(), bounded(readUsb(), SOURCE_MS, [])]);
   const hw: HardwareTelemetry = { ...base };
   if (hw.cpu) hw.cpu = { ...hw.cpu, ghz: speed?.avg || null };
   if (mon.fans.length) hw.fans = mon.fans;
+  if (usb.length) hw.usb = usb;
   if (mon.watts !== null) hw.watts = mon.watts;
   if (mon.volts !== null) hw.volts = mon.volts;
   return hw;
@@ -64,17 +68,17 @@ async function staticInfo(): Promise<Static> {
     bounded(si.cpu(), SOURCE_MS, null),
     bounded(si.networkInterfaces('default'), SOURCE_MS, null),
   ]);
-  const sys = { manufacturer: sysR?.manufacturer ?? '', model: sysR?.model ?? '' };
+  const sys = { manufacturer: sysR?.manufacturer ?? '', model: sysR?.model ?? '', version: sysR?.version ?? '' };
   const chassis = { type: chassisR?.type ?? '' };
   const os = { hostname: osR?.hostname || 'localhost', distro: osR?.distro ?? '', release: osR?.release ?? '', arch: osR?.arch ?? process.arch };
   const cpu = { brand: cpuR?.brand ?? '' };
   const iface = Array.isArray(ifaces) ? ifaces[0] : ifaces;
-  const model = [sys.manufacturer, sys.model].filter((x) => x && !/to be filled|default string|system product name/i.test(x)).join(' ').trim();
+  const model = systemModel(sys);
   const hostname = os.hostname || 'localhost';
   const info: Static = {
     hostId: hostIdFrom(hostname),
     name: hostname,
-    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: sys.model, chassisType: chassis.type, arch: os.arch, hostname }),
+    archetype: detectArchetype({ manufacturer: sys.manufacturer, model: [sys.model, sys.version].join(' '), chassisType: chassis.type, arch: os.arch, hostname }),
     model: model || cpu.brand || '',
     os: [os.distro, os.release].filter(Boolean).join(' '),
     arch: os.arch || process.arch,

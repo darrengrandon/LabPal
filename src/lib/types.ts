@@ -45,6 +45,9 @@ export type HardwareTelemetry = {
   /** Board / system power draw when a sensor reports it. */
   watts?: number | null;
   volts?: number | null;
+  /** PCI devices (physical functions) and USB ids; `cards.ts` names the expansion cards. */
+  pci?: { address: string; vendorId: string; deviceId: string; classId: string; inSlot: boolean | null }[];
+  usb?: { vendorId: string; productId: string }[];
 };
 
 export type HostView = {

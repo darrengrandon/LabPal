@@ -162,3 +162,21 @@ Commit after each passing milestone; dev log entry each; final "Security & Refac
 - [x] 62. README launch polish: 60-second quickstart, features, security note (Tailscale-first,
       socket proxy), screenshot placeholders (desktop, mobile, Raspberry Pi 5).
 - [x] 63. Final: full check, Phase 4 summary with commit hashes.
+
+## Phase 5 — v1.0 flagship sprint (queued after 63)
+- [x] 64. Hardware registry expansion (`src/lib/hardware/catalog/*`, `profile.ts`, `cards.ts`):
+      three-tier matching (exact model → series → class) from DMI product name + version,
+      device-tree model and PCI / USB ids across SBCs, mini PCs, rack servers, switches /
+      gateways, NAS, GPUs / expansion cards and drive product lines. Data-driven layouts for
+      boards, mini PCs, NAS, servers and switches; detected NICs, HBAs and accelerators drawn in
+      tower slots and server risers, listed elsewhere; drive label stickers by product line.
+      Read-only PCI / USB sysfs reader. `tests/hardware-registry.test.ts`.
+- [ ] 65. Inspector Exploded View (lift heatsink, shroud, drives, HAT) and Thermal View (matte
+      heat tint from reported CPU / NVMe / chip temperatures) toggles; Esc / Back to Rack.
+- [ ] 66. Network topology map (Rack tab): devices, switches, Docker bridges and monitored
+      endpoints with live latency / status, and an accessible list equivalent.
+- [ ] 67. Hardware spec sheet export (Markdown / JSON) from the Inspector, serials masked by default.
+- [ ] 68. Power cost tracker: optional price per kWh in Settings; daily / monthly / yearly cost per
+      device and for the rack from live or estimated wattage.
+- [ ] 69. Real DEMO_MODE screenshots in `docs/screenshots/` (desktop, Raspberry Pi 5 inspector, mobile).
+- [ ] 70. Final: full check, lean standalone build, Phase 5 summary with commit hashes.
