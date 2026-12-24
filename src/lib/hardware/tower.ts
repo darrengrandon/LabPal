@@ -1,5 +1,5 @@
 import type { HardwareProfile } from './registry';
-import { SLOT_MM, aioCooler, expansionCard, fan, gpuCard, rj45, times } from './kit';
+import { SLOT_MM, aioCooler, expansionCard, fan, gpuCard, perforation, rj45, times } from './kit';
 import { cardPartId } from './cards';
 import { classifyGpu, type Branding } from './branding';
 import { Builder, box, cyl, lettering, type AssemblyModel, type Mat, type Shape } from './shapes';
@@ -95,7 +95,10 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
     b.part('nic', rj45([boardX + 12, H - 90, rear], -1));
     b.led([boardX + 17, H - 84.5, rear - 0.3], 'nic', 'link');
   }
-  b.part('fans', [...fan([20, H - 140, front - 20], 120, 25), ...fan([20, cpuY, rear + 15], 120, 25)].slice(0, count('fans', 2) >= 2 ? 12 : 6));
+  const fans = [fan([20, H - 140, front - 20], 120, 25), fan([20, cpuY, rear + 15], 120, 25)];
+  b.part('fans', fans.slice(0, count('fans', 2) >= 2 ? 2 : 1).flat());
+  // Vents: a perforated intake behind the front fan, the exhaust grille round the rear fan, the PSU intake.
+  b.part(null, perforation([20, H - 140, front + 0.02], 128, 128, 6.2, 4.2), perforation([20, cpuY, rear - 0.02], 118, 118, 6, 4, true), perforation([0, 45, rear - 0.02], 132, 74, 6, 4.2));
   // The right side panel, for the X-Ray view.
   b.shell(box([W / 2 - 1, H / 2, 0], [2, H, D], 'chassis'));
   // Look in through the open right side.

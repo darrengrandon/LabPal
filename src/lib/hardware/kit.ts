@@ -7,18 +7,52 @@ import type { Cage, CardProfile } from './cards';
  * device, y is up. Positions are centres unless the name says otherwise.
  */
 
-/** Square axial fan facing ±z: frame bars, rotor disc, hub. */
-export function fan(c: V3, size: number, depth: number): Shape[] {
+/**
+ * Square axial fan facing ±z: frame bars with corner screw bosses, seven swept blades round the
+ * motor hub, and a centre cap. Blades are flat paddles turned about z, skewed off the radius so
+ * the set reads as swept rather than as spokes.
+ */
+export function fan(c: V3, size: number, depth: number, blades = 7): Shape[] {
   const [x, y, z] = c;
   const bar = size * 0.08;
-  return [
+  const r = size * 0.45;
+  const hub = size * 0.17;
+  const out: Shape[] = [
     box([x, y + size / 2 - bar / 2, z], [size, bar, depth], 'fan'),
     box([x, y - size / 2 + bar / 2, z], [size, bar, depth], 'fan'),
     box([x - size / 2 + bar / 2, y, z], [bar, size, depth], 'fan'),
     box([x + size / 2 - bar / 2, y, z], [bar, size, depth], 'fan'),
-    cyl([x, y, z], size * 0.43, depth * 0.5, 'plastic', 'z'),
-    cyl([x, y, z + depth * 0.02], size * 0.16, depth * 0.62, 'fan', 'z'),
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sy) => cyl([x + sx * (size / 2 - bar), y + sy * (size / 2 - bar), z], bar * 0.9, depth, 'fan', 'z'))),
+    cyl([x, y, z], hub, depth * 0.62, 'fan', 'z'),
+    cyl([x, y, z + depth * 0.32], hub * 0.7, 0.4, 'plastic', 'z'),
   ];
+  const len = r - hub;
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2;
+    const m = hub + len / 2;
+    out.push({ t: 'box', p: [x + Math.cos(a) * m, y + Math.sin(a) * m, z], s: [len, r * 0.44, depth * 0.18], m: 'fan', rz: a + 0.55 });
+  }
+  return out;
+}
+
+/**
+ * Perforated vent on a face looking along ±z: round holes on a staggered (hex) grid inside a
+ * w × h area, or inside a circle of diameter w when `round` (a fan grille).
+ */
+export function perforation(c: V3, w: number, h: number, pitch: number, hole: number, round = false): Shape[] {
+  const [x, y, z] = c;
+  const out: Shape[] = [];
+  const rows = Math.floor(h / (pitch * 0.866));
+  const cols = Math.floor(w / pitch);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const px = x - w / 2 + pitch * (i + 0.5 + (j % 2) * 0.5);
+      const py = y - h / 2 + pitch * 0.866 * (j + 0.5);
+      if (px > x + w / 2 - hole) continue;
+      if (round && Math.hypot(px - x, py - y) > w / 2 - hole) continue;
+      out.push(cyl([px, py, z], hole / 2, 0.12, 'slot', 'z'));
+    }
+  return out;
 }
 
 /** Finned heatsink standing on `base` (bottom centre); fins run along z (airflow front → back). */
@@ -26,8 +60,10 @@ export function heatsink(base: V3, w: number, h: number, d: number, fins: number
   const [x, y, z] = base;
   const plate = Math.min(4, h * 0.15);
   const out: Shape[] = [box([x, y + plate / 2, z], [w, plate, d], 'metalDark')];
-  const pitch = w / fins;
-  for (let i = 0; i < fins; i++) out.push(box([x - w / 2 + pitch * (i + 0.5), y + plate + (h - plate) / 2, z], [pitch * 0.35, h - plate, d], 'metal'));
+  // Fin stacks are finer than the count asked for suggests: thin stamped fins at a tight pitch.
+  const n = Math.round(fins * 1.5);
+  const pitch = w / n;
+  for (let i = 0; i < n; i++) out.push(box([x - w / 2 + pitch * (i + 0.5), y + plate + (h - plate) / 2, z], [pitch * 0.3, h - plate, d], 'metal'));
   return out;
 }
 

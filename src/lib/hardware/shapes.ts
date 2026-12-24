@@ -36,8 +36,11 @@ export const MAT_TOKENS = {
 export type Mat = keyof typeof MAT_TOKENS;
 
 export type Shape =
-  /** `r`: edge bevel radius (hero parts, drawn unbatched); `ry`: turn about y, radians. */
-  | { t: 'box'; p: V3; s: V3; m: Mat; r?: number; ry?: number }
+  /**
+   * `r`: edge bevel radius (hero parts, drawn unbatched); `ry`: turn about y, radians; `rz`: turn
+   * about z (blades of a fan facing ±z). A box takes one of the two turns, not both.
+   */
+  | { t: 'box'; p: V3; s: V3; m: Mat; r?: number; ry?: number; rz?: number }
   /** Cylinder of radius r and length h along `axis` (default y). */
   | { t: 'cyl'; p: V3; r: number; h: number; m: Mat; axis?: 'x' | 'y' | 'z' }
   /**
@@ -97,9 +100,12 @@ export function shapeBounds(s: Shape): Bounds {
   }
   if (s.t === 'box') {
     const [x, y, z] = s.p;
-    const h = s.s[1];
-    let [w, , d] = s.s;
-    if (s.ry) {
+    let [w, h, d] = s.s;
+    if (s.rz) {
+      const c = Math.abs(Math.cos(s.rz));
+      const n = Math.abs(Math.sin(s.rz));
+      [w, h] = [w * c + h * n, w * n + h * c];
+    } else if (s.ry) {
       const c = Math.abs(Math.cos(s.ry));
       const n = Math.abs(Math.sin(s.ry));
       [w, d] = [w * c + d * n, w * n + d * c];

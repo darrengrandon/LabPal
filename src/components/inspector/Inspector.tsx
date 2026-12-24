@@ -19,6 +19,7 @@ import type { DockLink } from '@/lib/hardware/dock';
 
 const tmpObj = new THREE.Object3D();
 const Y_UP = new THREE.Vector3(0, 1, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const AXIS_ROT: Record<'x' | 'y' | 'z', THREE.Quaternion> = {
   y: new THREE.Quaternion(),
   x: new THREE.Quaternion().setFromUnitVectors(Y_UP, new THREE.Vector3(1, 0, 0)),
@@ -81,7 +82,8 @@ function ShapeInstances({ shapes, color, mat, partId, tint, frosted, onPick, onH
     shapes.forEach((s, i) => {
       tmpObj.position.set(...s.p);
       if (s.t === 'box') {
-        if (s.ry) tmpObj.quaternion.setFromAxisAngle(Y_UP, s.ry);
+        if (s.rz) tmpObj.quaternion.setFromAxisAngle(Z_AXIS, s.rz);
+        else if (s.ry) tmpObj.quaternion.setFromAxisAngle(Y_UP, s.ry);
         else tmpObj.quaternion.identity();
         tmpObj.scale.set(...s.s);
       } else if (s.t === 'cyl') {
@@ -107,7 +109,7 @@ function ShapeInstances({ shapes, color, mat, partId, tint, frosted, onPick, onH
     return (
       <>
         {(shapes as BoxShape[]).map((s, i) => (
-          <mesh key={i} geometry={bevelGeometry(s)} material={material} position={s.p} rotation={[0, s.ry ?? 0, 0]} renderOrder={frosted ? 2 : 0} castShadow={!frosted} receiveShadow={!frosted} {...handlers} />
+          <mesh key={i} geometry={bevelGeometry(s)} material={material} position={s.p} rotation={[0, s.ry ?? 0, s.rz ?? 0]} renderOrder={frosted ? 2 : 0} castShadow={!frosted} receiveShadow={!frosted} {...handlers} />
         ))}
       </>
     );
@@ -475,7 +477,7 @@ function groupShapes(model: AssemblyModel, xray: boolean): Group[] {
 const letteringTextures = createTextureCache(
   async (spec: LabelSpec) => {
     const t = new THREE.CanvasTexture(await drawLabelCanvas(spec));
-    t.anisotropy = 4;
+    t.anisotropy = 8; // clamped to the GPU's maximum; keeps lettering sharp at grazing angles
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   },

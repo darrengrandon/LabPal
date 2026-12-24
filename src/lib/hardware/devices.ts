@@ -1,5 +1,5 @@
 import { layoutOf, type BoardLayout, type Comp, type HardwareProfile, type MiniPcLayout, type NasLayout, type SwitchLayout } from './profile';
-import { fan, heatsink, m2, rj45, sodimm, times } from './kit';
+import { fan, heatsink, m2, perforation, rj45, sodimm, times } from './kit';
 import { chassisFont } from './branding';
 import { Builder, box, cyl, lettering, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
 import { PI4_LAYOUT } from './catalog/sbc';
@@ -120,6 +120,8 @@ export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
     box([0, top - 0.8, 0], [W - 6, 1.6, D - 6], 'board'),
     ...(under ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => box([sx * (W / 2 - 8), (top - 1.6 + 1.5) / 2, sz * (D / 2 - 8)], [4, top - 1.6 - 1.5, 4], 'metalDark'))) : []),
     ...times(L.frontUsb, (i) => [box([-W / 2 + 30 + i * 20, 12, front + 0.05], [13, 5.6, 0.2], 'slot')]),
+    // Perforated intake across the right of the front panel.
+    ...perforation([W / 4, H / 2, front + 0.02], W * 0.42, H * 0.62, 3.4, 2.1),
   ]);
 
   const [cx, cz] = L.cpu;
@@ -257,6 +259,8 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
     const n = count('fans', 2);
     const size = Math.min(L.fanMm, W / n - 8, H * 0.6);
     b.part('fans', times(n, (i) => fan([-W / 2 + (W * (i + 0.5)) / n, H - size / 2 - 14, rear + 16], size, 25)));
+    // A round perforated grille in the rear panel behind each fan.
+    b.part(null, times(n, (i) => perforation([-W / 2 + (W * (i + 0.5)) / n, H - size / 2 - 14, rear - 0.02], size, size, size / 13, size / 20, true)));
   }
   if (has('nic')) {
     const n = count('nic', 2);

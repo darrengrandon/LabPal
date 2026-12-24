@@ -250,3 +250,12 @@ describe('drive label ink', () => {
     expect(driveLabel([box([0, 10, 0], [101.6, 20, 147], 'label')], drive)).toMatchObject({ m: 'plastic', rot: 90 });
   });
 });
+
+describe('brand safety', () => {
+  it('ships no vendor logo images: lettering is canvas text, public/ holds only the app icons, fonts and model notes', () => {
+    const root = path.resolve(__dirname, '..', 'public');
+    const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.relative(root, path.join(d, e.name))]));
+    const images = walk(root).filter((f) => /\.(png|jpe?g|gif|webp|avif|svg|ico)$/i.test(f));
+    expect(images.sort()).toEqual(['icon-192.png', 'icon-512.png', 'icon.svg']);
+  });
+});
