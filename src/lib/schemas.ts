@@ -258,6 +258,7 @@ export const telemetrySchema = z.object({
 });
 
 export const archetypeSchema = z.enum(['sbc', 'minipc', 'nas', 'tower', 'rack1u', 'rack2u', 'rack4u', 'switch']);
+export const bayLayoutSchema = z.enum(['35', '25']);
 
 /**
  * Largest accepted ingest body. A 64-drive NAS with several partitions per drive reports about
@@ -283,6 +284,8 @@ export const hostUpdate = z.object({
   archetype: archetypeSchema.optional(),
   rackId: z.string().max(64).nullable().optional(),
   rackU: z.number().int().min(1).max(52).nullable().optional(),
+  bayLayout: bayLayoutSchema.nullable().optional(),
+  switchModel: z.string().trim().max(64).regex(/^[a-z0-9-]+$/).nullable().optional(),
 });
 
 export const rackInput = z.object({

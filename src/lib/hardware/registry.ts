@@ -1,9 +1,9 @@
-import type { Archetype } from '../types';
-import { fanPart, psuPart, type HardwareProfile, type ResolvedProfile } from './profile';
+import type { Archetype, BayLayout } from '../types';
+import { fanPart, layoutOf, psuPart, type HardwareProfile, type ResolvedProfile } from './profile';
 import { SBC_EXACT, SBC_GENERIC, SBC_PROFILES, SBC_SERIES } from './catalog/sbc';
 import { MINIPC_EXACT, MINIPC_GENERIC_BASE, MINIPC_PROFILES, MINIPC_SERIES } from './catalog/minipc';
 import { SERVER_CLASS, SERVER_EXACT, SERVER_PROFILES, SERVER_SERIES } from './catalog/servers';
-import { NETWORK_EXACT, NETWORK_PROFILES, NETWORK_SERIES, SWITCH_GENERIC } from './catalog/network';
+import { NETWORK_EXACT, NETWORK_PROFILES, NETWORK_SERIES, SWITCH_GENERIC, switchProfileById } from './catalog/network';
 import { NAS_EXACT, NAS_PROFILES, NAS_SERIES, SYNOLOGY_SERIES } from './catalog/nas';
 
 /**
@@ -65,10 +65,71 @@ const SERIES: Rule[] = [...SBC_SERIES, ...SERVER_SERIES, ...NETWORK_SERIES, ...N
 export const normaliseModel = (s: string) => (s ?? '').replace(/\((r|tm)\)|[®™]/gi, '').replace(/\s+/g, ' ').trim();
 
 /**
+ * Applies a user's bay-layout override (`35` = 3.5″, `25` = 2.5″) to a server, NAS, or tower
+ * profile, updating both its 3D layout and its Parts list specifications.
+ */
+export function applyBayLayout(profile: HardwareProfile, bayLayout: BayLayout | null | undefined): HardwareProfile {
+  if (!bayLayout) return profile;
+  const form = bayLayout === '35' ? '3.5″' : '2.5″';
+  if (profile.assembly === 'server') {
+    const base = layoutOf(profile, 'server') ?? {
+      kind: 'server' as const,
+      bays: profile.archetype === 'rack1u' ? 10 : profile.archetype === 'rack4u' ? 12 : 8,
+      bayForm: profile.archetype === 'rack1u' ? ('25' as const) : ('35' as const),
+      sockets: 2 as const,
+    };
+    const maxBays = profile.archetype === 'rack1u' && bayLayout === '35' ? 4 : profile.archetype === 'rack2u' && bayLayout === '35' ? 12 : base.bays;
+    const bays = Math.min(base.bays, maxBays);
+    return {
+      ...profile,
+      layout: { ...base, bays, bayForm: bayLayout },
+      parts: profile.parts.map((p) => {
+        if (p.id !== 'bays') return p;
+        const specs = p.specs.map(([k, v]): [string, string] => (k === 'Front bays' ? [k, `${bays} × ${form}${bayLayout === '25' ? ' SFF' : ' LFF'}`] : [k, v]));
+        if (!specs.some(([k]) => k === 'Front bays')) specs.unshift(['Front bays', `${bays} × ${form}${bayLayout === '25' ? ' SFF' : ' LFF'}`]);
+        return { ...p, count: bays, specs };
+      }),
+    };
+  }
+  if (profile.assembly === 'nas') {
+    const base = layoutOf(profile, 'nas');
+    return {
+      ...profile,
+      ...(base ? { layout: { ...base, bayForm: bayLayout } } : {}),
+      parts: profile.parts.map((p) => {
+        if (p.id !== 'bays') return p;
+        const count = p.count ?? 4;
+        const specs = p.specs.map(([k, v]): [string, string] => (k === 'Bays' ? [k, `${count} × ${form} SATA`] : [k, v]));
+        if (!specs.some(([k]) => k === 'Bays')) specs.unshift(['Bays', `${count} × ${form} SATA`]);
+        return { ...p, specs };
+      }),
+    };
+  }
+  if (profile.assembly === 'tower') {
+    return {
+      ...profile,
+      layout: { kind: 'tower', bayForm: bayLayout },
+      parts: profile.parts.map((p) => {
+        if (p.id !== 'bays') return p;
+        const specs = p.specs.map(([k, v]): [string, string] => (k === 'Bays' ? [k, `${form} SATA, M.2`] : [k, v]));
+        if (!specs.some(([k]) => k === 'Bays')) specs.unshift(['Bays', `${form} SATA, M.2`]);
+        return { ...p, specs };
+      }),
+    };
+  }
+  return profile;
+}
+
+/**
  * Most specific profile for a host. A match is only used when it agrees with the host's class
  * (archetype): someone who set "tower" for a Pi in a case gets the tower model, not a bare board.
+ * User overrides (`switchModel`, `bayLayout`) take precedence when set.
  */
-export function resolveProfile(host: { model: string; archetype: Archetype }): ResolvedProfile {
+export function resolveProfile(host: { model: string; archetype: Archetype; bayLayout?: BayLayout | null; switchModel?: string | null }): ResolvedProfile {
+  if (host.archetype === 'switch' && host.switchModel) {
+    const sw = switchProfileById(host.switchModel);
+    if (sw) return { profile: sw, level: 'exact' };
+  }
   const model = normaliseModel(host.model);
   const pick = (rules: Rule[]) => {
     for (const r of rules) {
@@ -80,10 +141,10 @@ export function resolveProfile(host: { model: string; archetype: Archetype }): R
     return null;
   };
   const exact = pick(EXACT);
-  if (exact) return { profile: exact, level: 'exact' };
+  if (exact) return { profile: applyBayLayout(exact, host.bayLayout), level: 'exact' };
   const series = pick(SERIES);
-  if (series) return { profile: series, level: 'series' };
-  return { profile: CLASS[host.archetype] ?? CLASS.minipc, level: 'class' };
+  if (series) return { profile: applyBayLayout(series, host.bayLayout), level: 'series' };
+  return { profile: applyBayLayout(CLASS[host.archetype] ?? CLASS.minipc, host.bayLayout), level: 'class' };
 }
 
 /** Every static profile plus samples of the parsed families (for tests and the parts audit). */

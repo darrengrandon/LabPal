@@ -1,3 +1,4 @@
+import { layoutOf } from './profile';
 import type { HardwareProfile } from './registry';
 import { SLOT_MM, aioCooler, expansionCard, fan, gpuCard, perforation, rj45, times } from './kit';
 import { cardPartId } from './cards';
@@ -84,11 +85,18 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
     const mz = cpuZ;
     const stick = (dz: number, w: number, t: number, d: number, m: Mat, dx = 0): Shape => box([mx + dx + t / 2, my, mz + dz], [t, d, w], m);
     b.slot('m2', 'bays', [stick(0, 80, 0.8, 22, 'pcb'), stick(-26, 11, 1, 11, 'package', 0.8), stick(-4, 15, 1.2, 13, 'package', 0.8), stick(16, 15, 1.2, 13, 'package', 0.8), stick(39, 5, 1.6, 5, 'metal', 0.8)]);
-    // Front-loading 3.5″ bays below the shroud line, drives flat.
+    // Front-loading bays below the shroud line, drives flat (3.5″ by default, or 2.5″ override).
+    const bayForm = layoutOf(profile, 'tower')?.bayForm ?? '35';
     for (let i = 0; i < n; i++) {
-      const y = 22 + i * 34;
-      const tray = box([0, y, front - 4], [110, 30, 4], 'plastic');
-      b.slot('35', 'bays', [tray, box([0, y, front - 4 - 77], [101.6, 26.1, 147], 'metal')], [tray], [45, 30 + i * 34, front + 0.2]);
+      if (bayForm === '25') {
+        const y = 18 + i * 24;
+        const tray = box([0, y, front - 4], [78, 20, 4], 'plastic');
+        b.slot('25', 'bays', [tray, box([0, y, front - 4 - 52], [70, 15, 100], 'metal')], [tray], [32, y + 6, front + 0.2]);
+      } else {
+        const y = 22 + i * 34;
+        const tray = box([0, y, front - 4], [110, 30, 4], 'plastic');
+        b.slot('35', 'bays', [tray, box([0, y, front - 4 - 77], [101.6, 26.1, 147], 'metal')], [tray], [45, 30 + i * 34, front + 0.2]);
+      }
     }
   }
   if (has('nic')) {

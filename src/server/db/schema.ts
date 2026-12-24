@@ -23,6 +23,8 @@ export const hosts = sqliteTable('hosts', {
   ip: text('ip').notNull().default(''),
   rackId: text('rack_id').references(() => racks.id, { onDelete: 'set null' }),
   rackU: integer('rack_u'),
+  bayLayout: text('bay_layout', { enum: ['35', '25'] }),
+  switchModel: text('switch_model'),
   lastSeen: integer('last_seen').notNull().default(0),
   telemetry: text('telemetry'),
   witnessLatencyMs: real('witness_latency_ms'),

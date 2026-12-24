@@ -105,9 +105,16 @@ export type NasLayout = {
   orientation: 'vertical' | 'horizontal';
   /** Horizontal only: columns of stacked drives. */
   columns?: number;
+  /** Optional override for drive bay form factor (3.5″ vs 2.5″). */
+  bayForm?: '35' | '25';
   fanMm: 80 | 92 | 120 | 140;
   /** M.2 sockets on the board (cache / pool). */
   m2: number;
+};
+
+export type TowerLayout = {
+  kind: 'tower';
+  bayForm: '35' | '25';
 };
 
 export type ServerLayout = {
@@ -134,7 +141,7 @@ export type SwitchLayout = {
   bay?: boolean;
 };
 
-export type Layout = BoardLayout | MiniPcLayout | NasLayout | ServerLayout | SwitchLayout;
+export type Layout = BoardLayout | MiniPcLayout | NasLayout | ServerLayout | SwitchLayout | TowerLayout;
 
 export type HardwareProfile = {
   id: string;

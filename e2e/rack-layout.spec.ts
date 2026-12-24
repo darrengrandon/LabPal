@@ -120,3 +120,42 @@ test('rack editor: place, reorder, take out, and switch the frame width', async 
   const after = await hostsApi(page);
   expect(after.hosts.find((h) => h.id === 'core-sw')).toMatchObject({ rackId: sw.rackId, rackU: sw.rackU });
 });
+
+test('Settings overrides for bay layout and switch model persist and drive the Inspector', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'mutates shared demo hosts');
+  try {
+    await page.goto('/settings');
+    await page.locator('#hb-atlas').selectOption('25');
+    await page.locator('#hs-core-sw').selectOption('mikrotik-crs328');
+    await expect.poll(async () => {
+      const { hosts } = (await (await page.request.get('/api/hosts')).json()) as { hosts: { id: string; bayLayout: string | null; switchModel: string | null }[] };
+      return [hosts.find((h) => h.id === 'atlas')?.bayLayout, hosts.find((h) => h.id === 'core-sw')?.switchModel];
+    }).toEqual(['25', 'mikrotik-crs328']);
+
+    await page.reload();
+    await expect(page.locator('#hb-atlas')).toHaveValue('25');
+    await expect(page.locator('#hs-core-sw')).toHaveValue('mikrotik-crs328');
+
+    // Inspector reflects bay override on atlas
+    await page.goto('/?device=atlas&inspect=1');
+    const atlas = page.getByRole('complementary', { name: 'atlas parts' });
+    await expect(atlas).toBeVisible();
+    await atlas.getByRole('button', { name: /Drive bays/ }).click();
+    await expect(atlas).toContainText('8 × 2.5″ SFF');
+    await expectNoOverflow(page);
+    await expectAccessible(page, 'inspector bay override');
+
+    // Inspector reflects switch model override on core-sw
+    await page.goto('/?device=core-sw&inspect=1');
+    const sw = page.getByRole('complementary', { name: 'core-sw parts' });
+    await expect(sw).toBeVisible();
+    await expect(sw).toContainText('Matched model: MikroTik CRS328-24P-4S+RM');
+    await sw.getByRole('button', { name: /PoE budget/ }).click();
+    await expect(sw).toContainText('500 W');
+    await expectNoOverflow(page);
+    await expectAccessible(page, 'inspector switch model override');
+  } finally {
+    await page.request.patch('/api/hosts/atlas', { data: { bayLayout: null } });
+    await page.request.patch('/api/hosts/core-sw', { data: { switchModel: null } });
+  }
+});

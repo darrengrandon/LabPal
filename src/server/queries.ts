@@ -9,7 +9,7 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { channels, events, heartbeatHours, heartbeats, hostMetrics, hosts, incidents, maintenance, monitorChannels, monitors, racks, type Monitor } from './db/schema';
 
 type EventRow = typeof events.$inferSelect;
-import type { HostView, MonitorStatus, MonitorView, RackView, Telemetry, Archetype } from '@/lib/types';
+import type { BayLayout, HostView, MonitorStatus, MonitorView, RackView, Telemetry, Archetype } from '@/lib/types';
 import { describeTarget } from './monitor/checks';
 import { DAY, dayStatus, uptimePercent, type StatusCounts } from './monitor/uptime';
 import { heatLevel, hostStatus } from './hosts/status';
@@ -227,6 +227,8 @@ export function listHosts(db: DB, now = Date.now()): HostView[] {
       ip: h.ip,
       rackId: h.rackId,
       rackU: h.rackU,
+      bayLayout: (h.bayLayout as BayLayout | null) ?? null,
+      switchModel: h.switchModel ?? null,
       lastSeen: h.lastSeen,
       status: hostStatus(t, h.lastSeen, linked.map((m) => m.status), now),
       heat: heatLevel(t),

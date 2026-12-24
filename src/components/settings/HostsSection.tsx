@@ -1,7 +1,10 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { ARCHETYPES, type HostView, type RackView } from '@/lib/types';
+import { SWITCH_MODEL_OPTIONS } from '@/lib/hardware/catalog/network';
 import { ago } from '@/lib/format';
+
+const HAS_BAYS = new Set(['rack1u', 'rack2u', 'rack4u', 'nas', 'tower']);
 import { apiFetch, useNow } from '../client';
 import { ConfirmDialog, Empty, Field, Notice, Skeleton, StatusLabel } from '../ui';
 import { RackSlots } from './RackEditor';
@@ -99,6 +102,25 @@ export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostV
                       ))}
                     </select>
                   </Field>
+                  {HAS_BAYS.has(host.archetype) ? (
+                    <Field label="Bay layout" htmlFor={`hb-${host.id}`}>
+                      <select id={`hb-${host.id}`} className="select" value={host.bayLayout ?? ''} onChange={(e) => patch(host.id, { bayLayout: e.target.value || null })}>
+                        <option value="">Auto</option>
+                        <option value="35">3.5″</option>
+                        <option value="25">2.5″</option>
+                      </select>
+                    </Field>
+                  ) : null}
+                  {host.archetype === 'switch' ? (
+                    <Field label="Switch model" htmlFor={`hs-${host.id}`}>
+                      <select id={`hs-${host.id}`} className="select" value={host.switchModel ?? ''} onChange={(e) => patch(host.id, { switchModel: e.target.value || null })}>
+                        <option value="">Auto (detected)</option>
+                        {SWITCH_MODEL_OPTIONS.map((o) => (
+                          <option key={o.id} value={o.id}>{o.name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  ) : null}
                   {rackable ? (
                     <>
                       <Field label="Rack" htmlFor={`hr-${host.id}`}>

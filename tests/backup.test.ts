@@ -136,13 +136,32 @@ describe('config export / import', () => {
     expect(() => importConfig(b.db, { format: 'labpal-config', version: 99 })).toThrow();
   });
 
-  it('applies rack placement to hosts that exist', () => {
+  it('applies rack placement and hardware overrides to hosts that exist', () => {
     const b = fresh('b.db');
     b.db.insert(hosts).values({ id: 'srv', name: 'srv', archetype: 'rack2u', source: 'agent', createdAt: 1 }).run();
-    const s = importConfig(b.db, { format: 'labpal-config', version: 1, racks: [{ id: 'r1', name: 'Rack', width: '10', units: 9 }], hosts: [{ id: 'srv', rackId: 'r1', rackU: 3 }] });
+    const s = importConfig(b.db, { format: 'labpal-config', version: 1, racks: [{ id: 'r1', name: 'Rack', width: '10', units: 9 }], hosts: [{ id: 'srv', rackId: 'r1', rackU: 3, bayLayout: '25', switchModel: 'mikrotik-crs328' }] });
     expect(s.updated.hosts).toBe(1);
     const h = b.db.select().from(hosts).where(eq(hosts.id, 'srv')).get()!;
-    expect([h.rackId, h.rackU]).toEqual(['r1', 3]);
+    expect([h.rackId, h.rackU, h.bayLayout, h.switchModel]).toEqual(['r1', 3, '25', 'mikrotik-crs328']);
+    const exported = exportConfig(b.db);
+    expect(exported.hosts.find((x) => x.id === 'srv')).toMatchObject({ bayLayout: '25', switchModel: 'mikrotik-crs328' });
+    // Invalid switch model is cleared rather than persisted.
+    importConfig(b.db, { format: 'labpal-config', version: 1, hosts: [{ id: 'srv', switchModel: 'no-such-switch' }] });
+    expect(b.db.select().from(hosts).where(eq(hosts.id, 'srv')).get()!.switchModel).toBeNull();
+  });
+
+  it('telemetry upsert never overwrites user bayLayout or switchModel overrides', async () => {
+    const { upsertTelemetry } = await import('@/server/hosts/ingest');
+    const b = fresh('b.db');
+    b.db.insert(hosts).values({ id: 'sw1', name: 'sw1', archetype: 'switch', source: 'agent', bayLayout: '25', switchModel: 'mikrotik-crs328', createdAt: 1 }).run();
+    upsertTelemetry(
+      b.db,
+      { hostId: 'sw1', name: 'sw1', archetype: 'switch', model: 'Unknown', os: 'Linux', arch: 'arm64', ip: '10.0.0.2', telemetry: { cpu: 5, memUsed: 1, memTotal: 2, temp: null, rx: 0, tx: 0, linkUp: true, uptimeSec: 10, load: null, disks: [] } },
+      'agent',
+      2000,
+    );
+    const h = b.db.select().from(hosts).where(eq(hosts.id, 'sw1')).get()!;
+    expect([h.bayLayout, h.switchModel]).toEqual(['25', 'mikrotik-crs328']);
   });
 });
 

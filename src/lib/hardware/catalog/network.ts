@@ -115,6 +115,17 @@ export const NETWORK_PROFILES: HardwareProfile[] = [
   ...['GS108T', 'GS110TP', 'GS724T', 'GS728TP', 'GS752TP'].map((m) => netgearProfile(m)!), NETGEAR_SERIES,
 ];
 
+const SWITCH_SERIES_IDS = new Set(['unifi-switch', 'mikrotik-crs', 'tplink-omada', 'netgear-managed']);
+const EXACT_SWITCHES = NETWORK_PROFILES.filter((p) => !SWITCH_SERIES_IDS.has(p.id));
+
+/** Selectable exact switch/gateway models for Settings overrides (excludes series fallbacks). */
+export const SWITCH_MODEL_OPTIONS: { id: string; name: string; vendor: string }[] = EXACT_SWITCHES.map(({ id, name, vendor }) => ({ id, name, vendor }));
+
+export function switchProfileById(id: string | null | undefined): HardwareProfile | null {
+  if (!id) return null;
+  return EXACT_SWITCHES.find((p) => p.id === id) ?? null;
+}
+
 type Rule = { test: RegExp; profile: HardwareProfile | ((m: RegExpExecArray, a: Archetype, model: string) => HardwareProfile | null) };
 
 export const NETWORK_EXACT: Rule[] = [

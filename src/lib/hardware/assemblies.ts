@@ -63,8 +63,12 @@ const cache = new Map<string, AssemblyModel>();
 /** The branding a host's report gives this profile (see `branding.ts`). */
 export const hostBranding = (profile: HardwareProfile, hw?: BrandInput) => brandingFor(CHASSIS[profile.assembly], hw);
 
+function bayTag(profile: HardwareProfile) {
+  return profile.layout && 'bayForm' in profile.layout && profile.layout.bayForm ? `|bay:${profile.layout.bayForm}` : '';
+}
+
 /** Cache key of the assembly for this profile and report: equal keys, identical models. */
-export const assemblyKey = (profile: HardwareProfile, hw?: BrandInput) => `${profile.id}|${brandingKey(hostBranding(profile, hw))}`;
+export const assemblyKey = (profile: HardwareProfile, hw?: BrandInput) => `${profile.id}${bayTag(profile)}|${brandingKey(hostBranding(profile, hw))}`;
 
 /**
  * Assemblies are deterministic per profile and reported hardware: built once, then shared
@@ -72,7 +76,7 @@ export const assemblyKey = (profile: HardwareProfile, hw?: BrandInput) => `${pro
  */
 export function buildAssembly(profile: HardwareProfile, hw?: BrandInput): AssemblyModel {
   const brand = hostBranding(profile, hw);
-  const key = `${profile.id}|${brandingKey(brand)}`;
+  const key = `${profile.id}${bayTag(profile)}|${brandingKey(brand)}`;
   const hit = cache.get(key);
   if (hit) return hit;
   if (cache.size >= 256) cache.clear();

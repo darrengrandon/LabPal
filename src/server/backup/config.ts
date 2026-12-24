@@ -8,7 +8,8 @@ import { isRetentionDays } from '../retention';
 import { saveMonitor } from '../monitor/crud';
 import { parseIds } from '../monitor/maintenance';
 import { monitorQuietOf, parseJson } from '../queries';
-import { archetypeSchema, channelInput, maintenanceInput, monitorInput, quietHoursInput, rackInput } from '@/lib/schemas';
+import { archetypeSchema, bayLayoutSchema, channelInput, maintenanceInput, monitorInput, quietHoursInput, rackInput } from '@/lib/schemas';
+import { switchProfileById } from '@/lib/hardware/catalog/network';
 
 /**
  * Configuration file: everything a person set up, none of the history (heartbeats, incidents,
@@ -52,7 +53,17 @@ const configFile = z.object({
     .max(100)
     .default([]),
   hosts: z
-    .array(z.object({ id: z.string().max(64), name: z.string().max(80).optional(), archetype: archetypeSchema.optional(), rackId: z.string().max(64).nullable().optional(), rackU: z.number().int().min(1).max(52).nullable().optional() }))
+    .array(
+      z.object({
+        id: z.string().max(64),
+        name: z.string().max(80).optional(),
+        archetype: archetypeSchema.optional(),
+        rackId: z.string().max(64).nullable().optional(),
+        rackU: z.number().int().min(1).max(52).nullable().optional(),
+        bayLayout: bayLayoutSchema.nullable().optional(),
+        switchModel: z.string().max(64).nullable().optional(),
+      }),
+    )
     .max(500)
     .default([]),
   maintenance: z
@@ -97,7 +108,7 @@ export function exportConfig(db: DB, now = Date.now()) {
       renotifyMin: m.renotifyMin,
     })),
     racks: db.select().from(racks).orderBy(asc(racks.name)).all(),
-    hosts: db.select({ id: hosts.id, name: hosts.name, archetype: hosts.archetype, rackId: hosts.rackId, rackU: hosts.rackU }).from(hosts).orderBy(asc(hosts.name)).all(),
+    hosts: db.select({ id: hosts.id, name: hosts.name, archetype: hosts.archetype, rackId: hosts.rackId, rackU: hosts.rackU, bayLayout: hosts.bayLayout, switchModel: hosts.switchModel }).from(hosts).orderBy(asc(hosts.name)).all(),
     maintenance: db
       .select()
       .from(maintenance)
@@ -183,7 +194,15 @@ export function importConfig(db: DB, raw: unknown, opts: { dryRun?: boolean; sou
           continue;
         }
         const rackOk = !h.rackId || t.select({ id: racks.id }).from(racks).where(eq(racks.id, h.rackId)).get();
-        const set = { ...(h.name ? { name: h.name } : {}), ...(h.archetype ? { archetype: h.archetype } : {}), rackId: rackOk ? (h.rackId ?? null) : null, rackU: rackOk ? (h.rackU ?? null) : null };
+        const switchModel = h.switchModel === undefined ? undefined : h.switchModel && switchProfileById(h.switchModel) ? h.switchModel : null;
+        const set = {
+          ...(h.name ? { name: h.name } : {}),
+          ...(h.archetype ? { archetype: h.archetype } : {}),
+          rackId: rackOk ? (h.rackId ?? null) : null,
+          rackU: rackOk ? (h.rackU ?? null) : null,
+          ...(h.bayLayout !== undefined ? { bayLayout: h.bayLayout } : {}),
+          ...(switchModel !== undefined ? { switchModel } : {}),
+        };
         t.update(hosts).set(set).where(eq(hosts.id, h.id)).run();
         summary.updated.hosts++;
       }

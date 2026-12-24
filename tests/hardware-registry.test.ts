@@ -388,6 +388,51 @@ describe('every profile', () => {
     expect(ALL_PROFILES.length).toBeGreaterThanOrEqual(80);
   });
 
+  it('Settings overrides: bayLayout updates servers, NAS, and towers; switchModel overrides switches', () => {
+    // 2U server overridden to 2.5"
+    const r740_25 = resolveProfile({ model: 'PowerEdge R740', archetype: 'rack2u', bayLayout: '25' });
+    expect(r740_25.profile.layout).toMatchObject({ kind: 'server', bayForm: '25', bays: 8 });
+    expect(r740_25.profile.parts.find((p) => p.id === 'bays')?.specs).toContainEqual(['Front bays', '8 × 2.5″ SFF']);
+    const r740_25m = buildAssembly(r740_25.profile);
+    expect(r740_25m.slots?.every((s) => s.form !== '35')).toBe(true);
+    expect(collisions(r740_25m)).toEqual([]);
+
+    // 1U server overridden to 3.5" caps bays to 4 LFF
+    const r640_35 = resolveProfile({ model: 'PowerEdge R640', archetype: 'rack1u', bayLayout: '35' });
+    expect(r640_35.profile.layout).toMatchObject({ kind: 'server', bayForm: '35', bays: 4 });
+    expect(r640_35.profile.parts.find((p) => p.id === 'bays')?.specs).toContainEqual(['Front bays', '4 × 3.5″ LFF']);
+    expect(collisions(buildAssembly(r640_35.profile))).toEqual([]);
+
+    // Vertical & horizontal NAS overridden to 2.5" produce distinct cached assemblies
+    const ds923_auto = resolveProfile({ model: 'Synology DS923+', archetype: 'nas' }).profile;
+    const ds923_25 = resolveProfile({ model: 'Synology DS923+', archetype: 'nas', bayLayout: '25' }).profile;
+    expect(ds923_25.parts.find((p) => p.id === 'bays')?.specs).toContainEqual(['Bays', '4 × 2.5″ SATA']);
+    const ds923_25m = buildAssembly(ds923_25);
+    expect(ds923_25m).not.toBe(buildAssembly(ds923_auto));
+    expect(ds923_25m.slots?.filter((s) => ds923_25m.parts[s.entry]?.id === 'bays').every((s) => s.form === '25')).toBe(true);
+    expect(collisions(ds923_25m)).toEqual([]);
+
+    const miniX_25 = resolveProfile({ model: 'TrueNAS Mini X+', archetype: 'nas', bayLayout: '25' }).profile;
+    expect(miniX_25.parts.find((p) => p.id === 'bays')?.specs).toContainEqual(['Bays', '5 × 2.5″ SATA']);
+    expect(collisions(buildAssembly(miniX_25))).toEqual([]);
+
+    // Tower overridden to 2.5"
+    const tower_auto = resolveProfile({ model: '', archetype: 'tower' }).profile;
+    const tower_25 = resolveProfile({ model: '', archetype: 'tower', bayLayout: '25' }).profile;
+    expect(tower_25.parts.find((p) => p.id === 'bays')?.specs).toContainEqual(['Bays', '2.5″ SATA, M.2']);
+    const tower_25m = buildAssembly(tower_25);
+    expect(tower_25m).not.toBe(buildAssembly(tower_auto));
+    expect(tower_25m.slots?.filter((s) => tower_25m.parts[s.entry]?.id === 'bays' && s.form === '25')).toHaveLength(2);
+    expect(collisions(tower_25m)).toEqual([]);
+
+    // Unmanaged switch overridden to exact switch model
+    const sw = resolveProfile({ model: '', archetype: 'switch', switchModel: 'mikrotik-crs328' });
+    expect(sw).toMatchObject({ level: 'exact', profile: { id: 'mikrotik-crs328' } });
+    expect(sw.profile.parts.find((p) => p.id === 'ports')?.count).toBe(24);
+    expect(sw.profile.parts.find((p) => p.id === 'sfp')?.count).toBe(4);
+    expect(sw.profile.parts.find((p) => p.id === 'poe')?.specs).toContainEqual(['Total', '500 W']);
+  });
+
   for (const p of ALL_PROFILES)
     it(`${p.id}: draws exactly its parts, inside its chassis footprint, with no colliding parts`, () => {
       const m = buildAssembly(p);

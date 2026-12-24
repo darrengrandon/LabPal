@@ -16,6 +16,7 @@ export const ARCHETYPES: { id: Archetype; label: string; rack: boolean; units: n
 export const archetypeInfo = (a: string) => ARCHETYPES.find((x) => x.id === a) ?? ARCHETYPES[1]!;
 
 export type HostStatus = 'up' | 'degraded' | 'down';
+export type BayLayout = '35' | '25';
 export type MonitorStatus = 'pending' | 'up' | 'down' | 'maintenance';
 export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'docker';
 
@@ -66,6 +67,8 @@ export type HostView = {
   ip: string;
   rackId: string | null;
   rackU: number | null;
+  bayLayout: BayLayout | null;
+  switchModel: string | null;
   lastSeen: number;
   status: HostStatus;
   heat: number; // 0..1 thermal tint

@@ -209,15 +209,17 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
   const b = new Builder();
   b.part(null, [box([0, 1, 0], [W, 2, D], 'chassis'), box([-W / 2 + 1, H / 2, 0], [2, H, D], 'chassis'), box([0, H / 2, rear + 1], [W, H, 2], 'chassis'), box([0, H - 6, front - 2], [W, 12, 4], 'chassisLight'), box([0, 6, front - 2], [W, 12, 4], 'chassisLight')]);
   const bays = has('bays') ? count('bays', 4) : 0;
+  const bayForm = L.bayForm ?? '35';
   let boardFront: number;
   if (vertical) {
-    // Status column at the left; trays 26.1 wide × 101.6 tall × 147 deep, backplane behind.
+    // Status column at the left; trays 26.1 wide × 101.6 tall × 147 deep (or 2.5″ SSDs), backplane behind.
     b.part(null, box([-W / 2 + 14, H / 2, front - 2], [28, H, 4], 'chassisLight'));
     const bayX = (i: number) => -W / 2 + 46 + i * 39;
     for (let i = 0; i < bays; i++) {
       const x = bayX(i);
       const tray = [box([x, H / 2, front - 3], [37, H - 26, 6], 'plastic'), box([x, H / 2 + 20, front - 0.05], [26, 30, 0.1], 'slot')];
-      b.slot('35', 'bays', [...tray, box([x, H / 2, front - 6 - 75], [26.1, 101.6, 147], 'metal'), box([x + 13.1, H / 2, front - 6 - 75], [0.4, 80, 120], 'label')], tray, [x, 24, front + 0.3]);
+      if (bayForm === '25') b.slot('25', 'bays', [...tray, box([x, H / 2, front - 6 - 52], [15, 70, 100], 'metal'), box([x + 7.6, H / 2, front - 6 - 52], [0.4, 56, 82], 'label')], tray, [x, 24, front + 0.3]);
+      else b.slot('35', 'bays', [...tray, box([x, H / 2, front - 6 - 75], [26.1, 101.6, 147], 'metal'), box([x + 13.1, H / 2, front - 6 - 75], [0.4, 80, 120], 'label')], tray, [x, 24, front + 0.3]);
     }
     const backplaneZ = front - 6 - 152;
     b.part(null, box([0, H / 2, backplaneZ], [W - 8, H - 30, 2], 'pcb'));
@@ -233,7 +235,8 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
       const x = -((cols - 1) * pitchX) / 2 + c * pitchX;
       const y = 14 + r * 32 + 15;
       const tray = box([x, y, front - 7], [110, 30, 6], 'plastic');
-      b.slot('35', 'bays', [tray, box([x, y, front - 10 - 74], [101.6, 26.1, 147], 'metal')], [tray], [x + 45, y + 9, front - 3.7]);
+      if (bayForm === '25') b.slot('25', 'bays', [tray, box([x, y, front - 10 - 50], [70, 15, 100], 'metal')], [tray], [x + 45, y + 9, front - 3.7]);
+      else b.slot('35', 'bays', [tray, box([x, y, front - 10 - 74], [101.6, 26.1, 147], 'metal')], [tray], [x + 45, y + 9, front - 3.7]);
     }
     boardFront = front - 166;
     b.led([W / 2 - 16, H - 20, front + 0.3], 'cpu', 'status');
