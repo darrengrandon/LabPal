@@ -79,7 +79,10 @@ export function PartDetails({ part, live }: { part: PartDef; live?: [string, str
   return (
     <section className="stack-sm" aria-labelledby={`part-h-${part.id}`}>
       <div className="stack-sm gap-0">
-        <span className="label">{kindLabel(part.kind)}</span>
+        <span className="label">
+          {kindLabel(part.kind)}
+          {part.sub ? <> · <span className="mono">{part.sub}</span></> : null}
+        </span>
         <h3 id={`part-h-${part.id}`} className="part-title">
           {part.label}
           {part.count && part.count > 1 ? <span className="muted num"> ×{part.count}</span> : null}

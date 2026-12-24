@@ -312,7 +312,7 @@ export function brandedParts<P extends PartLike>(parts: P[], b: Branding): (P | 
       if (b.gpu === null) continue;
       if (b.gpu) {
         const g = b.gpu;
-        out.push({ ...p, label: g.name, specs: [...gpuSpecs(g, b.gpuCount), ...p.specs.filter(([k]) => k === 'Slot')] });
+        out.push({ ...p, label: g.name, ...(g.vram ? { sub: g.vram } : {}), specs: [...gpuSpecs(g, b.gpuCount), ...p.specs.filter(([k]) => k === 'Slot')] });
         continue;
       }
     }
@@ -328,6 +328,6 @@ export function brandedParts<P extends PartLike>(parts: P[], b: Branding): (P | 
   }
   // A discrete GPU in a chassis whose profile has no graphics slot of its own (a Tesla T4 in a
   // server riser, an A2000 in a mini PC's PCIe slot), then detected expansion cards.
-  const extraGpu: CardPart[] = b.gpu && !parts.some((p) => p.kind === 'gpu') ? [{ id: 'gpu', kind: 'gpu', label: b.gpu.name, specs: gpuSpecs(b.gpu, b.gpuCount) }] : [];
+  const extraGpu: CardPart[] = b.gpu && !parts.some((p) => p.kind === 'gpu') ? [{ id: 'gpu', kind: 'gpu', label: b.gpu.name, ...(b.gpu.vram ? { sub: b.gpu.vram } : {}), specs: gpuSpecs(b.gpu, b.gpuCount) }] : [];
   return [...out, ...extraGpu, ...cardParts(b.cards)];
 }

@@ -185,9 +185,13 @@ describe('lettering on the models', () => {
     ],
   };
 
-  it('the GPU edge carries brand, model and VRAM in the brand lettering, facing the side window', () => {
-    const [t] = texts(buildAssembly(tower, forge), 'gpu');
-    expect(t).toMatchObject({ text: 'GEFORCE RTX 4070 SUPER', sub: '12 GB', font: 'nvidia', face: '+x' });
+  it('the GPU edge carries authentic brand lettering facing the side window', () => {
+    // Spec change (Phase 8): real RTX 4070 SUPER Founders Edition side edge reads
+    // "GeForce RTX" only; the full model and VRAM stay on the backplate and Inspector drawer.
+    const [side, back] = texts(buildAssembly(tower, forge), 'gpu');
+    expect(side).toMatchObject({ text: 'GeForce RTX', font: 'nvidia', face: '+x' });
+    expect(side?.sub).toBeUndefined();
+    expect(back).toMatchObject({ text: 'RTX 4070 SUPER', sub: '12 GB', font: 'nvidia' });
     const intel = texts(buildAssembly(tower, { gpus: [{ vendor: 'Intel Corporation', model: 'DG2 [Arc A770]', vramMb: 16384 }] }), 'gpu');
     expect(intel[0]).toMatchObject({ text: 'INTEL ARC A770', sub: '16 GB', font: 'intel' });
   });

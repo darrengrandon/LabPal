@@ -284,11 +284,11 @@ export function foundersCard(g: CardSpec, slot: [number, number], bracketZ: numb
   for (const [px, w, h] of ports) out.push(box([px, portY, bracketZ + 4], [w + 2, h + 1.6, 8], 'steel'), box([px, portY, bracketZ - 0.05], [w, h, 0.1], 'slot'));
   // Four large vents in the second slot row.
   for (let i = 0; i < 4; i++) out.push(rbox([sx + 18 + i * 24, sy - T + 8, bracketZ - 0.05], [20, 11, 0.1], 'slot', 0.04));
-  // Lettering: GEFORCE RTX on the top edge (unlit), followed here by the reported model and VRAM
-  // so the side window names the card; the model again on the backplate.
+  // Lettering: unlit "GeForce RTX" on the top side edge (matching the real Founders Edition
+  // card); full model and VRAM stay on the backplate and in the Inspector drawer/spec header.
   if (g.font && g.model) {
-    out.push(lettering([sx + H + 0.05, sy - T / 2, z0 + pcbLen * 0.45], pcbLen * 0.72, T * 0.46, `${g.brand ?? ''} ${g.model}`.trim(), T * 0.16, { font: g.font, face: '+x', sub: g.vram, m: ink(shroud) }));
-    if (g.model) out.push(lettering([x, sy + 3.62, z0 + pcbLen * 0.5], 70, 16, `RTX ${g.model}`, 6.4, { font: g.font, rot: 90, sub: g.vram, m: ink(backplate) }));
+    out.push(lettering([sx + H + 0.05, sy - T / 2, z0 + pcbLen * 0.45], pcbLen * 0.72, T * 0.46, 'GeForce RTX', T * 0.2, { font: g.font, face: '+x', m: ink(shroud) }));
+    out.push(lettering([x, sy + 3.62, z0 + pcbLen * 0.5], 70, 16, `RTX ${g.model}`, 6.4, { font: g.font, rot: 90, sub: g.vram, m: ink(backplate) }));
   }
   return out;
 }
