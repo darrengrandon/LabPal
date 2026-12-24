@@ -19,9 +19,13 @@ services:
     volumes:
       - labpal-data:/data
       # - /srv/share:/storage      # pair with STORAGE_ROOT above
-      # The Docker socket is root-equivalent. Container actions stay off until enabled in Settings.
-      # For less than full access, use deploy/socket-proxy.yml instead of this line.
-      - /var/run/docker.sock:/var/run/docker.sock
+      # Host hardware identity & sensors (read-only) for real model, hostname and temps inside Docker.
+      - /sys/class/dmi/id:/host/sys/class/dmi/id:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - /sys/class/hwmon:/host/sys/class/hwmon:ro
+      # Docker socket mounted read-only for container discovery; container actions stay off until
+      # enabled in Settings. For narrower access, layer deploy/socket-proxy.yml instead.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     # The image runs as an unprivileged user; give it the socket's group (stat -c %g /var/run/docker.sock).
     group_add:
       - "${DOCKER_GID:-999}"
@@ -45,7 +49,8 @@ services:
     hostname: ${TS_HOSTNAME:-labpal}
     restart: unless-stopped
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY for the tailscale profile}
+      # Required when starting with --profile tailscale; optional otherwise so `docker compose up -d` works cleanly.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
       TS_STATE_DIR: /var/lib/tailscale
       TS_SERVE_CONFIG: /config/serve.json
       TS_USERSPACE: "false"

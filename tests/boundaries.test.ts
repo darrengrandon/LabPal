@@ -85,6 +85,15 @@ describe('container hardening', () => {
     expect(s).not.toMatch(/privileged: true|network_mode: host|pid: host/);
   });
 
+  it('docker compose up works with zero env vars and mounts host DMI/hostname/hwmon read-only', () => {
+    expect(compose).not.toMatch(/\$\{TS_AUTHKEY:\?/);
+    const s = service(compose, 'labpal');
+    expect(s).toContain('/sys/class/dmi/id:/host/sys/class/dmi/id:ro');
+    expect(s).toContain('/etc/hostname:/host/etc/hostname:ro');
+    expect(s).toContain('/sys/class/hwmon:/host/sys/class/hwmon:ro');
+    expect(s).toContain('/var/run/docker.sock:/var/run/docker.sock:ro');
+  });
+
   it('the image drops root and pins its base; every third-party image is pinned by digest', () => {
     expect(fs.readFileSync('Dockerfile', 'utf8')).toMatch(/^USER labpal$/m);
     const images = [...`${compose}\n${proxy}`.matchAll(/^\s+image: (\S+)$/gm)].map((m) => m[1]!).filter((i) => !i.startsWith('labpal:'));

@@ -11,6 +11,9 @@ services:
     # Replaces the base file's volume list, dropping the raw socket mount.
     volumes: !reset
       - labpal-data:/data
+      - /sys/class/dmi/id:/host/sys/class/dmi/id:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - /sys/class/hwmon:/host/sys/class/hwmon:ro
     group_add: !reset []
     depends_on:
       - socket-proxy
