@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { apiFetch, ApiError } from '../client';
+import { apiFetch, ApiError, useHydrated, useNow } from '../client';
 import { Field, Notice } from '../ui';
 import { inWindow } from '@/lib/alerting';
 import type { Settings } from './types';
@@ -15,12 +15,15 @@ const zones = (): string[] => {
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** Global alert quiet hours: alerts are held inside the window and sent when it ends. */
-export function QuietSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
+export function QuietSection({ s, refresh, serverNow }: { s: Settings; refresh: () => Promise<void>; serverNow?: number }) {
   const q = s.quietHours;
-  // Before quiet hours were ever set, suggest this browser's time zone.
-  const [draft, setDraft] = useState(() => ({ ...q, timeZone: !q.enabled && q.timeZone === 'UTC' ? browserZone() : q.timeZone }));
+  const hydrated = useHydrated();
+  const [zoneTouched, setZoneTouched] = useState(false);
+  // Before quiet hours were ever set, suggest this browser's time zone after hydration.
+  const [draft, setDraft] = useState(() => ({ ...q }));
+  const shownZone = !zoneTouched && !q.enabled && q.timeZone === 'UTC' && hydrated ? browserZone() : draft.timeZone;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [now] = useState(() => Date.now());
+  const now = useNow(60_000, serverNow);
   const save = async (next: typeof draft, text: string) => {
     try {
       await apiFetch('/api/settings', { method: 'PATCH', json: { quietHours: next } });
@@ -42,7 +45,8 @@ export function QuietSection({ s, refresh }: { s: Settings; refresh: () => Promi
         className="panel-body stack"
         onSubmit={(e) => {
           e.preventDefault();
-          void save(draft, draft.enabled ? `Quiet hours saved: ${draft.start} to ${draft.end}, ${draft.timeZone}.` : 'Quiet hours are off.');
+          const next = { ...draft, timeZone: shownZone };
+          void save(next, next.enabled ? `Quiet hours saved: ${next.start} to ${next.end}, ${next.timeZone}.` : 'Quiet hours are off.');
         }}
       >
         {msg ? <Notice tone={msg.ok ? 'info' : 'error'}>{msg.text}</Notice> : null}
@@ -61,11 +65,11 @@ export function QuietSection({ s, refresh }: { s: Settings; refresh: () => Promi
             <input id="qh-end" className="input mono" type="time" required value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} disabled={!draft.enabled} aria-describedby="qh-end-hint" />
           </Field>
           <Field label="Time zone" htmlFor="qh-tz" hint="Also used by monitors with their own quiet hours">
-            <input id="qh-tz" className="input mono" list="qh-tz-list" required value={draft.timeZone} onChange={(e) => setDraft({ ...draft, timeZone: e.target.value })} disabled={!draft.enabled} aria-describedby="qh-tz-hint" />
+            <input id="qh-tz" className="input mono" list="qh-tz-list" required value={shownZone} onChange={(e) => { setZoneTouched(true); setDraft({ ...draft, timeZone: e.target.value }); }} disabled={!draft.enabled} aria-describedby="qh-tz-hint" />
             <datalist id="qh-tz-list">
-              {zones().map((z) => (
+              {hydrated ? zones().map((z) => (
                 <option key={z} value={z} />
-              ))}
+              )) : null}
             </datalist>
           </Field>
         </div>

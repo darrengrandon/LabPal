@@ -137,19 +137,41 @@ export function paintLabel(ctx: Ctx, layout: Layout, color: string) {
   if (r) ctx.fillRect(Math.round(r.x0), Math.round(r.y - r.thickness / 2), Math.round(r.x1 - r.x0), r.thickness);
 }
 
-type Entry<T> = { refs: number; value: Promise<T>; done?: T; dropped?: boolean };
+type Entry<T> = {
+  refs: number;
+  value: Promise<T>;
+  done?: T;
+  dropped?: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+};
 
 /**
  * Reference-counted cache: `acquire` makes (once) and shares; `release` disposes the value when
- * the last user lets go, including one that was still being made.
+ * the last user lets go (immediately by default, or after `graceMs` so switching views keeps
+ * hot textures warm), including one that was still being made.
  */
-export function createTextureCache<T>(make: (s: LabelSpec) => Promise<T>, dispose: (t: T) => void) {
+export function createTextureCache<T>(
+  make: (s: LabelSpec) => Promise<T>,
+  dispose: (t: T) => void,
+  opts?: { graceMs?: number },
+) {
+  const graceMs = opts?.graceMs ?? 0;
   const entries = new Map<string, Entry<T>>();
+  const dropNow = (key: string, e: Entry<T>) => {
+    if (e.refs > 0) return;
+    entries.delete(key);
+    e.dropped = true;
+    if (e.done !== undefined) dispose(e.done);
+  };
   return {
     acquire(s: LabelSpec): Promise<T> {
       const key = labelKey(s);
       const hit = entries.get(key);
       if (hit) {
+        if (hit.timer !== undefined) {
+          clearTimeout(hit.timer);
+          hit.timer = undefined;
+        }
         hit.refs++;
         return hit.value;
       }
@@ -168,9 +190,15 @@ export function createTextureCache<T>(make: (s: LabelSpec) => Promise<T>, dispos
       const key = labelKey(s);
       const e = entries.get(key);
       if (!e || --e.refs > 0) return;
-      entries.delete(key);
-      e.dropped = true;
-      if (e.done !== undefined) dispose(e.done);
+      if (graceMs > 0) {
+        if (e.timer !== undefined) clearTimeout(e.timer);
+        e.timer = setTimeout(() => {
+          e.timer = undefined;
+          dropNow(key, e);
+        }, graceMs);
+      } else {
+        dropNow(key, e);
+      }
     },
     get size() {
       return entries.size;

@@ -28,8 +28,7 @@ import { replicaFor } from '@/lib/hardware/replicas';
 import { dockedAssembly } from '@/lib/hardware/dock';
 import { withPeripherals } from '@/lib/hardware/peripherals';
 
-const Scene = dynamic(() => import('./Scene'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
-const Inspector = dynamic(() => import('../inspector/Inspector'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading hardware model" /> });
+const StageCanvas = dynamic(() => import('./StageCanvas'), { ssr: false, loading: () => <div className="skel" role="status" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} aria-label="Loading 3D view" /> });
 
 type Data = { hosts: HostView[]; racks: Rack[]; power?: PowerSettings; now: number };
 
@@ -238,36 +237,57 @@ export function RackView({ initial }: { initial: Data }) {
             data-inspect={inspected ? (partsState === 'auto' ? 'auto' : partsOpen ? 'parts' : 'model') : undefined}
             data-thermal={inspected && show3d && thermal ? '' : undefined}
          >
+            {show3d && colors ? (
+              <div
+                className="stage-canvas"
+                role="img"
+                aria-label={
+                  inspected && resolved && assembly
+                    ? `3D model of ${inspected.name}, ${resolved.profile.name}. Use the parts list to select a part.`
+                    : `3D view of ${hosts.length} devices. Use the device list to select one.`
+                }
+              >
+                <SceneBoundary onError={onGlError}>
+                  <StageCanvas
+                    hosts={hosts}
+                    racks={racks}
+                    colors={colors}
+                    selectedId={selectedId}
+                    onSelect={select}
+                    reduced={reduced}
+                    view={view}
+                    onError={onGlError}
+                    inspector={
+                      inspected && resolved && assembly
+                        ? {
+                            key: inspected.id,
+                            model: assembly,
+                            colors,
+                            selectedPart: part,
+                            hoveredPart: hoverPart,
+                            onSelectPart: selectPart,
+                            onHoverPart: setHoverPart,
+                            heat: thermal ? thermalTints(readings) : partTints(resolved.profile, inspected),
+                            mute: thermal,
+                            offsets,
+                            xray: hasShell && xray,
+                            dock: docked?.links.length ? docked : undefined,
+                            studio,
+                            replica: replicaFor(resolved.profile.id),
+                            ledState: ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length),
+                            fitToken: inspectFit,
+                            reduced,
+                            onError: onGlError,
+                          }
+                        : null
+                    }
+                  />
+                </SceneBoundary>
+              </div>
+            ) : null}
             {inspected && resolved && assembly ? (
               <>
-                {show3d && colors ? (
-                  <div className="stage-canvas" role="img" aria-label={`3D model of ${inspected.name}, ${resolved.profile.name}. Use the parts list to select a part.`}>
-                    <SceneBoundary onError={onGlError}>
-                      <Inspector
-                        key={inspected.id}
-                        model={assembly}
-                        colors={colors}
-                        selectedPart={part}
-                        hoveredPart={hoverPart}
-                        onSelectPart={selectPart}
-                        onHoverPart={setHoverPart}
-                        heat={thermal ? thermalTints(readings) : partTints(resolved.profile, inspected)}
-                        mute={thermal}
-                        offsets={offsets}
-                        xray={hasShell && xray}
-                        dock={docked?.links.length ? docked : undefined}
-                        studio={studio}
-                        replica={replicaFor(resolved.profile.id)}
-                        ledState={ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length)}
-                        fitToken={inspectFit}
-                        reduced={reduced}
-                        onError={onGlError}
-                      />
-                    </SceneBoundary>
-                  </div>
-                ) : (
-                  <PartsGrid parts={parts} selected={part} onSelect={selectPart} />
-                )}
+                {!show3d ? <PartsGrid parts={parts} selected={part} onSelect={selectPart} /> : null}
                 <div className="stage-bar">
                   <button ref={backRef} type="button" className="btn bar-back" onClick={exitInspect}>
                     <IconBack width={16} height={16} />
@@ -332,11 +352,6 @@ export function RackView({ initial }: { initial: Data }) {
               <>
                 {show3d && colors ? (
                   <>
-                    <div className="stage-canvas" role="img" aria-label={`3D view of ${hosts.length} devices. Use the device list to select one.`}>
-                      <SceneBoundary onError={onGlError}>
-                        <Scene hosts={hosts} racks={racks} colors={colors} selectedId={selectedId} onSelect={select} reduced={reduced} view={view} onError={onGlError} />
-                      </SceneBoundary>
-                    </div>
                     <div className="stage-bar">
                       <button type="button" className="btn" onClick={() => goView(view.preset)}>
                         <IconRefresh width={16} height={16} />

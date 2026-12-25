@@ -1,10 +1,11 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { finishMaterial } from './finish';
-import { bevelGeometry, Ground, STUDIO_GL_OPTIONS, StudioLights } from '../rack/studio';
+import { createGlide, stepGlide, type CameraGlide } from '@/lib/camera-glide';
+import { cachedFinishMaterial, cachedFrostedMaterial } from './finish';
+import { bevelGeometry, disposeStudioEnv, Ground, STUDIO_GL_OPTIONS, StudioLights, UNIT_BOX_GEO, UNIT_CYL_28_GEO } from '../rack/studio';
 import type { Replica } from '@/lib/hardware/replicas';
 
 /** Licensed GLB replicas load in their own chunk, fetched only when a profile has one. */
@@ -47,25 +48,11 @@ function pickHandlers(partId: string | null, onPick: (id: string) => void, onHov
   };
 }
 
-/** Frosted acrylic/glass case panel for the X-Ray view: translucent with studio reflections. */
-function frostedMaterial(color: string) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    transparent: true,
-    opacity: 0.14,
-    roughness: 0.28,
-    metalness: 0.12,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    envMapIntensity: 0.85,
-  });
-}
-
 /**
  * One part's shapes of one material and primitive: an instanced mesh for plain boxes and
  * cylinders, one mesh per bevelled box. `frosted` draws them as the X-Ray shell.
  */
-function ShapeInstances({ shapes, color, colors, mat, partId, tint, frosted, onPick, onHover }: { shapes: Shape[]; color: string; colors: SceneColors; mat: Mat; partId: string | null; tint?: Tint; frosted?: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+const ShapeInstances = memo(function ShapeInstances({ shapes, color, colors, mat, partId, tint, frosted, onPick, onHover }: { shapes: Shape[]; color: string; colors: SceneColors; mat: Mat; partId: string | null; tint?: Tint; frosted?: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   const cyl = shapes[0]?.t === 'cyl';
@@ -96,24 +83,21 @@ function ShapeInstances({ shapes, color, colors, mat, partId, tint, frosted, onP
     if (!tint || tint.amount <= 0) return color;
     return `#${new THREE.Color(color).lerp(new THREE.Color(tint.color), Math.min(1, tint.amount)).getHexString()}`;
   }, [color, tint]);
-  const material = useMemo(() => (frosted ? frostedMaterial(finalColor) : finishMaterial(mat, finalColor, colors)), [frosted, mat, finalColor, colors]);
-  useEffect(() => () => material.dispose(), [material]);
+  const material = useMemo(() => (frosted ? cachedFrostedMaterial(finalColor) : cachedFinishMaterial(mat, finalColor, colors)), [frosted, mat, finalColor, colors]);
   const cast = !frosted && mat !== 'slot';
   const handlers = pickHandlers(frosted ? null : partId, onPick, onHover);
   if (bevelled)
     return (
       <>
         {(shapes as BoxShape[]).map((s, i) => (
-          <mesh key={i} geometry={bevelGeometry(s.s[0], s.s[1], s.s[2], s.r ?? 0)} material={material} position={s.p} rotation={[0, s.ry ?? 0, s.rz ?? 0]} renderOrder={frosted ? 2 : 0} castShadow={cast} receiveShadow={!frosted} {...handlers} />
+          <mesh key={i} geometry={bevelGeometry(s.s[0], s.s[1], s.s[2], s.r ?? 0)} material={material} dispose={null} position={s.p} rotation={[0, s.ry ?? 0, s.rz ?? 0]} renderOrder={frosted ? 2 : 0} castShadow={cast} receiveShadow={!frosted} {...handlers} />
         ))}
       </>
     );
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, shapes.length]} material={material} renderOrder={frosted ? 2 : 0} castShadow={cast} receiveShadow={!frosted} {...handlers}>
-      {cyl ? <cylinderGeometry args={[1, 1, 1, 28]} /> : <boxGeometry args={[1, 1, 1]} />}
-    </instancedMesh>
+    <instancedMesh ref={ref} args={[cyl ? UNIT_CYL_28_GEO : UNIT_BOX_GEO, undefined, shapes.length]} material={material} dispose={null} renderOrder={frosted ? 2 : 0} castShadow={cast} receiveShadow={!frosted} {...handlers} />
   );
-}
+});
 
 /** Hairline edges of the X-Ray shell's boxes, one line set for the whole case. */
 function ShellEdges({ shapes, color }: { shapes: Shape[]; color: string }) {
@@ -205,7 +189,7 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
   const invalidate = useThree((s) => s.invalidate);
   const size = useThree((s) => s.size);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const glideRef = useRef<CameraGlide | null>(null);
   const aspect = size.width / Math.max(1, size.height);
   const fit = useMemo(() => ({ ...fitFor(bounds, camera, aspect), dir: view ? new THREE.Vector3(...view).normalize() : ISO }), [bounds, camera, aspect, view]);
   const fitRef = useRef(fit);
@@ -226,21 +210,36 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     controls.target.copy(center);
     const final = center.clone().add(dir.clone().multiplyScalar(dist));
+    const start = reduced ? final : center.clone().add(dir.clone().multiplyScalar(dist * 3.2));
     // Zoom in from a distance (the rack view); reduced motion starts at the final framing.
-    camera.position.copy(reduced ? final : center.clone().add(dir.clone().multiplyScalar(dist * 3.2)));
-    goal.current = reduced ? null : { pos: final, target: center.clone() };
+    camera.position.copy(start);
+    glideRef.current = reduced ? null : createGlide([start.x, start.y, start.z], [final.x, final.y, final.z], [center.x, center.y, center.z], [center.x, center.y, center.z], 0.48);
     controls.update();
+    const cancelGlide = () => {
+      glideRef.current = null;
+    };
     const onChange = () => invalidate();
-    const onStart = () => {
-      goal.current = null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelGlide();
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && glideRef.current) invalidate();
     };
     controls.addEventListener('change', onChange);
-    controls.addEventListener('start', onStart);
+    controls.addEventListener('start', cancelGlide);
+    gl.domElement.addEventListener('pointerdown', cancelGlide, { passive: true });
+    gl.domElement.addEventListener('wheel', cancelGlide, { passive: true });
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onVis);
     controlsRef.current = controls;
     invalidate();
     return () => {
       controls.removeEventListener('change', onChange);
-      controls.removeEventListener('start', onStart);
+      controls.removeEventListener('start', cancelGlide);
+      gl.domElement.removeEventListener('pointerdown', cancelGlide);
+      gl.domElement.removeEventListener('wheel', cancelGlide);
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVis);
       controls.dispose();
     };
   }, [camera, gl, invalidate, reduced]);
@@ -252,9 +251,15 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
       return;
     }
     const { center, dist, dir } = fitRef.current;
-    goal.current = { pos: center.clone().add(dir.clone().multiplyScalar(dist)), target: center.clone() };
+    const controls = controlsRef.current;
+    const toPos = center.clone().add(dir.clone().multiplyScalar(dist));
+    const fromPos: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+    const fromTarget: [number, number, number] = controls
+      ? [controls.target.x, controls.target.y, controls.target.z]
+      : [center.x, center.y, center.z];
+    glideRef.current = createGlide(fromPos, [toPos.x, toPos.y, toPos.z], fromTarget, [center.x, center.y, center.z], 0.42);
     invalidate();
-  }, [fitToken, invalidate]);
+  }, [fitToken, camera, invalidate]);
 
   useEffect(() => {
     if (!focus) return;
@@ -264,26 +269,25 @@ function InspectRig({ bounds, view, focus, fitToken, reduced }: { bounds: Bounds
     const controls = controlsRef.current;
     const dir = controls ? camera.position.clone().sub(controls.target).normalize() : ISO.clone();
     const dist = Math.max(f.dist, radius * 0.35);
-    goal.current = { pos: f.center.clone().add(dir.multiplyScalar(dist)), target: f.center };
+    const toPos = f.center.clone().add(dir.multiplyScalar(dist));
+    const fromPos: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+    const fromTarget: [number, number, number] = controls
+      ? [controls.target.x, controls.target.y, controls.target.z]
+      : [f.center.x, f.center.y, f.center.z];
+    glideRef.current = createGlide(fromPos, [toPos.x, toPos.y, toPos.z], fromTarget, [f.center.x, f.center.y, f.center.z], 0.48);
     invalidate();
   }, [focus, camera, aspect, invalidate]);
 
   useFrame((state, dt) => {
+    if (document.visibilityState === 'hidden') return;
     const controls = controlsRef.current;
     if (!controls) return;
-    const g = goal.current;
+    const g = glideRef.current;
     if (g) {
-      if (reduced) {
-        state.camera.position.copy(g.pos);
-        controls.target.copy(g.target);
-        goal.current = null;
-      } else {
-        const k = 1 - Math.exp(-dt * 5.5);
-        state.camera.position.lerp(g.pos, k);
-        controls.target.lerp(g.target, k);
-        const eps = fitRef.current.radius * 0.002;
-        if (state.camera.position.distanceTo(g.pos) < eps && controls.target.distanceTo(g.target) < eps) goal.current = null;
-      }
+      const next = stepGlide(g, dt, reduced);
+      state.camera.position.set(...next.pos);
+      controls.target.set(...next.target);
+      if (next.done) glideRef.current = null;
       state.invalidate();
     }
     controls.update();
@@ -336,7 +340,7 @@ function groupShapes(model: AssemblyModel, xray: boolean): Group[] {
   return [...map.values()];
 }
 
-/** Lettering textures, shared by identical labels and disposed when the last one unmounts. */
+/** Lettering textures, shared by identical labels and kept warm across views. */
 const letteringTextures = createTextureCache(
   async (spec: LabelSpec) => {
     const t = new THREE.CanvasTexture(await drawLabelCanvas(spec));
@@ -345,12 +349,13 @@ const letteringTextures = createTextureCache(
     return t;
   },
   (t) => t.dispose(),
+  { graceMs: 60_000 },
 );
 
 const FACE_ROTATION: Record<TextFace, [number, number, number]> = { up: [-Math.PI / 2, 0, 0], '+x': [0, Math.PI / 2, 0], '-x': [0, -Math.PI / 2, 0], '+z': [0, 0, 0] };
 
 /** Printed lettering on a plane: drawn once its font has loaded (`textures.ts`). */
-function PrintedText({ s, color }: { s: TextShape; color: string }) {
+const PrintedText = memo(function PrintedText({ s, color }: { s: TextShape; color: string }) {
   const spec = useMemo<LabelSpec>(() => ({ role: s.font ?? 'mono', label: s.text, sub: s.sub, w: s.w, d: s.d, size: s.size, color }), [s.font, s.text, s.sub, s.w, s.d, s.size, color]);
   const key = labelKey(spec);
   const [ready, setReady] = useState<{ key: string; texture: THREE.Texture } | null>(null);
@@ -379,7 +384,7 @@ function PrintedText({ s, color }: { s: TextShape; color: string }) {
       <meshStandardMaterial map={ready.texture} transparent alphaTest={0.2} roughness={0.9} metalness={0} depthWrite={false} />
     </mesh>
   );
-}
+});
 
 function Leds({ model, colors, ledState, offsets }: { model: AssemblyModel; colors: SceneColors; ledState: (part: string, role: string, i: number) => LedState; offsets?: Record<string, V3> }) {
   if (!model.leds.length) return null;
@@ -428,7 +433,7 @@ export type InspectorProps = {
   onError: () => void;
 };
 
-function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, dock, studio = false, replica, ledState, fitToken, reduced }: InspectorProps) {
+export function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, dock, studio = false, replica, ledState, fitToken, reduced }: InspectorProps) {
   const bg = colors[studio ? 'scene-studio-bg' : 'scene-bg'];
   const groups = useMemo(() => groupShapes(model, xray), [model, xray]);
   const caseShapes = useMemo(() => (xray ? [...model.parts.flatMap((p) => p.shapes.filter((s) => isCase(p.id, s))), ...(model.shell ?? [])] : []), [model, xray]);
@@ -538,7 +543,14 @@ export default function Inspector(props: InspectorProps) {
       onPointerMissed={(e) => e.button === 0 && onSelectPart(null)}
       onCreated={({ gl }) => {
         cleanupRef.current?.();
-        cleanupRef.current = bindWebglContextLoss(gl, () => mounted.current, onError);
+        const unbind = bindWebglContextLoss(gl, () => mounted.current, () => {
+          disposeStudioEnv(gl);
+          onError();
+        });
+        cleanupRef.current = () => {
+          unbind();
+          disposeStudioEnv(gl);
+        };
       }}
       aria-hidden="true"
     >

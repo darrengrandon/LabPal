@@ -12,8 +12,8 @@ import { IconPlus, IconRack, IconTrash } from '../icons';
 import { AddDeviceDrawer } from '../rack/AddDeviceDrawer';
 
 
-export function HostsSection({ data, loading, refresh }: { data?: { hosts: HostView[]; racks: RackView[] }; loading: boolean; refresh: () => Promise<void> }) {
-  const now = useNow(15_000);
+export function HostsSection({ data, loading, refresh, serverNow }: { data?: { hosts: HostView[]; racks: RackView[] }; loading: boolean; refresh: () => Promise<void>; serverNow?: number }) {
+  const now = useNow(15_000, serverNow);
   const [msg, setMsg] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HostView | null>(null);
   const [rackOpen, setRackOpen] = useState(false);

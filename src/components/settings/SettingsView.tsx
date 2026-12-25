@@ -18,10 +18,10 @@ export function SettingsView({
   initialHosts,
 }: {
   initialSettings?: Settings;
-  initialHosts?: { hosts: HostView[]; racks: RackView[] };
+  initialHosts?: { hosts: HostView[]; racks: RackView[]; now?: number };
 } = {}) {
   const s = usePoll<Settings>('/api/settings', 60_000, initialSettings);
-  const h = usePoll<{ hosts: HostView[]; racks: RackView[] }>('/api/hosts', 15_000, initialHosts);
+  const h = usePoll<{ hosts: HostView[]; racks: RackView[]; now?: number }>('/api/hosts', 15_000, initialHosts);
   return (
     <div className="page">
       <div className="page-head">
@@ -31,7 +31,7 @@ export function SettingsView({
       {/* Two columns on wide screens: devices and their data on the left, the install on the right. */}
       <div className="settings-cols">
         <div className="settings-col">
-          <HostsSection data={h.data} loading={h.loading} refresh={h.refresh} />
+          <HostsSection data={h.data} loading={h.loading} refresh={h.refresh} serverNow={initialHosts?.now} />
           {s.data ? (
             <>
               <PowerSection s={s.data} refresh={s.refresh} />
@@ -44,7 +44,7 @@ export function SettingsView({
             <>
               <GeneralSection s={s.data} refresh={s.refresh} />
               <PushSection />
-              <QuietSection s={s.data} refresh={s.refresh} />
+              <QuietSection s={s.data} refresh={s.refresh} serverNow={initialHosts?.now} />
               <AgentSection s={s.data} refresh={s.refresh} />
               <SelfCheckSection s={s.data} refresh={s.refresh} />
               {!s.data.demo ? <PasswordSection /> : null}

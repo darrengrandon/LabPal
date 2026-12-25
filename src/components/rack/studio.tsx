@@ -75,10 +75,27 @@ function buildStudioSoftbox(): THREE.Scene {
   return s;
 }
 
+/** Shared singleton unit geometries reused across instanced meshes (never disposed on unmount). */
+export const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+export const UNIT_CYL_16_GEO = new THREE.CylinderGeometry(1, 1, 1, 16);
+export const UNIT_CYL_28_GEO = new THREE.CylinderGeometry(1, 1, 1, 28);
+
+/** Per-renderer PMREM cache so switching Rack <-> Inspector never re-bakes the studio softbox. */
+const pmremCache = new WeakMap<THREE.WebGLRenderer, { target: THREE.WebGLRenderTarget; texture: THREE.Texture }>();
+
+/** Disposes the cached PMREM environment when the WebGL renderer unmounts or loses context. */
+export function disposeStudioEnv(gl: THREE.WebGLRenderer) {
+  const hit = pmremCache.get(gl);
+  if (!hit) return;
+  pmremCache.delete(gl);
+  hit.target.dispose();
+  hit.texture.dispose();
+}
+
 /**
  * Procedural studio softbox PMREM environment baked from `buildStudioSoftbox()`.
- * Deferred by 60 ms so rapid 3D↔2D unmounts cancel without blocking on PMREM compilation,
- * while normal views still receive studio reflections long before camera ease-in finishes.
+ * Reuses the cached PMREM texture immediately when the same renderer switches between Rack and
+ * Inspector. Deferred by 60 ms on cold bake so rapid 3D↔2D unmounts cancel without blocking.
  */
 export function StudioEnvironment({ intensity = 0.5 }: { intensity?: number }) {
   const gl = useThree((s) => s.gl);
@@ -86,33 +103,25 @@ export function StudioEnvironment({ intensity = 0.5 }: { intensity?: number }) {
   const invalidate = useThree((s) => s.invalidate);
 
   useEffect(() => {
-    let disposed = false;
-    let envTarget: THREE.WebGLRenderTarget | null = null;
-    let env: THREE.Texture | null = null;
-    let pmrem: THREE.PMREMGenerator | null = null;
-    let softbox: THREE.Scene | null = null;
+    const cached = pmremCache.get(gl);
+    if (cached) {
+      const scene = get().scene;
+      scene.environment = cached.texture;
+      scene.environmentIntensity = intensity;
+      invalidate();
+      return;
+    }
 
+    let disposed = false;
     const timer = window.setTimeout(() => {
       if (disposed) return;
       const scene = get().scene;
-      pmrem = new THREE.PMREMGenerator(gl);
-      softbox = buildStudioSoftbox();
-      envTarget = pmrem.fromScene(softbox, 0.04);
-      env = envTarget.texture;
-      scene.environment = env;
-      scene.environmentIntensity = intensity;
-      invalidate();
-    }, 60);
-
-    return () => {
-      disposed = true;
-      window.clearTimeout(timer);
-      const scene = get().scene;
-      if (env && scene.environment === env) scene.environment = null;
-      envTarget?.dispose();
-      env?.dispose();
-      pmrem?.dispose();
-      softbox?.traverse((o) => {
+      const pmrem = new THREE.PMREMGenerator(gl);
+      const softbox = buildStudioSoftbox();
+      const target = pmrem.fromScene(softbox, 0.04);
+      const texture = target.texture;
+      pmrem.dispose();
+      softbox.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();
           const mat = o.material;
@@ -123,6 +132,20 @@ export function StudioEnvironment({ intensity = 0.5 }: { intensity?: number }) {
           }
         }
       });
+      if (disposed) {
+        target.dispose();
+        texture.dispose();
+        return;
+      }
+      pmremCache.set(gl, { target, texture });
+      scene.environment = texture;
+      scene.environmentIntensity = intensity;
+      invalidate();
+    }, 60);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
     };
   }, [gl, get, invalidate, intensity]);
 

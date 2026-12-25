@@ -1,14 +1,15 @@
 'use client';
 import { useState } from 'react';
-import { apiFetch, useCopy } from '../client';
+import { apiFetch, useCopy, useHydrated } from '../client';
 import { ConfirmDialog, Field } from '../ui';
 import { IconCopy, IconRefresh } from '../icons';
 import type { Settings } from './types';
 
 export function AgentSection({ s, refresh }: { s: Settings; refresh: () => Promise<void> }) {
   const { copied, copy } = useCopy();
+  const hydrated = useHydrated();
   const [confirm, setConfirm] = useState(false);
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://labpal.lan:3000';
+  const origin = hydrated ? window.location.origin : 'http://labpal.lan:3000';
   const snippet = `docker run -d --name labpal-agent --restart unless-stopped \\\n  -e AGENT_MODE=true \\\n  -e LABPAL_SERVER=${origin} \\\n  -e LABPAL_TOKEN=${s.ingestToken} \\\n  labpal:latest`;
   return (
     <section className="panel" aria-labelledby="agent-h">

@@ -465,3 +465,56 @@ export function finishMaterial(mat: Mat, color: string, colors?: SceneColors): T
   }
   return m;
 }
+
+const MAT_CACHE_MAX = 256;
+const finishCache = new Map<string, THREE.MeshStandardMaterial>();
+const frostedCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function lruGet<T>(cache: Map<string, T>, key: string): T | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  cache.delete(key);
+  cache.set(key, hit);
+  return hit;
+}
+
+function lruSet(cache: Map<string, THREE.MeshStandardMaterial>, key: string, mat: THREE.MeshStandardMaterial) {
+  cache.set(key, mat);
+  while (cache.size > MAT_CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.get(oldest)?.dispose();
+    cache.delete(oldest);
+  }
+}
+
+/** Bounded LRU-cached physically based material (disposed only on eviction). */
+export function cachedFinishMaterial(mat: Mat, color: string, colors?: SceneColors): THREE.MeshStandardMaterial {
+  const isPcb = (mat === 'pcb' || mat === 'board' || mat === 'pcbBlue') && !!colors && typeof document !== 'undefined';
+  const key = isPcb && colors
+    ? `${mat}|${color}|${colors['scene-hw-copper']}|${colors['scene-hw-steel']}|${colors['scene-hw-metal-dark']}|${colors['scene-hw-gold']}|${colors['scene-hw-slot']}|${colors['scene-hw-silk']}`
+    : `${mat}|${color}`;
+  const hit = lruGet(finishCache, key);
+  if (hit) return hit;
+  const made = finishMaterial(mat, color, colors);
+  lruSet(finishCache, key, made);
+  return made;
+}
+
+/** Bounded LRU-cached frosted X-Ray shell material (disposed only on eviction). */
+export function cachedFrostedMaterial(color: string): THREE.MeshStandardMaterial {
+  const hit = lruGet(frostedCache, color);
+  if (hit) return hit;
+  const made = new THREE.MeshStandardMaterial({
+    color,
+    transparent: true,
+    opacity: 0.14,
+    roughness: 0.28,
+    metalness: 0.12,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.85,
+  });
+  lruSet(frostedCache, color, made);
+  return made;
+}

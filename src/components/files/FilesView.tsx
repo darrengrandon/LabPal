@@ -2,8 +2,9 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import type { FileEntry, FileKind } from '@/lib/types';
-import { bytesStr, dateTime } from '@/lib/format';
+import { bytesStr } from '@/lib/format';
 import { apiFetch } from '../client';
+import { LocalTime } from '../LocalTime';
 import { ConfirmDialog, Dialog, Empty, Notice, Skeleton } from '../ui';
 import {
   IconArchive,
@@ -453,7 +454,7 @@ export function FilesView({
                     </span>
                   </button>
                   <span className="c-wide num small muted r">{e.type === 'dir' ? '—' : bytesStr(e.size)}</span>
-                  <span className="c-wide num small muted">{dateTime(e.mtime)}</span>
+                  <LocalTime ts={e.mtime} className="c-wide num small muted" />
                   <button type="button" className="btn btn-ghost btn-icon" aria-label={`Actions for ${e.name}`} onClick={() => setActions(e)}>
                     <IconMore />
                   </button>

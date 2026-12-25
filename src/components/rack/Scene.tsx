@@ -5,18 +5,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { HostView } from '@/lib/types';
 import type { Bounds } from '@/lib/hardware/shapes';
+import { createGlide, stepGlide, type CameraGlide } from '@/lib/camera-glide';
 import { createTextureCache, drawLabelCanvas, labelKey, type LabelSpec } from '@/lib/hardware/textures';
 import { CAMERA_DIRS, layoutScene, RACK_DIMS, U, type CameraView, type PlacedDevice, type PlacedRack, type SceneLayout } from '@/lib/layout';
 import { detailFor, frontBadgeText, LED_SIZE, type Box, type Foot, type Led, type PowerBtn } from './geometry';
 import { grainMaps } from '../inspector/finish';
-import { bevelGeometry, ContactShadowPlanes, STUDIO_GL_OPTIONS, StudioLights } from './studio';
+import { bevelGeometry, ContactShadowPlanes, disposeStudioEnv, STUDIO_GL_OPTIONS, StudioLights, UNIT_BOX_GEO, UNIT_CYL_16_GEO } from './studio';
 import type { SceneColors } from './colors';
 import { bindWebglContextLoss } from './webgl';
 
 const tmpObj = new THREE.Object3D();
 const tmpColor = new THREE.Color();
 
-/** Ref-counted canvas textures for dynamic front-panel model silkscreen badges. */
+/** Ref-counted canvas textures for dynamic front-panel model silkscreen badges (kept warm across views). */
 const badgeTextures = createTextureCache(
   async (spec: LabelSpec) => {
     const t = new THREE.CanvasTexture(await drawLabelCanvas(spec));
@@ -25,6 +26,7 @@ const badgeTextures = createTextureCache(
     return t;
   },
   (t) => t.dispose(),
+  { graceMs: 60_000 },
 );
 
 /** One InstancedMesh for many boxes of the same material. */
@@ -68,12 +70,12 @@ function BoxInstances({
   return (
     <instancedMesh
       ref={ref}
-      args={[undefined, undefined, boxes.length]}
+      args={[UNIT_BOX_GEO, undefined, boxes.length]}
+      dispose={null}
       castShadow={castShadow}
       receiveShadow={receiveShadow}
       raycast={() => null}
     >
-      <boxGeometry args={[1, 1, 1]} />
       {basic ? (
         <meshBasicMaterial color={color} />
       ) : (
@@ -104,8 +106,7 @@ function RubberFeet({ feet, color }: { feet: Foot[]; color: string }) {
   }, [feet, invalidate]);
   if (!feet.length) return null;
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, feet.length]} castShadow receiveShadow raycast={() => null}>
-      <cylinderGeometry args={[1, 1, 1, 16]} />
+    <instancedMesh ref={ref} args={[UNIT_CYL_16_GEO, undefined, feet.length]} dispose={null} castShadow receiveShadow raycast={() => null}>
       <meshStandardMaterial color={color} roughness={0.96} metalness={0} envMapIntensity={0.15} />
     </instancedMesh>
   );
@@ -214,12 +215,10 @@ function LedInstances({ leds, collarColor }: { leds: LedInstance[]; collarColor:
   }, [leds, invalidate]);
   return (
     <group raycast={() => null}>
-      <instancedMesh key={`c-${cap}`} ref={collarRef} args={[undefined, undefined, cap]} raycast={() => null}>
-        <boxGeometry args={[1, 1, 1]} />
+      <instancedMesh key={`c-${cap}`} ref={collarRef} args={[UNIT_BOX_GEO, undefined, cap]} dispose={null} raycast={() => null}>
         <meshStandardMaterial color={collarColor} roughness={0.85} metalness={0.2} />
       </instancedMesh>
-      <instancedMesh key={`l-${cap}`} ref={lensRef} args={[undefined, undefined, cap]} raycast={() => null}>
-        <boxGeometry args={[1, 1, 1]} />
+      <instancedMesh key={`l-${cap}`} ref={lensRef} args={[UNIT_BOX_GEO, undefined, cap]} dispose={null} raycast={() => null}>
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
     </group>
@@ -368,6 +367,7 @@ function Device({
       <mesh
         geometry={bodyGeo}
         material={bodyMat}
+        dispose={null}
         position={[0, footH / 2, 0]}
         castShadow
         receiveShadow
@@ -379,7 +379,7 @@ function Device({
         onPointerOut={() => onHover(null)}
       />
       {detail.bezel && bezelGeo ? (
-        <mesh geometry={bezelGeo} material={bezelMat} position={detail.bezel.p} receiveShadow raycast={() => null} />
+        <mesh geometry={bezelGeo} material={bezelMat} dispose={null} position={detail.bezel.p} receiveShadow raycast={() => null} />
       ) : null}
       <RubberFeet feet={detail.feet} color={colors['scene-slot']} />
       <BoxInstances boxes={detail.ears} color={colors['scene-hw-steel']} metalness={0.86} roughness={0.34} receiveShadow envMapIntensity={0.85} />
@@ -433,7 +433,7 @@ function CameraRig({ layout, focus, reduced, view }: { layout: SceneLayout; focu
   const invalidate = useThree((s) => s.invalidate);
   const size = useThree((s) => s.size);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const glideRef = useRef<CameraGlide | null>(null);
 
   // Tightened fit-all framing so 1–3 devices fill the canvas confidently without feeling lost.
   const fit = useMemo(() => {
@@ -466,24 +466,34 @@ function CameraRig({ layout, focus, reduced, view }: { layout: SceneLayout; focu
     controls.maxDistance = 120;
     controls.maxPolarAngle = Math.PI * 0.495;
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    const prev = controlsRef.current;
-    if (prev) controls.target.copy(prev.target);
-    else {
-      camera.position.copy(fitRef.current.pos);
-      controls.target.copy(fitRef.current.target);
-    }
+    camera.position.copy(fitRef.current.pos);
+    controls.target.copy(fitRef.current.target);
     controls.update();
+    const cancelGlide = () => {
+      glideRef.current = null;
+    };
     const onChange = () => invalidate();
-    const onStart = () => {
-      goal.current = null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelGlide();
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && glideRef.current) invalidate();
     };
     controls.addEventListener('change', onChange);
-    controls.addEventListener('start', onStart);
+    controls.addEventListener('start', cancelGlide);
+    gl.domElement.addEventListener('pointerdown', cancelGlide, { passive: true });
+    gl.domElement.addEventListener('wheel', cancelGlide, { passive: true });
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onVis);
     controlsRef.current = controls;
     invalidate();
     return () => {
       controls.removeEventListener('change', onChange);
-      controls.removeEventListener('start', onStart);
+      controls.removeEventListener('start', cancelGlide);
+      gl.domElement.removeEventListener('pointerdown', cancelGlide);
+      gl.domElement.removeEventListener('wheel', cancelGlide);
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVis);
       controls.dispose();
     };
   }, [camera, gl, invalidate, reduced]);
@@ -494,36 +504,48 @@ function CameraRig({ layout, focus, reduced, view }: { layout: SceneLayout; focu
       firstFit.current = false;
       return;
     }
-    goal.current = { pos: fitRef.current.pos.clone(), target: fitRef.current.target.clone() };
+    const controls = controlsRef.current;
+    const fromPos: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+    const fromTarget: [number, number, number] = controls
+      ? [controls.target.x, controls.target.y, controls.target.z]
+      : [fitRef.current.target.x, fitRef.current.target.y, fitRef.current.target.z];
+    glideRef.current = createGlide(
+      fromPos,
+      [fitRef.current.pos.x, fitRef.current.pos.y, fitRef.current.pos.z],
+      fromTarget,
+      [fitRef.current.target.x, fitRef.current.target.y, fitRef.current.target.z],
+      0.42,
+    );
     invalidate();
-  }, [view.token, view.preset, invalidate]);
+  }, [view.token, view.preset, camera, invalidate]);
 
   useEffect(() => {
     if (!focus) return;
+    const controls = controlsRef.current;
     const target = new THREE.Vector3(...focus.pos);
     const extent = Math.max(focus.size[0], focus.size[1] * 1.6, 1.2);
     const dist = extent * 2.2 + 1.8;
     const dir = new THREE.Vector3(0.32, 0.34, 1).normalize();
-    goal.current = { pos: target.clone().add(dir.multiplyScalar(dist)), target };
+    const toPos = target.clone().add(dir.multiplyScalar(dist));
+    const fromPos: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+    const fromTarget: [number, number, number] = controls
+      ? [controls.target.x, controls.target.y, controls.target.z]
+      : [fitRef.current.target.x, fitRef.current.target.y, fitRef.current.target.z];
+    glideRef.current = createGlide(fromPos, [toPos.x, toPos.y, toPos.z], fromTarget, [target.x, target.y, target.z], 0.42);
     invalidate();
-  }, [focus, invalidate]);
+  }, [focus, camera, invalidate]);
 
   useFrame((state, dt) => {
+    if (document.visibilityState === 'hidden') return;
     const controls = controlsRef.current;
     if (!controls) return;
-    const g = goal.current;
+    const g = glideRef.current;
     const cam = state.camera;
     if (g) {
-      if (reduced) {
-        cam.position.copy(g.pos);
-        controls.target.copy(g.target);
-        goal.current = null;
-      } else {
-        const k = 1 - Math.exp(-dt * 7);
-        cam.position.lerp(g.pos, k);
-        controls.target.lerp(g.target, k);
-        if (cam.position.distanceTo(g.pos) < 0.01 && controls.target.distanceTo(g.target) < 0.01) goal.current = null;
-      }
+      const next = stepGlide(g, dt, reduced);
+      cam.position.set(...next.pos);
+      controls.target.set(...next.target);
+      if (next.done) glideRef.current = null;
       state.invalidate();
     }
     controls.update();
@@ -539,13 +561,32 @@ function useBlink(enabled: boolean) {
   const [on, setOn] = useState(true);
   useEffect(() => {
     if (!enabled) return;
-    const t = setInterval(() => document.visibilityState === 'visible' && setOn((v) => !v), 700);
-    return () => clearInterval(t);
+    let t: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (t !== null || document.visibilityState !== 'visible') return;
+      t = setInterval(() => setOn((v) => !v), 700);
+    };
+    const stop = () => {
+      if (t !== null) {
+        clearInterval(t);
+        t = null;
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') start();
+      else stop();
+    };
+    start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [enabled]);
   return enabled ? on : true;
 }
 
-function SceneContent({
+export function SceneContent({
   hosts,
   layout,
   colors,
@@ -696,7 +737,14 @@ export default function Scene({
       gl={STUDIO_GL_OPTIONS}
       onCreated={({ gl }) => {
         cleanupRef.current?.();
-        cleanupRef.current = bindWebglContextLoss(gl, () => mounted.current, onError);
+        const unbind = bindWebglContextLoss(gl, () => mounted.current, () => {
+          disposeStudioEnv(gl);
+          onError();
+        });
+        cleanupRef.current = () => {
+          unbind();
+          disposeStudioEnv(gl);
+        };
       }}
       aria-hidden="true"
     >
