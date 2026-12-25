@@ -95,7 +95,10 @@ describe('container hardening', () => {
   });
 
   it('the image drops root and pins its base; every third-party image is pinned by digest', () => {
-    expect(fs.readFileSync('Dockerfile', 'utf8')).toMatch(/^USER labpal$/m);
+    const docker = fs.readFileSync('Dockerfile', 'utf8');
+    expect(docker).toMatch(/^USER labpal$/m);
+    expect(docker).toContain('setcap -r /usr/bin/ping');
+    expect(docker).toContain('install -m 0755 /usr/bin/ping');
     const images = [...`${compose}\n${proxy}`.matchAll(/^\s+image: (\S+)$/gm)].map((m) => m[1]!).filter((i) => !i.startsWith('labpal:'));
     expect(images.length).toBeGreaterThanOrEqual(2);
     for (const i of images) expect(i, i).toMatch(/^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$/);

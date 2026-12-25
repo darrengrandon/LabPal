@@ -29,6 +29,9 @@ FROM ${NODE_IMAGE} AS runner
 RUN apt-get update \
  && apt-get install -y --no-install-recommends iputils-ping ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
+ && (command -v setcap >/dev/null && setcap -r /usr/bin/ping || true) \
+ && install -m 0755 /usr/bin/ping /usr/bin/ping.tmp \
+ && mv /usr/bin/ping.tmp /usr/bin/ping \
  && groupadd --system labpal && useradd --system --gid labpal --home /app labpal \
  && mkdir -p /data && chown labpal:labpal /data
 WORKDIR /app

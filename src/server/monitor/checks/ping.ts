@@ -17,7 +17,13 @@ export function checkPing(cfg: PingConfig, timeoutMs: number): Promise<CheckResu
     execFile('ping', ['-n', '-c', '1', '-W', secs, '--', host], { timeout: timeoutMs + 1000 }, (err, stdout, stderr) => {
       const t = parsePingTime(stdout);
       if (!err && t !== null) return resolve({ ok: true, latencyMs: Math.round(t * 10) / 10, message: 'Reply received' });
-      const reason = (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'ping binary not available' : (stderr.trim().split('\n')[0] || 'No reply');
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      const reason =
+        code === 'ENOENT'
+          ? 'ping binary not available'
+          : code === 'EPERM'
+            ? 'ping not permitted (strip file caps / enable ping_group_range)'
+            : stderr.trim().split('\n')[0] || 'No reply';
       resolve({ ok: false, latencyMs: null, message: reason });
     });
   });
