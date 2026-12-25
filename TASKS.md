@@ -334,3 +334,32 @@ Commit after passing verification. No new dependencies; tokens test green; lean 
       (`fs.realpath`-jailed, `Content-Disposition: attachment`, `nosniff`), `tests/zip.test.ts`.
 - [x] 112. Phase 13 E2E & Axe verification (`e2e/inbox-transfers.spec.ts`, `e2e/files.spec.ts`,
       `e2e/notifications.spec.ts`, `e2e/setup.spec.ts`), Vitest (66/954), lint & typecheck green.
+
+## Phase 14 — Universal 3D Realism, Shading & Internal Component Fidelity
+Commit after passing verification. No new dependencies; zero external HDRI/GLB; tokens test green.
+- [x] 113. Shared studio PBR lighting, reflections & shadows (`src/components/rack/studio.tsx`):
+      `STUDIO_GL_OPTIONS` (`ACESFilmicToneMapping`, calibrated exposure `1.04`, `shadows="percentage"`),
+      lightweight 6-panel procedural studio softbox PMREM (deferred 60 ms, cleanly disposed),
+      balanced 3-point rig, `ContactShadowPlanes`, LRU-disposed `bevelGeometry`; wired into both
+      `Scene.tsx` and `Inspector.tsx` with tighter `Fit view` framing for 1–3 devices.
+- [x] 114. High-detail procedural outer chassis for all archetypes + generic fallback
+      (`src/components/rack/geometry.ts`, `Scene.tsx`): beveled enclosures, hairline perimeter
+      seams, rubber feet / machined rack ears, metallic port collars + USB-3 accents, multi-slat
+      intake grilles, drive-bay latches, machined power button rings, rear I/O, collar-ringed LED
+      lenses, dynamic `frontBadgeText` silkscreen badges, `tests/geometry.test.ts`.
+- [x] 115. Procedural PCB material system & micro-component density (`src/components/inspector/finish.ts`,
+      `Inspector.tsx`, `src/lib/hardware/**`): `--scene-hw-pcb-blue` token (`globals.css`,
+      `shapes.ts`), 512×512 synchronized PCB albedo + roughness + bump maps (FR-4 weave, copper
+      traces, vias, SMD pads, pixel-aligned `vMapUv`), distinct green/charcoal/blue solder masks,
+      frosted X-Ray shell, `InstancedMesh` micro-detail (VRM banks, copper heatpipes, blower
+      impeller, RAM gold fingers, CMOS battery, ATX/EPS headers, crystal cans, PCH heatsink),
+      conditional `ramModules` slot population, upgraded `genericAssembly`.
+- [x] 116. Devices sidebar polish: added `shortReason` to `hostStatusInfo`
+      (`src/lib/host-status.ts`) for crisp single-line `Snapshot · <relative>` rows in `RackView.tsx`,
+      keeping full factual explanations in `Drawer.tsx`; updated `tests/host-status.test.ts`.
+- [x] 117. Mandatory visual self-critique loop (`/tmp/labpal-review/`, 22 screenshots across
+      Rack `1280x800`/`1920x1080` dark+light and all 6 Inspector archetypes normal/Exploded/Thermal):
+      fixed `InstancedMesh` disappearing in Thermal view, tower side-panel seam, Mini-PC/SBC top
+      vent patches, PCB trace contrast, and studio softbox / frosted-shell shader performance.
+- [x] 118. Final verification: `lint` ok, `typecheck` ok, Vitest (67/956), build ok, Playwright +
+      Axe green (`edge` 10.7s desktop, `inspector` desktop + mobile green, zero console warnings/errors).

@@ -381,7 +381,7 @@ export function RackView({ initial }: { initial: Data }) {
                       <span className="stack-sm gap-0 min-0 grow">
                         <span className="truncate w-medium">{h.name}</span>
                         <span className="xsmall muted truncate">{hostLine(h)}</span>
-                        {st.reason ? <span className="xsmall muted break">{st.reason}</span> : null}
+                        {st.shortReason ? <span className="xsmall muted truncate">{st.shortReason}</span> : null}
                       </span>
                       <span className="stack-sm gap-0 items-end">
                         <StatusLabel s={st.kind} label={st.badge} />

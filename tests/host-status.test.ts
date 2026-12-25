@@ -33,6 +33,7 @@ describe('hostStatusInfo', () => {
       kind: 'unknown',
       badge: 'Snapshot',
       reason: 'Snapshot · Last seen 3h 0m ago (one-time pair, no live agent)',
+      shortReason: 'Snapshot · 3h 0m ago',
     });
     expect(
       hostStatusInfo({ status: 'up', snapshot: true, lastSeen: now - 10_000, telemetry: { ...baseTel, snapshot: true } }, now),
@@ -40,18 +41,20 @@ describe('hostStatusInfo', () => {
       kind: 'unknown',
       badge: 'Snapshot',
       reason: 'Snapshot · Last seen 10s ago (one-time pair, no live agent)',
+      shortReason: 'Snapshot · 10s ago',
     });
   });
 
   it('treats legacy single-sample hosts calmly once past stale window', () => {
     const fresh = hostStatusInfo({ status: 'up', snapshot: false, singleSample: true, lastSeen: now - 15_000, telemetry: baseTel }, now);
-    expect(fresh).toEqual({ kind: 'up', badge: 'Up', reason: null });
+    expect(fresh).toEqual({ kind: 'up', badge: 'Up', reason: null, shortReason: null });
 
     const stale = hostStatusInfo({ status: 'up', snapshot: false, singleSample: true, lastSeen: now - 2 * 3_600_000, telemetry: baseTel }, now);
     expect(stale).toEqual({
       kind: 'unknown',
       badge: 'Snapshot',
       reason: 'Snapshot · Last seen 2h 0m ago (single sample received, no live agent)',
+      shortReason: 'Snapshot · 2h 0m ago',
     });
   });
 
@@ -61,11 +64,13 @@ describe('hostStatusInfo', () => {
       kind: 'down',
       badge: 'Down',
       reason: `No telemetry for 12m · Last seen ${dateTimeUTC(seen)} UTC`,
+      shortReason: 'No telemetry for 12m',
     });
     expect(hostStatusInfo({ status: 'down', lastSeen: seen, telemetry: baseTel }, now, { utc: false })).toEqual({
       kind: 'down',
       badge: 'Down',
       reason: `No telemetry for 12m · Last seen ${dateTime(seen)}`,
+      shortReason: 'No telemetry for 12m',
     });
   });
 
@@ -74,16 +79,19 @@ describe('hostStatusInfo', () => {
       kind: 'down',
       badge: 'Down',
       reason: 'No telemetry received yet',
+      shortReason: 'No telemetry yet',
     });
     expect(hostStatusInfo({ status: 'up', lastSeen: now - 5000, telemetry: baseTel }, now)).toEqual({
       kind: 'up',
       badge: 'Up',
       reason: null,
+      shortReason: null,
     });
     expect(hostStatusInfo({ status: 'degraded', snapshot: true, lastSeen: now - 5000, telemetry: baseTel }, now)).toEqual({
       kind: 'degraded',
       badge: 'Degraded',
       reason: null,
+      shortReason: null,
     });
   });
 });

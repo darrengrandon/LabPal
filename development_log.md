@@ -1980,3 +1980,49 @@ cleanup), and this docs commit.
   targeted Playwright + Axe green (`setup` 12/12, `files` 8/8, `notifications` 4/4,
   `inbox-transfers` 4/4 serial). No new dependencies. Not pushed.
 
+## M60 — Phase 14: Universal 3D Realism, Shading & Internal Component Fidelity (tasks 113–118)
+- **Shared studio PBR rig (`src/components/rack/studio.tsx`):** `STUDIO_GL_OPTIONS`
+  (`ACESFilmicToneMapping`, exposure `1.04`, `shadows="percentage"` avoiding Three r182's
+  deprecated `PCFSoftShadowMap` warning), lightweight 6-panel procedural studio softbox PMREM
+  (deferred 60 ms so rapid 3D↔2D unmounts cancel cleanly, zero hex/rgb literals, full GPU
+  disposal), balanced 3-point lighting rig (warm-neutral shadow-casting key, cool rear-left rim,
+  soft fill + hemisphere), `ContactShadowPlanes`, LRU-disposed `bevelGeometry`. Wired into both
+  `Scene.tsx` and `Inspector.tsx`, with tightened `Fit view` framing for 1–3 devices.
+- **High-detail Rack overview chassis (`geometry.ts`, `Scene.tsx`):** upgraded all archetypes
+  (`sbc`, `minipc`, `nas`, `tower`, `rack1u`, `rack2u`, `rack4u`, `switch`, and generic fallback)
+  with beveled enclosures, perimeter bezel/panel seams, grounded rubber feet / machined rack ears,
+  metallic port collars + USB-3 accents, multi-slat intake grilles, drive-bay latches, machined
+  power button rings, rear I/O collars, collar-ringed translucent LED lenses, and dynamic
+  `frontBadgeText` silkscreen badges from detected model/name (never hardcoded). Added
+  `tests/geometry.test.ts`.
+- **Internal X-Ray fidelity (`finish.ts`, `Inspector.tsx`, `src/lib/hardware/**`):** added
+  `--scene-hw-pcb-blue` token (`globals.css`, `shapes.ts`); built 512×512 synchronized procedural
+  PCB albedo + roughness + bump maps (FR-4 weave, differential traces, vias, SMD pads,
+  pixel-aligned `vMapUv` box projection, strictly from `SceneColors`) with distinct green (`pcb`),
+  charcoal (`board`), and blue (`pcbBlue`) solder masks; added conditional `ramModules` slot
+  population (`branding.ts`, `devices.ts`, `server.ts`, `tower.ts`); upgraded `genericAssembly`;
+  increased instanced micro-detail (`kit.ts` gold edge fingers, clips, copper heatpipes, `fanY`
+  axial fans, compression fittings; `devices.ts` VRM banks, CMOS battery, 14-blade centrifugal
+  blower; `rpi5.ts` SMD copper caps & crystal cans; `tower.ts` anodized VRM/PCH heatsinks, chokes,
+  caps, ATX/EPS headers, CMOS battery; `server.ts` VRM rows & copper base).
+- **Devices sidebar polish:** added `shortReason` to `hostStatusInfo` (`src/lib/host-status.ts`)
+  so `RackView.tsx`'s right `Devices` list shows a crisp single-line `Snapshot · <relative>`
+  subtitle while `Drawer.tsx` retains the full explanation. Updated `tests/host-status.test.ts`.
+- **Visual self-critique loop (`/tmp/labpal-review/`, 22 screenshots):**
+  - Inspected Rack Overview (`1280x800` & `1920x1080`, dark + light) and all 6 Inspector
+    archetypes (`sbc`, `minipc`, `nas`, `tower`, `rack2u`, `switch` — normal, Exploded, Thermal).
+  - Caught & fixed: (1) `InstancedMesh` disappearing when toggling **Thermal** view (switched
+    `material={material}` out of `args`), (2) tower side-panel seam rendered as a solid black
+    rectangle (replaced with 4-edge hairline perimeter frame), (3) dark `ventBacks` slabs on top
+    of `minipc`/`sbc` (replaced with clean louver slots on brushed aluminum lids), (4) mottled
+    copper traces on dark charcoal `board` (toned down islands and used cool metal traces), and
+    (5) software-WebGL mount/compile speed (256×256 grain noise, `1024` shadow map / `blurSamples = 6`,
+    6-panel softbox PMREM deferred 60 ms, standard UVs on `Scene.tsx`, tuned `MeshStandardMaterial`
+    frosted X-Ray shell).
+  - Re-captured & re-inspected: all 22 screenshots crisp with **zero console warnings/errors**.
+- **Verification:** `lint` ok, `typecheck` ok, Vitest **67 files / 956 tests passed**, build ok,
+  Playwright + Axe green (`212/215` in full run; after optimizations, `edge.spec.ts` desktop
+  **10.7s** + mobile green, `inspector.spec.ts` desktop **100%** green incl. idle-frame check
+  **24.9s**, remaining 2 mobile 2× DPR tests **2/2** green serially at 40.2s & 48.9s). No new
+  dependencies. Not pushed.
+

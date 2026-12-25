@@ -7,6 +7,7 @@ export type HostStatusInfo = {
   kind: 'up' | 'degraded' | 'down' | 'unknown';
   badge: string;
   reason: string | null;
+  shortReason: string | null;
 };
 
 /**
@@ -19,22 +20,26 @@ export function hostStatusInfo(
   opts?: { utc?: boolean },
 ): HostStatusInfo {
   if (h.snapshot && h.status !== 'degraded') {
+    const rel = ago(h.lastSeen, now);
     return {
       kind: 'unknown',
       badge: 'Snapshot',
-      reason: `Snapshot · Last seen ${ago(h.lastSeen, now)} (one-time pair, no live agent)`,
+      reason: `Snapshot · Last seen ${rel} (one-time pair, no live agent)`,
+      shortReason: `Snapshot · ${rel}`,
     };
   }
   if (!h.snapshot && h.singleSample && h.lastSeen > 0 && now - h.lastSeen > HOST_STALE_MS && h.status !== 'degraded') {
+    const rel = ago(h.lastSeen, now);
     return {
       kind: 'unknown',
       badge: 'Snapshot',
-      reason: `Snapshot · Last seen ${ago(h.lastSeen, now)} (single sample received, no live agent)`,
+      reason: `Snapshot · Last seen ${rel} (single sample received, no live agent)`,
+      shortReason: `Snapshot · ${rel}`,
     };
   }
   if (h.status === 'down') {
     if (!h.telemetry || !h.lastSeen) {
-      return { kind: 'down', badge: 'Down', reason: 'No telemetry received yet' };
+      return { kind: 'down', badge: 'Down', reason: 'No telemetry received yet', shortReason: 'No telemetry yet' };
     }
     const elapsed = duration(Math.max(0, Math.round((now - h.lastSeen) / 1000)));
     const seenAt = opts?.utc ? `${dateTimeUTC(h.lastSeen)} UTC` : dateTime(h.lastSeen);
@@ -42,11 +47,13 @@ export function hostStatusInfo(
       kind: 'down',
       badge: 'Down',
       reason: `No telemetry for ${elapsed} · Last seen ${seenAt}`,
+      shortReason: `No telemetry for ${elapsed}`,
     };
   }
   return {
     kind: h.status,
     badge: h.status === 'degraded' ? 'Degraded' : 'Up',
     reason: null,
+    shortReason: null,
   };
 }
