@@ -42,30 +42,93 @@ export function NameDialog({ open, title, label, initial, submitLabel, onClose, 
 }
 
 export function MoveDialog({ entry, onClose, onMove }: { entry: FileEntry | null; onClose: () => void; onMove: (dest: string) => void }) {
-  const [dir, setDir] = useState('');
+  return (
+    <MoveTargetDialog
+      open={!!entry}
+      title={`Move ${entry?.name ?? ''}`}
+      initialDir={entry ? parentOf(entry.path) : ''}
+      excludePaths={entry ? [entry.path] : []}
+      disabledFor={(dir) => !entry || parentOf(entry.path) === dir}
+      onClose={onClose}
+      onMove={onMove}
+    />
+  );
+}
+
+export function BulkMoveDialog({
+  open,
+  count,
+  initialDir,
+  excludePaths,
+  onClose,
+  onMove,
+}: {
+  open: boolean;
+  count: number;
+  initialDir: string;
+  excludePaths: string[];
+  onClose: () => void;
+  onMove: (dest: string) => void;
+}) {
+  return (
+    <MoveTargetDialog
+      open={open}
+      title={`Move ${count} ${count === 1 ? 'item' : 'items'}`}
+      initialDir={initialDir}
+      excludePaths={excludePaths}
+      disabledFor={(dir) => dir === initialDir}
+      onClose={onClose}
+      onMove={onMove}
+    />
+  );
+}
+
+function MoveTargetDialog({
+  open,
+  title,
+  initialDir,
+  excludePaths,
+  disabledFor,
+  onClose,
+  onMove,
+}: {
+  open: boolean;
+  title: string;
+  initialDir: string;
+  excludePaths: string[];
+  disabledFor: (dir: string) => boolean;
+  onClose: () => void;
+  onMove: (dest: string) => void;
+}) {
+  const [dir, setDir] = useState(initialDir);
   const [loaded, setLoaded] = useState<{ dir: string; items: FileEntry[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [lastEntry, setLastEntry] = useState(entry);
-  if (entry !== lastEntry) {
-    setLastEntry(entry);
-    if (entry) setDir(parentOf(entry.path));
+  const [lastOpen, setLastOpen] = useState(open);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) {
+      setDir(initialDir);
+      setErr(null);
+    }
   }
+  const excludeKey = excludePaths.join('\0');
   useEffect(() => {
-    if (!entry) return;
+    if (!open) return;
+    const excluded = new Set(excludeKey ? excludeKey.split('\0') : []);
     apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(dir)}`)
-      .then((r) => setLoaded({ dir, items: r.entries.filter((e) => e.type === 'dir' && e.path !== entry.path) }))
+      .then((r) => setLoaded({ dir, items: r.entries.filter((e) => e.type === 'dir' && !excluded.has(e.path)) }))
       .catch((e: Error) => setErr(e.message));
-  }, [dir, entry]);
+  }, [dir, open, excludeKey]);
   const dirs = loaded?.dir === dir ? loaded.items : null;
   return (
     <Dialog
-      open={!!entry}
+      open={open}
       onClose={onClose}
-      title={`Move ${entry?.name ?? ''}`}
+      title={title}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={() => onMove(dir)} disabled={!entry || parentOf(entry.path) === dir}>
+          <button type="button" className="btn btn-primary" onClick={() => onMove(dir)} disabled={!open || disabledFor(dir)}>
             Move here
           </button>
         </>

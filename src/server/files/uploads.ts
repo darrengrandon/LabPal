@@ -53,9 +53,20 @@ export class Uploads {
     }
   }
 
-  async init(dirRel: string, name: string, size: number, overwrite = false) {
+  async init(dirRel: string, name: string, size: number, overwrite = false, ensureDirs = false) {
     const clean = cleanName(name);
     if (!Number.isInteger(size) || size < 0 || size > MAX_UPLOAD) throw new FileOpError('Invalid size');
+    if (ensureDirs && dirRel.trim()) {
+      let cur = resolveSafe(this.root, '');
+      const parts = dirRel.replace(/\\/g, '/').split('/').filter((p) => p !== '' && p !== '.');
+      for (const seg of parts) {
+        const safeSeg = cleanName(seg);
+        const relStep = toRel(this.root, path.join(cur, safeSeg));
+        const absStep = resolveSafe(this.root, relStep);
+        await fs.mkdir(absStep, { recursive: true });
+        cur = absStep;
+      }
+    }
     const dir = resolveSafe(this.root, dirRel);
     const st = await fs.stat(dir).catch(() => null);
     if (!st?.isDirectory()) throw new FileOpError('Folder not found', 404);
@@ -67,6 +78,14 @@ export class Uploads {
     await fs.writeFile(this.metaPath(id), JSON.stringify(meta));
     await fs.writeFile(this.partPath(id), '');
     return { id, chunkSize: CHUNK_SIZE };
+  }
+
+  /** Returns current upload offset for resumable retries. */
+  async status(id: string) {
+    const meta = await this.meta(id);
+    const part = this.partPath(id);
+    const st = await fs.stat(part).catch(() => null);
+    return { id: meta.id, size: meta.size, received: st?.size ?? 0, chunkSize: CHUNK_SIZE, dirRel: meta.dirRel, name: meta.name };
   }
 
   /** Appends a chunk. Offset must equal bytes received so far (idempotent retry of the last chunk is allowed). */

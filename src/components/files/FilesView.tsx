@@ -26,8 +26,8 @@ import {
   IconArrowUp,
   IconMore,
 } from '../icons';
-import { useUploads, UploadPanel } from './uploads';
-import { MoveDialog, NameDialog, PreviewDialog } from './dialogs';
+import { useTransfers, type UploadEntryInput } from './TransferContext';
+import { BulkMoveDialog, MoveDialog, NameDialog, PreviewDialog } from './dialogs';
 import { parentOf, rawUrl } from './paths';
 
 const KIND_ICON: Record<FileKind, typeof IconFile> = {
@@ -41,6 +41,60 @@ const KIND_ICON: Record<FileKind, typeof IconFile> = {
   archive: IconArchive,
   other: IconFile,
 };
+
+type WebkitEntry = {
+  isFile: boolean;
+  isDirectory: boolean;
+  name: string;
+  file?: (cb: (f: File) => void, err?: (e: Error) => void) => void;
+  createReader?: () => { readEntries: (cb: (entries: WebkitEntry[]) => void, err?: (e: Error) => void) => void };
+};
+
+function joinRel(base: string, sub: string): string {
+  return [base, sub].filter(Boolean).join('/');
+}
+
+async function readDroppedEntry(entry: WebkitEntry, baseDir: string, relPrefix: string, out: UploadEntryInput[]) {
+  if (entry.isFile && entry.file) {
+    const file = await new Promise<File>((resolve, reject) => entry.file!(resolve, reject));
+    out.push({ file, dir: joinRel(baseDir, relPrefix), ensureDirs: Boolean(relPrefix) });
+    return;
+  }
+  if (entry.isDirectory && entry.createReader) {
+    const reader = entry.createReader();
+    const children: WebkitEntry[] = [];
+    for (;;) {
+      const batch = await new Promise<WebkitEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      children.push(...batch);
+    }
+    const nextPrefix = joinRel(relPrefix, entry.name);
+    for (const child of children) {
+      await readDroppedEntry(child, baseDir, nextPrefix, out);
+    }
+  }
+}
+
+async function collectDropEntries(dt: DataTransfer, baseDir: string): Promise<UploadEntryInput[]> {
+  const items = Array.from(dt.items ?? []);
+  const webkitEntries = items
+    .map((it) => (it as unknown as { webkitGetAsEntry?: () => WebkitEntry | null }).webkitGetAsEntry?.() ?? null)
+    .filter((e): e is WebkitEntry => e !== null);
+
+  if (webkitEntries.length > 0) {
+    const out: UploadEntryInput[] = [];
+    for (const entry of webkitEntries) {
+      await readDroppedEntry(entry, baseDir, '', out);
+    }
+    if (out.length > 0) return out;
+  }
+
+  return Array.from(dt.files ?? []).map((file) => {
+    const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath ?? '';
+    const sub = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+    return { file, dir: joinRel(baseDir, sub), ensureDirs: Boolean(sub) };
+  });
+}
 
 export function FilesView() {
   const router = useRouter();
@@ -59,10 +113,17 @@ export function FilesView() {
   const [mkdirOpen, setMkdirOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const transfers = useTransfers();
 
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
+  useEffect(() => transfers.subscribeDone(load), [transfers, load]);
+
   useEffect(() => {
     let alive = true;
     apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(path)}`)
@@ -103,26 +164,68 @@ export function FilesView() {
   const searching = !!searchKey && found?.key !== searchKey;
   const results = searchKey ? (found?.key === searchKey ? found.items : null) : null;
 
-  const uploads = useUploads(path, load);
   const go = (p: string) => {
     setQ('');
+    setSelected(new Set());
     router.push(p ? `/files?path=${encodeURIComponent(p)}` : '/files', { scroll: false });
   };
   const open = (e: FileEntry) => (e.type === 'dir' ? go(e.path) : setPreview(e));
 
   const crumbs = path ? path.split('/') : [];
   const list = searchKey ? results : entries;
+  const selectedPaths = list ? list.filter((e) => selected.has(e.path)).map((e) => e.path) : [];
+  const allSelected = Boolean(list && list.length > 0 && selectedPaths.length === list.length);
+
+  const toggleOne = (p: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(p)) next.delete(p);
+      else next.add(p);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (!list) return;
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(list.map((e) => e.path)));
+  };
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    if (e.dataTransfer.files.length) uploads.add(Array.from(e.dataTransfer.files));
+    void collectDropEntries(e.dataTransfer, path)
+      .then((dropped) => {
+        if (dropped.length) transfers.enqueueUploads(dropped);
+      })
+      .catch((err: Error) => setNotice({ tone: 'error', text: err.message }));
   };
 
   async function op(body: Record<string, string>, done: string) {
     try {
       await apiFetch('/api/files/op', { method: 'POST', json: body });
       setNotice({ tone: 'info', text: done });
+      setSelected(new Set());
+      load();
+      return true;
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as Error).message });
+      return false;
+    }
+  }
+
+  async function bulkOp(payload: { op: 'move'; paths: string[]; dest: string } | { op: 'delete'; paths: string[] }) {
+    try {
+      const r = await apiFetch<{ ok: boolean; done: number; errors: { path: string; error: string }[] }>('/api/files/bulk', {
+        method: 'POST',
+        json: payload,
+      });
+      if (r.errors.length > 0) {
+        setNotice({ tone: 'error', text: `${r.done} succeeded, ${r.errors.length} failed: ${r.errors[0]!.error}` });
+      } else {
+        setNotice({ tone: 'info', text: `${payload.op === 'move' ? 'Moved' : 'Deleted'} ${r.done} ${r.done === 1 ? 'item' : 'items'}.` });
+      }
+      setSelected(new Set());
       load();
       return true;
     } catch (e) {
@@ -141,6 +244,10 @@ export function FilesView() {
             <IconFolderPlus />
             New folder
           </button>
+          <button type="button" className="btn" onClick={() => folderInput.current?.click()}>
+            <IconUpload />
+            Upload folder
+          </button>
           <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
             <IconUpload />
             Upload
@@ -152,7 +259,27 @@ export function FilesView() {
             hidden
             data-testid="file-input"
             onChange={(e) => {
-              if (e.target.files?.length) uploads.add(Array.from(e.target.files));
+              if (e.target.files?.length) {
+                transfers.enqueueUploads(Array.from(e.target.files).map((file) => ({ file, dir: path })));
+              }
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={folderInput}
+            type="file"
+            multiple
+            hidden
+            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            onChange={(e) => {
+              if (e.target.files?.length) {
+                const entriesIn = Array.from(e.target.files).map((file) => {
+                  const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath ?? '';
+                  const sub = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+                  return { file, dir: joinRel(path, sub), ensureDirs: Boolean(sub) };
+                });
+                transfers.enqueueUploads(entriesIn);
+              }
               e.target.value = '';
             }}
           />
@@ -191,7 +318,37 @@ export function FilesView() {
           </button>
         </Notice>
       ) : null}
-      <UploadPanel state={uploads} />
+
+      {selectedPaths.length > 0 ? (
+        <div className="bulk-bar" role="region" aria-label="Bulk actions">
+          <label className="check">
+            <input type="checkbox" className="file-check" checked={allSelected} onChange={toggleAll} />
+            <span className="num small">{selectedPaths.length} selected</span>
+          </label>
+          <span className="spacer" />
+          <div className="row-wrap">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void transfers.startZipDownload(selectedPaths)}
+            >
+              <IconDownload width={16} height={16} />
+              Download as ZIP
+            </button>
+            <button type="button" className="btn" onClick={() => setBulkMoveOpen(true)}>
+              <IconMove width={16} height={16} />
+              Move
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => setBulkDeleteOpen(true)}>
+              <IconTrash width={16} height={16} />
+              Delete
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setSelected(new Set())}>
+              Clear selection
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <section
         className="panel dropzone"
@@ -237,7 +394,7 @@ export function FilesView() {
                 </button>
               }
            >
-              Drop files here or use Upload. Large files are sent in 4 MB chunks.
+              Drop files or folders here or use Upload. Large files are sent in 4 MB resumable chunks.
             </Empty>
             </>
           )
@@ -251,10 +408,31 @@ export function FilesView() {
                 </button>
               </li>
             ) : null}
+            <li className="file-row-select" style={{ minHeight: 36, background: 'var(--surface-sunk)' }}>
+              <input
+                type="checkbox"
+                className="file-check"
+                aria-label="Select all items"
+                checked={allSelected}
+                onChange={toggleAll}
+              />
+              <span className="xsmall muted">Name</span>
+              <span className="c-wide xsmall muted r">Size</span>
+              <span className="c-wide xsmall muted">Modified</span>
+              <span />
+            </li>
             {list.map((e) => {
               const Icon = KIND_ICON[e.kind];
+              const checked = selected.has(e.path);
               return (
-                <li key={e.path} className="file-row">
+                <li key={e.path} className="file-row-select">
+                  <input
+                    type="checkbox"
+                    className="file-check"
+                    aria-label={`Select ${e.name}`}
+                    checked={checked}
+                    onChange={() => toggleOne(e.path)}
+                  />
                   <button type="button" className="file-name" onClick={() => open(e)} title={e.path}>
                     <Icon />
                     <span className="stack-sm gap-0 min-0">
@@ -287,7 +465,21 @@ export function FilesView() {
                 <IconDownload />
                 Download
               </a>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                className="btn justify-start"
+                onClick={() => {
+                  const p = actions.path;
+                  const n = actions.name;
+                  setActions(null);
+                  void transfers.startZipDownload([p], n);
+                }}
+              >
+                <IconDownload />
+                Download as ZIP
+              </button>
+            )}
             <button type="button" className="btn justify-start" onClick={() => { setRenaming(actions); setActions(null); }}>
               <IconEdit />
               Rename
@@ -333,6 +525,14 @@ export function FilesView() {
         onClose={() => setMoving(null)}
         onMove={async (dest) => moving && (await op({ op: 'move', path: moving.path, dest }, `Moved ${moving.name} to /${dest}`)) && setMoving(null)}
       />
+      <BulkMoveDialog
+        open={bulkMoveOpen}
+        count={selectedPaths.length}
+        initialDir={path}
+        excludePaths={selectedPaths}
+        onClose={() => setBulkMoveOpen(false)}
+        onMove={async (dest) => (await bulkOp({ op: 'move', paths: selectedPaths, dest })) && setBulkMoveOpen(false)}
+      />
       <ConfirmDialog
         open={!!deleting}
         title={deleting?.type === 'dir' ? 'Delete folder' : 'Delete file'}
@@ -348,6 +548,18 @@ export function FilesView() {
         onConfirm={async () => {
           if (deleting) await op({ op: 'delete', path: deleting.path }, `Deleted ${deleting.name}`);
           setDeleting(null);
+        }}
+      />
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete ${selectedPaths.length} ${selectedPaths.length === 1 ? 'item' : 'items'}`}
+        body={<>Delete the {selectedPaths.length} selected items and any contents inside folders? This cannot be undone.</>}
+        confirmLabel="Delete"
+        danger
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={async () => {
+          await bulkOp({ op: 'delete', paths: selectedPaths });
+          setBulkDeleteOpen(false);
         }}
       />
     </div>

@@ -131,10 +131,19 @@ describe('chunked upload', () => {
     const { id } = await up.init('in', 'resume.txt', 10);
     await up.write(id, 0, data.subarray(0, 4));
     const after = new Uploads(root, path.join(base, 'tmp')); // a new process
+    expect(await after.status(id)).toMatchObject({ id, size: 10, received: 4, dirRel: 'in', name: 'resume.txt' });
     await expect(after.write(id, 0, data.subarray(0, 8))).rejects.toThrow(/Expected offset 4/);
     await after.write(id, 4, data.subarray(4));
     expect(await after.complete(id)).toEqual({ path: 'in/resume.txt', size: 10 });
     expect(fs.readFileSync(path.join(root, 'in/resume.txt'), 'utf8')).toBe('0123456789');
+  });
+
+  it('ensureDirs creates nested folders safely inside STORAGE_ROOT and refuses traversal', async () => {
+    const { id } = await up.init('in/nested/deep', 'note.txt', 5, false, true);
+    await up.write(id, 0, Buffer.from('hello'));
+    expect(await up.complete(id)).toEqual({ path: 'in/nested/deep/note.txt', size: 5 });
+    expect(fs.readFileSync(path.join(root, 'in/nested/deep/note.txt'), 'utf8')).toBe('hello');
+    await expect(up.init('in/../../escape', 'bad.txt', 1, false, true)).rejects.toThrow();
   });
 });
 

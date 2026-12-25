@@ -1947,3 +1947,36 @@ cleanup), and this docs commit.
   `typecheck` ok, Vitest **63 files / 944 tests passed**, build ok, Playwright + Axe
   **211 passed / 31 skipped**. No new dependencies. Not pushed.
 
+## M58 — Docker `ping` `spawn EPERM` fix (task 107)
+- Root cause: Debian Bookworm's `iputils-ping` sets `cap_net_raw=ep` file capability on
+  `/usr/bin/ping`; under `cap_drop: [ALL]` in `docker-compose.yml`, Linux rejects `execve()` with
+  `-EPERM` before `ping` starts.
+- Fix: `Dockerfile` strips file capabilities (`setcap -r /usr/bin/ping || true`) and reinstalls
+  `/usr/bin/ping` as plain `0755` so unprivileged ICMP sockets work via
+  `net.ipv4.ping_group_range=0 2147483647` without adding `cap_add`. Added an explicit `EPERM`
+  diagnostic in `src/server/monitor/checks/ping.ts` and a regression assertion in
+  `tests/boundaries.test.ts`.
+
+## M59 — Phase 13: Notification Pinging/Pinning & Upgraded File Transfers (tasks 108–112)
+- **Web Push:** auto-generated P-256 VAPID keys in SQLite settings (zero `NEXT_PUBLIC_`), pure Node
+  RFC 8292 ES256 JWT + RFC 8291 `aes128gcm` encryption (`src/server/push/webpush.ts`, auto-prune
+  on 404/410, demo sim), `/api/push/{subscribe,unsubscribe,test}`, service worker (`public/sw.js`
+  with `Service-Worker-Allowed: /` and `Cache-Control: no-cache`), Settings → Alerts
+  `PushSection.tsx`.
+- **In-App Inbox & Pinning:** `inbox_notifications` table (`drizzle/0008_narrow_shadowcat.sql`),
+  `/api/inbox*`, `NotificationInbox.tsx` (unread trigger, drawer with All/Unread/Pinned filters,
+  Mark all read, Pin/Unpin, Dismiss, and top pinned banner). Wired into monitor alerts, host
+  offline detection, and scheduled pruning.
+- **Upgraded `/files`:** multi-file & nested folder drag-and-drop (`ensureDirs`), persistent
+  bottom-right collapsible `TransferTray` across client navigation (`TransferContext.tsx`) with
+  progress, speed (MB/s), cancel/retry and resumable chunk check (`GET /api/files/upload/[id]`),
+  multi-select checkboxes + bulk bar (Download as ZIP, Move, Delete), and pure-TS streaming
+  `DeflateRaw` `/api/files/download-zip` (`fs.realpath`-jailed, attachment + `nosniff`).
+- Fixed during verification: `CryptoJsonWebKey` type import in `webpush.ts`, `webkitGetAsEntry`
+  cast in `FilesView.tsx`, `NotificationTrigger` accessible name (`label-content-name-mismatch`),
+  dropped redundant `role="status"` on `PinnedBanner` so landmark `region` works, and
+  URL-settle/drawer-close waits in `e2e/inbox-transfers.spec.ts`.
+- Verification: `lint` ok, `typecheck` ok, Vitest **66 files / 954 tests passed**, build ok,
+  targeted Playwright + Axe green (`setup` 12/12, `files` 8/8, `notifications` 4/4,
+  `inbox-transfers` 4/4 serial). No new dependencies. Not pushed.
+

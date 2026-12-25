@@ -311,3 +311,26 @@ Commit after passing verification. No new dependencies; tokens test green; lean 
       surfaced cleanly in `Drawer.tsx`, `HostBits.tsx`, and `RackView.tsx` (UTC-safe pre-hydration).
       Tests (`tests/host-status.test.ts`), full `./check.sh`: Vitest (63/944), Playwright + Axe
       (211/211).
+- [x] 107. Docker `ping` `spawn EPERM` fix: strip `cap_net_raw` file capability from
+      `/usr/bin/ping` in `Dockerfile` (resetting to plain `0755`) so unprivileged ICMP works via
+      `net.ipv4.ping_group_range`, with explicit `EPERM` diagnostic in `checks/ping.ts` and
+      regression assertion in `tests/boundaries.test.ts`.
+
+## Phase 13 — Notification Pinging/Pinning & Upgraded File Transfers
+Commit after passing verification. No new dependencies; tokens test green; lean standalone build.
+- [x] 108. Web Push (PWA pings): P-256 VAPID keys auto-generated in SQLite settings (zero
+      `NEXT_PUBLIC_`), pure Node RFC 8292 ES256 JWT + RFC 8291 `aes128gcm` encryption
+      (`src/server/push/webpush.ts`), `/api/push/{subscribe,unsubscribe,test}`, `public/sw.js`,
+      Settings → Browser and phone pings (`PushSection.tsx`), `tests/push.test.ts`.
+- [x] 109. In-app notification inbox & pinning: `inbox_notifications` table
+      (`drizzle/0008_narrow_shadowcat.sql`), `/api/inbox*`, `NotificationInbox.tsx` (header/sidebar
+      unread trigger, All/Unread/Pinned filter, Mark all read, Pin/Unpin, Dismiss, slim top pinned
+      banner), wired into monitor runner & host offline detection, `tests/inbox.test.ts`.
+- [x] 110. Upgraded `/files` transfers: multi-file & nested folder drag-and-drop (`ensureDirs`),
+      global collapsible Transfer Queue tray persisting across route navigation with MB/s speed,
+      cancel/retry & resumable chunk check (`GET /api/files/upload/[id]`), `tests/uploads.test.ts`.
+- [x] 111. Bulk actions & streaming ZIP download: multi-select checkboxes + bulk bar (Download as
+      ZIP, Move, Delete), pure-TS CRC-32 + `DeflateRaw` streaming `/api/files/download-zip`
+      (`fs.realpath`-jailed, `Content-Disposition: attachment`, `nosniff`), `tests/zip.test.ts`.
+- [x] 112. Phase 13 E2E & Axe verification (`e2e/inbox-transfers.spec.ts`, `e2e/files.spec.ts`,
+      `e2e/notifications.spec.ts`, `e2e/setup.spec.ts`), Vitest (66/954), lint & typecheck green.
