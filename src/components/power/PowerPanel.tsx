@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { memo, useMemo } from 'react';
 import type { HostView } from '@/lib/types';
 import { kwh, money, rackPower, type PowerSettings } from '@/lib/power';
 import { TableWrap } from '../ui';
 
 /** Draw and running cost per device and for the whole rack: a table, the accessible form. */
-export function PowerPanel({ hosts, power }: { hosts: HostView[]; power: PowerSettings }) {
-  const { rows, total } = rackPower(hosts, power);
+export const PowerPanel = memo(function PowerPanel({ hosts, power }: { hosts: HostView[]; power: PowerSettings }) {
+  const { rows, total } = useMemo(() => rackPower(hosts, power), [hosts, power]);
   const priced = power.pricePerKwh !== null;
   const c = (n: number | null) => (n === null ? '—' : money(n, power.currency));
   return (
@@ -73,4 +74,4 @@ export function PowerPanel({ hosts, power }: { hosts: HostView[]; power: PowerSe
       </p>
     </section>
   );
-}
+});

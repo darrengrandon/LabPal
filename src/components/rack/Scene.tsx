@@ -1,6 +1,6 @@
 'use client';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { HostView } from '@/lib/types';
@@ -586,7 +586,7 @@ function useBlink(enabled: boolean) {
   return enabled ? on : true;
 }
 
-export function SceneContent({
+export const SceneContent = memo(function SceneContent({
   hosts,
   layout,
   colors,
@@ -696,7 +696,7 @@ export function SceneContent({
       <CameraRig layout={layout} focus={focus} reduced={reduced} view={view} />
     </>
   );
-}
+});
 
 export default function Scene({
   hosts,

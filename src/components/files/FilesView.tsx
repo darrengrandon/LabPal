@@ -1,6 +1,6 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { FileEntry, FileKind } from '@/lib/types';
 import { bytesStr } from '@/lib/format';
 import { apiFetch } from '../client';
@@ -97,6 +97,49 @@ async function collectDropEntries(dt: DataTransfer, baseDir: string): Promise<Up
   });
 }
 
+const FILE_PAGE_SIZE = 150;
+
+const FileRow = memo(function FileRow({
+  e,
+  checked,
+  showPath,
+  onToggle,
+  onOpen,
+  onActions,
+}: {
+  e: FileEntry;
+  checked: boolean;
+  showPath: boolean;
+  onToggle: (p: string) => void;
+  onOpen: (e: FileEntry) => void;
+  onActions: (e: FileEntry) => void;
+}) {
+  const Icon = KIND_ICON[e.kind];
+  return (
+    <li className="file-row-select cv-row">
+      <input
+        type="checkbox"
+        className="file-check"
+        aria-label={`Select ${e.name}`}
+        checked={checked}
+        onChange={() => onToggle(e.path)}
+      />
+      <button type="button" className="file-name" onClick={() => onOpen(e)} title={e.path}>
+        <Icon />
+        <span className="stack-sm gap-0 min-0">
+          <span className="truncate">{e.name}</span>
+          {showPath ? <span className="xsmall muted mono truncate">{e.path}</span> : null}
+        </span>
+      </button>
+      <span className="c-wide num small muted r">{e.type === 'dir' ? '—' : bytesStr(e.size)}</span>
+      <LocalTime ts={e.mtime} className="c-wide num small muted" />
+      <button type="button" className="btn btn-ghost btn-icon" aria-label={`Actions for ${e.name}`} onClick={() => onActions(e)}>
+        <IconMore />
+      </button>
+    </li>
+  );
+});
+
 export function FilesView({
   initial,
 }: {
@@ -127,6 +170,9 @@ export function FilesView({
   const folderInput = useRef<HTMLInputElement>(null);
   const transfers = useTransfers();
 
+  const [visibleLimit, setVisibleLimit] = useState<{ key: string; n: number }>({ key: '', n: FILE_PAGE_SIZE });
+  const sentinelRef = useRef<HTMLLIElement>(null);
+
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
   useEffect(() => transfers.subscribeDone(load), [transfers, load]);
@@ -138,20 +184,20 @@ export function FilesView({
       return;
     }
     skippedInitialRef.current = true;
-    let alive = true;
-    apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(path)}`)
+    const ac = new AbortController();
+    apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(path)}`, { signal: ac.signal })
       .then((r) => {
-        if (!alive) return;
+        if (ac.signal.aborted) return;
         setListing({ path, entries: r.entries, error: null });
         if (!openName) return;
         const target = r.entries.find((e) => e.type === 'file' && e.name === openName);
         if (target) setPreview(target);
         else setNotice({ tone: 'error', text: `File not found: ${openName}` });
       })
-      .catch((e: Error) => alive && setListing({ path, entries: [], error: e.message }));
-    return () => {
-      alive = false;
-    };
+      .catch((e: Error) => {
+        if (!ac.signal.aborted) setListing({ path, entries: [], error: e.message });
+      });
+    return () => ac.abort();
   }, [path, reloadKey, openName, initial]);
 
   const term = q.trim();
@@ -159,16 +205,21 @@ export function FilesView({
   useEffect(() => {
     if (!searchKey) return;
     const [p, t] = searchKey.split('\n');
+    const ac = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const r = await apiFetch<{ results: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(t!)}&path=${encodeURIComponent(p!)}`);
-        setFound({ key: searchKey, items: r.results });
+        const r = await apiFetch<{ results: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(t!)}&path=${encodeURIComponent(p!)}`, { signal: ac.signal });
+        if (!ac.signal.aborted) setFound({ key: searchKey, items: r.results });
       } catch (e) {
+        if (ac.signal.aborted) return;
         setFound({ key: searchKey, items: [] });
         setNotice({ tone: 'error', text: (e as Error).message });
       }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
   }, [searchKey]);
 
   const current = listing?.path === path ? listing : null;
@@ -177,26 +228,49 @@ export function FilesView({
   const searching = !!searchKey && found?.key !== searchKey;
   const results = searchKey ? (found?.key === searchKey ? found.items : null) : null;
 
-  const go = (p: string) => {
-    setQ('');
-    setSelected(new Set());
-    router.push(p ? `/files?path=${encodeURIComponent(p)}` : '/files', { scroll: false });
-  };
-  const open = (e: FileEntry) => (e.type === 'dir' ? go(e.path) : setPreview(e));
+  const go = useCallback(
+    (p: string) => {
+      setQ('');
+      setSelected(new Set());
+      startTransition(() => router.push(p ? `/files?path=${encodeURIComponent(p)}` : '/files', { scroll: false }));
+    },
+    [router],
+  );
+  const open = useCallback((e: FileEntry) => (e.type === 'dir' ? go(e.path) : setPreview(e)), [go]);
 
-  const crumbs = path ? path.split('/') : [];
+  const crumbs = useMemo(() => (path ? path.split('/') : []), [path]);
   const list = searchKey ? results : entries;
-  const selectedPaths = list ? list.filter((e) => selected.has(e.path)).map((e) => e.path) : [];
+  const listKey = `${path}\n${searchKey}`;
+  const shownLimit = visibleLimit.key === listKey ? visibleLimit.n : FILE_PAGE_SIZE;
+  const visibleList = useMemo(() => (list && list.length > shownLimit ? list.slice(0, shownLimit) : list), [list, shownLimit]);
+  const hasMore = Boolean(list && list.length > shownLimit);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (items) => {
+        if (items.some((i) => i.isIntersecting)) {
+          setVisibleLimit((prev) => ({ key: listKey, n: (prev.key === listKey ? prev.n : FILE_PAGE_SIZE) + FILE_PAGE_SIZE }));
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, listKey, shownLimit]);
+
+  const selectedPaths = useMemo(() => (list ? list.filter((e) => selected.has(e.path)).map((e) => e.path) : []), [list, selected]);
   const allSelected = Boolean(list && list.length > 0 && selectedPaths.length === list.length);
 
-  const toggleOne = (p: string) => {
+  const toggleOne = useCallback((p: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(p)) next.delete(p);
       else next.add(p);
       return next;
     });
-  };
+  }, []);
 
   const toggleAll = () => {
     if (!list) return;
@@ -434,33 +508,28 @@ export function FilesView({
               <span className="c-wide xsmall muted">Modified</span>
               <span />
             </li>
-            {list.map((e) => {
-              const Icon = KIND_ICON[e.kind];
-              const checked = selected.has(e.path);
-              return (
-                <li key={e.path} className="file-row-select">
-                  <input
-                    type="checkbox"
-                    className="file-check"
-                    aria-label={`Select ${e.name}`}
-                    checked={checked}
-                    onChange={() => toggleOne(e.path)}
-                  />
-                  <button type="button" className="file-name" onClick={() => open(e)} title={e.path}>
-                    <Icon />
-                    <span className="stack-sm gap-0 min-0">
-                      <span className="truncate">{e.name}</span>
-                      {results ? <span className="xsmall muted mono truncate">{e.path}</span> : null}
-                    </span>
-                  </button>
-                  <span className="c-wide num small muted r">{e.type === 'dir' ? '—' : bytesStr(e.size)}</span>
-                  <LocalTime ts={e.mtime} className="c-wide num small muted" />
-                  <button type="button" className="btn btn-ghost btn-icon" aria-label={`Actions for ${e.name}`} onClick={() => setActions(e)}>
-                    <IconMore />
-                  </button>
-                </li>
-              );
-            })}
+            {(visibleList ?? []).map((e) => (
+              <FileRow
+                key={e.path}
+                e={e}
+                checked={selected.has(e.path)}
+                showPath={!!results}
+                onToggle={toggleOne}
+                onOpen={open}
+                onActions={setActions}
+              />
+            ))}
+            {hasMore ? (
+              <li ref={sentinelRef} className="list-row justify-start">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setVisibleLimit((prev) => ({ key: listKey, n: (prev.key === listKey ? prev.n : FILE_PAGE_SIZE) + FILE_PAGE_SIZE }))}
+                >
+                  Show more items ({list!.length - shownLimit} remaining)
+                </button>
+              </li>
+            ) : null}
           </ul>
         )}
       </section>

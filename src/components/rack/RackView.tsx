@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { HostView, RackView as Rack } from '@/lib/types';
 import type { CameraPreset, CameraView } from '@/lib/layout';
 import { useHydrated, useIsPhone, usePoll, useNow, usePrefersReducedMotion } from '../client';
@@ -11,7 +11,7 @@ import { CardGrid, hostLine } from './HostBits';
 import { HostDrawer } from './Drawer';
 import { SceneBoundary, setRackMode, setStudioBackdrop, useRackMode, useStudioBackdrop, useWebglAvailable } from './webgl';
 import { PartsDrawer, PartsGrid } from '../inspector/Parts';
-import { resolveProfile } from '@/lib/hardware/registry';
+import { resolveProfile, type PartDef } from '@/lib/hardware/registry';
 import { assemblyKey, buildAssembly, hostBranding } from '@/lib/hardware/assemblies';
 import { brandedParts } from '@/lib/hardware/branding';
 import { fittedAssembly, inspectorParts } from '@/lib/hardware/drives';
@@ -34,15 +34,57 @@ type Data = { hosts: HostView[]; racks: Rack[]; power?: PowerSettings; now: numb
 
 const noop = () => () => {};
 
+const DevicesList = memo(function DevicesList({
+  hosts,
+  selectedId,
+  onSelect,
+  serverNow,
+}: {
+  hosts: HostView[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  serverNow: number;
+}) {
+  const now = useNow(5000, serverNow);
+  const hydrated = useHydrated();
+  return (
+    <section className="panel" aria-labelledby="devices-h">
+      <div className="panel-head">
+        <h2 id="devices-h">Devices</h2>
+      </div>
+      <ul className="list">
+        {hosts.map((h) => {
+          const st = hostStatusInfo(h, now, { utc: !hydrated });
+          return (
+            <li key={h.id}>
+              <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => onSelect(h.id)}>
+                <span className="stack-sm gap-0 min-0 grow">
+                  <span className="truncate w-medium">{h.name}</span>
+                  <span className="xsmall muted truncate">{hostLine(h)}</span>
+                  {st.shortReason ? <span className="xsmall muted truncate">{st.shortReason}</span> : null}
+                </span>
+                <span className="stack-sm gap-0 items-end">
+                  <StatusLabel s={st.kind} label={st.badge} />
+                  {st.kind !== 'unknown' && st.kind !== 'down' ? (
+                    <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+});
+
 export function RackView({ initial }: { initial: Data }) {
   const { data, error, refresh } = usePoll<Data>('/api/hosts', 5000, initial);
   const hosts = useMemo(() => data?.hosts ?? [], [data]);
-  const racks = data?.racks ?? [];
+  const racks = useMemo(() => data?.racks ?? [], [data]);
   const power = data?.power ?? initial.power ?? POWER_DEFAULT;
   const colors = useSceneColors();
   const reduced = usePrefersReducedMotion();
-  const now = useNow(5000, initial.now);
-  const hydrated = useHydrated();
   const mode = useRackMode();
   const hasGl = useWebglAvailable();
   const studio = useStudioBackdrop();
@@ -83,15 +125,17 @@ export function RackView({ initial }: { initial: Data }) {
   // X-Ray: enclosed devices show their closed case as a frosted shell; on until turned off.
   const [xray, setXray] = useState(true);
   const startInspect = (id: string) => {
-    setSelectedId(id);
-    setDrawerOpen(false);
-    setInspecting(id);
-    setPart(null);
-    setHoverPart(null);
-    setPartsOpen(null);
-    setExploded(false);
-    setThermal(false);
-    setXray(true);
+    startTransition(() => {
+      setSelectedId(id);
+      setDrawerOpen(false);
+      setInspecting(id);
+      setPart(null);
+      setHoverPart(null);
+      setPartsOpen(null);
+      setExploded(false);
+      setThermal(false);
+      setXray(true);
+    });
   };
   if (!deviceParam && handledParam) setHandledParam(null);
   const paramKey = deviceParam ? `${deviceParam}${inspectParam ? '+inspect' : ''}` : null;
@@ -105,7 +149,7 @@ export function RackView({ initial }: { initial: Data }) {
     } else setDrawerOpen(true);
   }
 
-  const setModePersist = (m: '3d' | '2d') => setRackMode(m);
+  const setModePersist = (m: '3d' | '2d') => startTransition(() => setRackMode(m));
   const select = useCallback((id: string) => {
     setSelectedId(id);
     setDrawerOpen(true);
@@ -117,12 +161,14 @@ export function RackView({ initial }: { initial: Data }) {
   }, [deviceParam, router]);
   const backRef = useRef<HTMLButtonElement>(null);
   const exitInspect = () => {
-    setInspecting(null);
-    setExploded(false);
-    setThermal(false);
-    setPart(null);
-    setHoverPart(null);
-    setDrawerOpen(true);
+    startTransition(() => {
+      setInspecting(null);
+      setExploded(false);
+      setThermal(false);
+      setPart(null);
+      setHoverPart(null);
+      setDrawerOpen(true);
+    });
     if (inspectParam && deviceParam) router.replace(`/?device=${encodeURIComponent(deviceParam)}`, { scroll: false });
   };
   const onEscape = useEffectEvent((e: KeyboardEvent) => {
@@ -141,32 +187,80 @@ export function RackView({ initial }: { initial: Data }) {
     setPart(id);
     if (id && !phone) setPartsOpen(true);
   };
+  const closeParts = () => setPartsOpen(false);
   const onGlError = useCallback(() => setGlFailed(true), []);
 
-  const selected = hosts.find((h) => h.id === selectedId) ?? null;
-  const inspected = inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null;
-  const resolved = inspected ? resolveProfile(inspected) : null;
+  const selected = useMemo(() => hosts.find((h) => h.id === selectedId) ?? null, [hosts, selectedId]);
+  const inspected = useMemo(() => (inspecting ? (hosts.find((h) => h.id === inspecting) ?? null) : null), [hosts, inspecting]);
+  const resolved = useMemo(() => (inspected ? resolveProfile(inspected) : null), [inspected]);
   const storage = inspected?.telemetry?.storage;
   // Reported hardware picks the card, cooler and memory style (cached per report, so polls keep identity).
   const reported = inspected?.telemetry?.hw;
-  const base = resolved ? buildAssembly(resolved.profile, reported) : null;
+  const base = useMemo(() => (resolved ? buildAssembly(resolved.profile, reported) : null), [resolved, reported]);
   // Reported drives go into the model's bays and slots (cached per drive set, likewise).
-  const fitted = resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null;
+  const fitted = useMemo(
+    () => (resolved && base ? (fittedAssembly(assemblyKey(resolved.profile, reported), base, storage)?.model ?? base) : null),
+    [resolved, reported, base, storage],
+  );
   // External peripherals stand on a dock beside the case (cached per peripheral set, likewise).
   const peripherals = reported?.peripherals;
-  const docked = fitted ? dockedAssembly(fitted, peripherals) : null;
+  const docked = useMemo(() => (fitted ? dockedAssembly(fitted, peripherals) : null), [fitted, peripherals]);
   const assembly = docked?.model ?? null;
-  const parts = resolved ? withPeripherals(inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage), peripherals) : [];
-  const readings = inspected && thermal ? thermalReadings(parts, inspected) : [];
-  const offsets = assembly && exploded ? cachedExplode(assembly, parts) : undefined;
+  const parts = useMemo(
+    () =>
+      resolved
+        ? withPeripherals(inspectorParts(brandedParts(resolved.profile.parts, hostBranding(resolved.profile, reported)), storage), peripherals)
+        : [],
+    [resolved, reported, storage, peripherals],
+  );
+  const readings = useMemo(() => (inspected && thermal ? thermalReadings(parts, inspected) : []), [inspected, thermal, parts]);
+  const offsets = useMemo(() => (assembly && exploded ? cachedExplode(assembly, parts) : undefined), [assembly, exploded, parts]);
   const hasShell = !!assembly?.shell?.length;
+  const heat = useMemo(
+    () => (inspected && resolved ? (thermal ? thermalTints(readings) : partTints(resolved.profile, inspected)) : undefined),
+    [inspected, resolved, thermal, readings],
+  );
+  const linkedUpCount = useMemo(
+    () => (inspected ? hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length : 0),
+    [hosts, inspected],
+  );
+  const ledState = useMemo(() => (inspected ? ledStates(inspected, linkedUpCount) : undefined), [inspected, linkedUpCount]);
+  const liveForPart = useCallback((p: PartDef) => (inspected ? liveRows(p, inspected) : []), [inspected]);
   const toggleExploded = () => {
-    setExploded((v) => !v);
-    setInspectFit((t) => t + 1);
+    startTransition(() => {
+      setExploded((v) => !v);
+      setInspectFit((t) => t + 1);
+    });
   };
-  const counts = { up: 0, degraded: 0, down: 0 };
-  for (const h of hosts) counts[h.status]++;
+  const counts = useMemo(() => {
+    const c = { up: 0, degraded: 0, down: 0 };
+    for (const h of hosts) c[h.status]++;
+    return c;
+  }, [hosts]);
   const show3d = mode === '3d' && !noGl;
+  const inspectorProps =
+    inspected && resolved && assembly && colors
+      ? {
+          key: inspected.id,
+          model: assembly,
+          colors,
+          selectedPart: part,
+          hoveredPart: hoverPart,
+          onSelectPart: selectPart,
+          onHoverPart: setHoverPart,
+          heat,
+          mute: thermal,
+          offsets,
+          xray: hasShell && xray,
+          dock: docked?.links.length ? docked : undefined,
+          studio,
+          replica: replicaFor(resolved.profile.id),
+          ledState,
+          fitToken: inspectFit,
+          reduced,
+          onError: onGlError,
+        }
+      : null;
 
   return (
     <div className="page">
@@ -257,30 +351,7 @@ export function RackView({ initial }: { initial: Data }) {
                     reduced={reduced}
                     view={view}
                     onError={onGlError}
-                    inspector={
-                      inspected && resolved && assembly
-                        ? {
-                            key: inspected.id,
-                            model: assembly,
-                            colors,
-                            selectedPart: part,
-                            hoveredPart: hoverPart,
-                            onSelectPart: selectPart,
-                            onHoverPart: setHoverPart,
-                            heat: thermal ? thermalTints(readings) : partTints(resolved.profile, inspected),
-                            mute: thermal,
-                            offsets,
-                            xray: hasShell && xray,
-                            dock: docked?.links.length ? docked : undefined,
-                            studio,
-                            replica: replicaFor(resolved.profile.id),
-                            ledState: ledStates(inspected, hosts.filter((h) => h.id !== inspected.id && h.status !== 'down').length),
-                            fitToken: inspectFit,
-                            reduced,
-                            onError: onGlError,
-                          }
-                        : null
-                    }
+                    inspector={inspectorProps}
                   />
                 </SceneBoundary>
               </div>
@@ -302,14 +373,14 @@ export function RackView({ initial }: { initial: Data }) {
                   {show3d ? (
                     <div className="seg" role="group" aria-label="Model views">
                       {hasShell ? (
-                        <button type="button" aria-pressed={xray} onClick={() => setXray((v) => !v)}>
+                        <button type="button" aria-pressed={xray} onClick={() => startTransition(() => setXray((v) => !v))}>
                           X-Ray
                         </button>
                       ) : null}
                       <button type="button" aria-pressed={exploded} onClick={toggleExploded}>
                         Exploded
                       </button>
-                      <button type="button" aria-pressed={thermal} onClick={() => setThermal((v) => !v)}>
+                      <button type="button" aria-pressed={thermal} onClick={() => startTransition(() => setThermal((v) => !v))}>
                         Thermal
                       </button>
                       <button type="button" aria-pressed={studio} onClick={() => setStudioBackdrop(!studio)} title="Neutral dark studio backdrop">
@@ -346,7 +417,7 @@ export function RackView({ initial }: { initial: Data }) {
                     {(hoverPart && parts.find((p) => p.id === hoverPart)?.label) || 'Drag to orbit · right-drag or two fingers to pan · tap a part'}
                   </div>
                 ) : null}
-                <PartsDrawer host={inspected} resolved={resolved} parts={parts} storage={storage} peripherals={peripherals} open={partsOpen} state={partsState} selected={part} onSelect={selectPart} onClose={() => setPartsOpen(false)} onBack={exitInspect} live={(p) => liveRows(p, inspected)} />
+                <PartsDrawer host={inspected} resolved={resolved} parts={parts} storage={storage} peripherals={peripherals} open={partsOpen} state={partsState} selected={part} onSelect={selectPart} onClose={closeParts} onBack={exitInspect} live={liveForPart} />
               </>
             ) : (
               <>
@@ -376,40 +447,14 @@ export function RackView({ initial }: { initial: Data }) {
                     )}
                   </>
                 ) : null}
-                {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} now={now} /> : null}
+                {!show3d ? <CardGrid hosts={hosts} selectedId={selectedId} onSelect={select} serverNow={initial.now} /> : null}
               </>
             )}
-            <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} now={now} power={power} />
+            <HostDrawer host={selected} open={drawerOpen && !inspecting} onClose={close} onInspect={startInspect} serverNow={initial.now} power={power} />
           </div>
 
           <div className="side-col self-start" hidden={!!inspected}>
-          <section className="panel" aria-labelledby="devices-h">
-            <div className="panel-head">
-              <h2 id="devices-h">Devices</h2>
-            </div>
-            <ul className="list">
-              {hosts.map((h) => {
-                const st = hostStatusInfo(h, now, { utc: !hydrated });
-                return (
-                  <li key={h.id}>
-                    <button type="button" className="list-row" aria-pressed={selectedId === h.id} onClick={() => select(h.id)}>
-                      <span className="stack-sm gap-0 min-0 grow">
-                        <span className="truncate w-medium">{h.name}</span>
-                        <span className="xsmall muted truncate">{hostLine(h)}</span>
-                        {st.shortReason ? <span className="xsmall muted truncate">{st.shortReason}</span> : null}
-                      </span>
-                      <span className="stack-sm gap-0 items-end">
-                        <StatusLabel s={st.kind} label={st.badge} />
-                        {st.kind !== 'unknown' && st.kind !== 'down' ? (
-                          <span className="xsmall muted num">{pct(h.telemetry?.cpu ?? null, 0)}% cpu</span>
-                        ) : null}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+            <DevicesList hosts={hosts} selectedId={selectedId} onSelect={select} serverNow={initial.now} />
           </div>
         </div>
       )}

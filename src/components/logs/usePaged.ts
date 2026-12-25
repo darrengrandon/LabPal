@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { mergeNewest, type Cursor } from '@/lib/cursor';
 import { apiFetch, usePoll } from '../client';
 
@@ -14,8 +14,8 @@ export function usePaged<T extends { id: number }, D extends { next: string | nu
   const first = usePoll<D>(url, intervalMs, initial);
   const [older, setOlder] = useState<Older<T>>({ url, rows: [], next: undefined, loading: false, error: null });
   const cur: Older<T> = older.url === url ? older : { url, rows: [], next: undefined, loading: false, error: null };
-  const firstRows = first.data ? pick(first.data) : [];
-  const rows = cur.rows.length ? mergeNewest(firstRows, cur.rows, key) : firstRows;
+  const firstRows = useMemo(() => (first.data ? pick(first.data) : []), [first.data, pick]);
+  const rows = useMemo(() => (cur.rows.length ? mergeNewest(firstRows, cur.rows, key) : firstRows), [firstRows, cur.rows, key]);
   const next = cur.next !== undefined ? cur.next : (first.data?.next ?? null);
 
   const loadOlder = async () => {

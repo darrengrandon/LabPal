@@ -433,7 +433,7 @@ export type InspectorProps = {
   onError: () => void;
 };
 
-export function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, dock, studio = false, replica, ledState, fitToken, reduced }: InspectorProps) {
+export const InspectorContent = memo(function InspectorContent({ model, colors, selectedPart, hoveredPart, onSelectPart, onHoverPart, heat, mute, offsets, xray = false, dock, studio = false, replica, ledState, fitToken, reduced }: InspectorProps) {
   const bg = colors[studio ? 'scene-studio-bg' : 'scene-bg'];
   const groups = useMemo(() => groupShapes(model, xray), [model, xray]);
   const caseShapes = useMemo(() => (xray ? [...model.parts.flatMap((p) => p.shapes.filter((s) => isCase(p.id, s))), ...(model.shell ?? [])] : []), [model, xray]);
@@ -513,7 +513,7 @@ export function InspectorContent({ model, colors, selectedPart, hoveredPart, onS
       <InspectRig bounds={frame} view={model.view} focus={focus} fitToken={fitToken} reduced={reduced} />
     </>
   );
-}
+});
 
 export default function Inspector(props: InspectorProps) {
   const { onError, onSelectPart, model } = props;

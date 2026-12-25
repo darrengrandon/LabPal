@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { memo, startTransition, useMemo, useState, type CSSProperties } from 'react';
 import { childrenOf, layoutTopology, linkText, nodeLines, NODE_H, NODE_W, type NodeKind, type Topology, type TopoNode } from '@/lib/topology';
 import { useIsPhone, usePoll } from '../client';
 import { Notice, StatusLabel, type StatusKind } from '../ui';
@@ -14,7 +14,7 @@ const statusKind = (s: TopoNode['status']): StatusKind => s;
 const hrefOf = (n: TopoNode) => (n.ref?.host ? `/?device=${encodeURIComponent(n.ref.host)}` : n.ref?.monitor !== undefined ? `/monitors/${n.ref.monitor}` : null);
 
 /** One node on the map: a hairline box, name, then status and latency as text. */
-function MapNode({ n }: { n: ReturnType<typeof layoutTopology>['nodes'][number] }) {
+const MapNode = memo(function MapNode({ n }: { n: ReturnType<typeof layoutTopology>['nodes'][number] }) {
   const href = hrefOf(n);
   const lines = nodeLines(n);
   const body = (
@@ -38,9 +38,9 @@ function MapNode({ n }: { n: ReturnType<typeof layoutTopology>['nodes'][number] 
   ) : (
     body
   );
-}
+});
 
-function TopologyMap({ topo }: { topo: Topology }) {
+const TopologyMap = memo(function TopologyMap({ topo }: { topo: Topology }) {
   const layout = useMemo(() => layoutTopology(topo), [topo]);
   const pad = 12;
   return (
@@ -62,7 +62,7 @@ function TopologyMap({ topo }: { topo: Topology }) {
       </svg>
     </div>
   );
-}
+});
 
 function TreeList({ topo, parent }: { topo: Topology; parent: string | null }) {
   const kids = childrenOf(topo, parent);
@@ -102,9 +102,14 @@ export function TopologyView({ initial }: { initial: Data }) {
   const [view, setView] = useState<'map' | 'list' | null>(null);
   const phone = useIsPhone();
   const shown = view ?? (phone ? 'list' : 'map');
-  const count = (k: NodeKind[]) => topo.nodes.filter((n) => k.includes(n.kind)).length;
-  const devices = count(['host', 'switch', 'gateway']) - (topo.nodes.some((n) => n.id === 'lan') ? 1 : 0);
-  const endpoints = count(['service', 'external']);
+  const { devices, endpoints, bridges } = useMemo(() => {
+    const count = (k: NodeKind[]) => topo.nodes.filter((n) => k.includes(n.kind)).length;
+    return {
+      devices: count(['host', 'switch', 'gateway']) - (topo.nodes.some((n) => n.id === 'lan') ? 1 : 0),
+      endpoints: count(['service', 'external']),
+      bridges: count(['bridge']),
+    };
+  }, [topo.nodes]);
   return (
     <div className="page">
       <div className="page-head">
@@ -112,15 +117,15 @@ export function TopologyView({ initial }: { initial: Data }) {
           <h1>Network</h1>
           <p className="sub">
             {devices} {devices === 1 ? 'device' : 'devices'} · {endpoints} monitored {endpoints === 1 ? 'endpoint' : 'endpoints'}
-            {count(['bridge']) ? ` · ${count(['bridge'])} Docker ${count(['bridge']) === 1 ? 'network' : 'networks'}` : ''}
+            {bridges ? ` · ${bridges} Docker ${bridges === 1 ? 'network' : 'networks'}` : ''}
           </p>
         </div>
         <span className="spacer" />
         <div className="seg" role="group" aria-label="Network view">
-          <button type="button" aria-pressed={shown === 'map'} onClick={() => setView('map')}>
+          <button type="button" aria-pressed={shown === 'map'} onClick={() => startTransition(() => setView('map'))}>
             Map
           </button>
-          <button type="button" aria-pressed={shown === 'list'} onClick={() => setView('list')}>
+          <button type="button" aria-pressed={shown === 'list'} onClick={() => startTransition(() => setView('list'))}>
             List
           </button>
         </div>

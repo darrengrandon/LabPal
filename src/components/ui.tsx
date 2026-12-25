@@ -42,7 +42,7 @@ export function Meter({ value, label }: { value: number; label: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
     <div className="meter" data-level={v>= 90 ? 'crit' : v>= 75 ? 'high' : 'ok'} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)}>
-      <span style={{ width: `${v}%` }} />
+      <span style={{ transform: `scaleX(${v / 100})` }} />
     </div>
   );
 }

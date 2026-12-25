@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import type { MonitorStatus } from '@/lib/types';
 import { dateTime, dateTimeUTC, ms } from '@/lib/format';
 import { useHydrated } from './client';
 
 /** Tiny response-time sparkline (SVG, currentColor). Gaps for failed checks. */
-export function Sparkline({ values, label, width = 96, height = 24 }: { values: (number | null)[]; label: string; width?: number; height?: number }) {
+export const Sparkline = memo(function Sparkline({ values, label, width = 96, height = 24 }: { values: (number | null)[]; label: string; width?: number; height?: number }) {
   const nums = values.filter((v): v is number => v !== null);
   if (nums.length < 2) return <svg className="spark" width={width} height={height} role="img" aria-label={`${label}: not enough data`} />;
   const max = Math.max(...nums);
@@ -27,10 +28,10 @@ export function Sparkline({ values, label, width = 96, height = 24 }: { values: 
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
     </svg>
   );
-}
+});
 
 /** Heartbeat strip: one bar per check, status in aria-label and title. */
-export function Beats({ beats, label }: { beats: { ts: number; status: MonitorStatus; latencyMs: number | null }[]; label: string }) {
+export const Beats = memo(function Beats({ beats, label }: { beats: { ts: number; status: MonitorStatus; latencyMs: number | null }[]; label: string }) {
   const up = beats.filter((b) => b.status === 'up').length;
   const hydrated = useHydrated();
   const fmtBeat = (ts: number) => (hydrated ? dateTime(ts) : `${dateTimeUTC(ts)} UTC`);
@@ -41,10 +42,10 @@ export function Beats({ beats, label }: { beats: { ts: number; status: MonitorSt
       ))}
     </div>
   );
-}
+});
 
 /** Line chart with hairline axes. Values in arbitrary units; nulls break the line. */
-export function LineChart({
+export const LineChart = memo(function LineChart({
   points,
   label,
   unit,
@@ -104,7 +105,7 @@ export function LineChart({
       </div>
     </div>
   );
-}
+});
 
 /** Rounds up to 1, 2, 2.5 or 5 times a power of ten, so axis ticks are round numbers. */
 function niceCeil(v: number) {

@@ -1,9 +1,10 @@
 'use client';
+import { memo } from 'react';
 import type { HostView } from '@/lib/types';
 import { archetypeInfo } from '@/lib/types';
 import { hostStatusInfo } from '@/lib/host-status';
 import { pct, rate } from '@/lib/format';
-import { useHydrated } from '../client';
+import { useHydrated, useNow } from '../client';
 import { StatusLabel } from '../ui';
 
 export function hostLine(h: HostView) {
@@ -38,8 +39,9 @@ function MiniStats({ h }: { h: HostView }) {
   );
 }
 
-export function CardGrid({ hosts, selectedId, onSelect, now }: { hosts: HostView[]; selectedId: string | null; onSelect: (id: string) => void; now: number }) {
+export const CardGrid = memo(function CardGrid({ hosts, selectedId, onSelect, serverNow }: { hosts: HostView[]; selectedId: string | null; onSelect: (id: string) => void; serverNow?: number }) {
   const hydrated = useHydrated();
+  const now = useNow(5000, serverNow);
   return (
     <div className="card-grid" role="list" aria-label="Hardware">
       {hosts.map((h) => {
@@ -61,4 +63,4 @@ export function CardGrid({ hosts, selectedId, onSelect, now }: { hosts: HostView
       })}
     </div>
   );
-}
+});

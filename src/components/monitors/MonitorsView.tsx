@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { memo, startTransition, useDeferredValue, useMemo, useState } from 'react';
 import type { MonitorView } from '@/lib/types';
 import { ms, pct } from '@/lib/format';
 import { usePoll } from '../client';
@@ -23,6 +23,36 @@ function Uptime({ v }: { v: number | null }) {
   return <span className="num">{v === null ? '—' : `${pct(v, v>= 99.95 || v < 10 ? 0 : 2)}%`}</span>;
 }
 
+const MonitorRow = memo(function MonitorRow({ m }: { m: MonitorView }) {
+  return (
+    <li className="cv-row">
+      <Link className="mon-row" href={`/monitors/${m.id}`}>
+        <span className="c-status">
+          <StatusLabel s={monitorStatus(m)} />
+        </span>
+        <span className="c-name stack-sm gap-0 min-0">
+          <span className="truncate w-medium">{m.name}</span>
+          <span className="xsmall muted mono truncate">
+            {m.type.toUpperCase()} · {m.target}
+          </span>
+        </span>
+        <span className="c-wide">
+          <Sparkline values={m.spark} label={`${m.name} response time`} />
+        </span>
+        <span className="c-wide r num">{ms(m.lastLatencyMs)}<span className="muted"> ms</span></span>
+        <span className="c-wide r"><Uptime v={m.uptime.d1} /></span>
+        <span className="c-wide r"><Uptime v={m.uptime.d7} /></span>
+        <span className="c-wide r"><Uptime v={m.uptime.d30} /></span>
+        <span className="c-meta row xsmall muted" style={{ gap: 'var(--s-3)', flexWrap: 'wrap' }}>
+          <span className="num">{ms(m.lastLatencyMs)} ms</span>
+          <span className="num">24 h <Uptime v={m.uptime.d1} /></span>
+          <span className="num">30 d <Uptime v={m.uptime.d30} /></span>
+        </span>
+      </Link>
+    </li>
+  );
+});
+
 const TABS = [
   { id: 'monitors', label: 'Monitors' },
   { id: 'maintenance', label: 'Maintenance' },
@@ -34,16 +64,25 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
   const router = useRouter();
   const sp = useSearchParams();
   const tab = (TABS.find((t) => t.id === sp.get('tab'))?.id ?? 'monitors') as TabId;
-  const { data, error, loading, refresh } = usePoll<{ monitors: MonitorView[] }>('/api/monitors', 10_000, { monitors: initial.monitors });
+  const { data, error, loading, refresh } = usePoll<{ monitors: MonitorView[] }>('/api/monitors?compact=1', 10_000, { monitors: initial.monitors });
   const monitors = useMemo(() => data?.monitors ?? [], [data]);
   const [creating, setCreating] = useState(sp.get('new') === '1');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | StatusKind>('all');
+  const deferredQ = useDeferredValue(q);
+  const deferredFilter = useDeferredValue(filter);
 
-  const shown = monitors.filter((m) => (filter === 'all' || monitorStatus(m) === filter) && (!q || `${m.name} ${m.target}`.toLowerCase().includes(q.toLowerCase())));
-  const counts = monitors.reduce<Record<string, number>>((acc, m) => ((acc[monitorStatus(m)] = (acc[monitorStatus(m)] ?? 0) + 1), acc), {});
+  const searchIndex = useMemo(() => monitors.map((m) => ({ m, status: monitorStatus(m), key: `${m.name} ${m.target}`.toLowerCase() })), [monitors]);
+  const shown = useMemo(() => {
+    const needle = deferredQ.trim().toLowerCase();
+    return searchIndex.filter((x) => (deferredFilter === 'all' || x.status === deferredFilter) && (!needle || x.key.includes(needle))).map((x) => x.m);
+  }, [searchIndex, deferredFilter, deferredQ]);
+  const counts = useMemo(
+    () => searchIndex.reduce<Record<string, number>>((acc, x) => ((acc[x.status] = (acc[x.status] ?? 0) + 1), acc), {}),
+    [searchIndex],
+  );
 
-  const goTab = (id: TabId) => router.replace(id === 'monitors' ? '/monitors' : `/monitors?tab=${id}`, { scroll: false });
+  const goTab = (id: TabId) => startTransition(() => router.replace(id === 'monitors' ? '/monitors' : `/monitors?tab=${id}`, { scroll: false }));
 
   return (
     <div className="page">
@@ -126,31 +165,7 @@ export function MonitorsView({ initial }: { initial: MonitorsInit }) {
                     <span className="r">30 d</span>
                   </li>
                   {shown.map((m) => (
-                    <li key={m.id}>
-                      <Link className="mon-row" href={`/monitors/${m.id}`}>
-                        <span className="c-status">
-                          <StatusLabel s={monitorStatus(m)} />
-                        </span>
-                        <span className="c-name stack-sm gap-0 min-0">
-                          <span className="truncate w-medium">{m.name}</span>
-                          <span className="xsmall muted mono truncate">
-                            {m.type.toUpperCase()} · {m.target}
-                          </span>
-                        </span>
-                        <span className="c-wide">
-                          <Sparkline values={m.spark} label={`${m.name} response time`} />
-                        </span>
-                        <span className="c-wide r num">{ms(m.lastLatencyMs)}<span className="muted"> ms</span></span>
-                        <span className="c-wide r"><Uptime v={m.uptime.d1} /></span>
-                        <span className="c-wide r"><Uptime v={m.uptime.d7} /></span>
-                        <span className="c-wide r"><Uptime v={m.uptime.d30} /></span>
-                        <span className="c-meta row xsmall muted" style={{ gap: 'var(--s-3)', flexWrap: 'wrap' }}>
-                          <span className="num">{ms(m.lastLatencyMs)} ms</span>
-                          <span className="num">24 h <Uptime v={m.uptime.d1} /></span>
-                          <span className="num">30 d <Uptime v={m.uptime.d30} /></span>
-                        </span>
-                      </Link>
-                    </li>
+                    <MonitorRow key={m.id} m={m} />
                   ))}
                 </ul>
               )}

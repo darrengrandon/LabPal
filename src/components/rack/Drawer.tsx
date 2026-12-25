@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { FileEntry, HostView } from '@/lib/types';
 import { ago, bytes, bytesStr, duration, pct, rate } from '@/lib/format';
 import { Empty, Meter, Stat, StatusLabel } from '../ui';
@@ -8,14 +8,15 @@ import { IconClose, IconExternal, IconFolder, IconLayers } from '../icons';
 import { LineChart } from '../charts';
 import { hostStatusInfo } from '@/lib/host-status';
 import { hostLine } from './HostBits';
-import { apiFetch, useHydrated } from '../client';
+import { apiFetch, useHydrated, useNow } from '../client';
 import { energyCost, hostPower, money, POWER_DEFAULT, type PowerSettings } from '@/lib/power';
 
 type Tab = 'metrics' | 'monitors' | 'files';
 
-export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_DEFAULT }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; now: number; power?: PowerSettings }) {
+export const HostDrawer = memo(function HostDrawer({ host, open, onClose, onInspect, serverNow, power = POWER_DEFAULT }: { host: HostView | null; open: boolean; onClose: () => void; onInspect: (id: string) => void; serverNow?: number; power?: PowerSettings }) {
   const [tab, setTab] = useState<Tab>('metrics');
   const hydrated = useHydrated();
+  const now = useNow(5000, serverNow);
   const st = host ? hostStatusInfo(host, now, { utc: !hydrated }) : null;
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -75,7 +76,7 @@ export function HostDrawer({ host, open, onClose, onInspect, now, power = POWER_
       </div>
     </aside>
   );
-}
+});
 
 function Metrics({ h, now, power }: { h: HostView; now: number; power: PowerSettings }) {
   const t = h.telemetry;

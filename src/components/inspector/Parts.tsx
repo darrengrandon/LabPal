@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { HostView } from '@/lib/types';
 import type { PartDef, PartKind, ResolvedProfile } from '@/lib/hardware/registry';
 import { archetypeInfo } from '@/lib/types';
@@ -130,7 +130,7 @@ function PartsList({ parts, selected, onSelect }: { parts: PartDef[]; selected: 
 }
 
 /** Drawer shown while inspecting: what was matched, the selected part, then every part. */
-export function PartsDrawer({ host, resolved, parts, storage, peripherals, open, state, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport; peripherals?: Peripheral[] | undefined; open: boolean; state: 'auto' | 'open' | 'closed'; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
+export const PartsDrawer = memo(function PartsDrawer({ host, resolved, parts, storage, peripherals, open, state, selected, onSelect, onClose, onBack, live }: { host: HostView; resolved: ResolvedProfile; parts: PartDef[]; storage?: StorageReport; peripherals?: Peripheral[] | undefined; open: boolean; state: 'auto' | 'open' | 'closed'; selected: string | null; onSelect: (id: string) => void; onClose: () => void; onBack: () => void; live?: (part: PartDef) => [string, string][] }) {
   const part = parts.find((p) => p.id === selected) ?? null;
   const drive = part && isDrivePart(part.id) ? storage?.drives.find((d) => `drive:${d.name}` === part.id) : undefined;
   const enclosure = drive ? peripherals?.find((p) => p.drive === drive.name) : undefined;
@@ -163,7 +163,7 @@ export function PartsDrawer({ host, resolved, parts, storage, peripherals, open,
       </div>
     </aside>
   );
-}
+});
 
 function download(name: string, type: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -206,7 +206,7 @@ function SpecExport({ host, resolved, parts, storage }: { host: HostView; resolv
 }
 
 /** Flat equivalent of the 3D Inspector (2D mode or no WebGL): one card per part. */
-export function PartsGrid({ parts, selected, onSelect }: { parts: PartDef[]; selected: string | null; onSelect: (id: string) => void }) {
+export const PartsGrid = memo(function PartsGrid({ parts, selected, onSelect }: { parts: PartDef[]; selected: string | null; onSelect: (id: string) => void }) {
   return (
     <div className="card-grid" role="list" aria-label="Part cards">
       {parts.map((p) => (
@@ -226,4 +226,4 @@ export function PartsGrid({ parts, selected, onSelect }: { parts: PartDef[]; sel
       ))}
     </div>
   );
-}
+});

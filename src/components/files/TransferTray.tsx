@@ -104,7 +104,7 @@ export function TransferTray() {
                   aria-valuemax={100}
                   aria-valuenow={Math.round(p)}
                 >
-                  <span style={{ width: `${p}%` }} />
+                  <span style={{ transform: `scaleX(${p / 100})` }} />
                 </div>
                 {i.error ? <span className="error-text" style={{ flexBasis: '100%' }}>{i.error}</span> : null}
               </li>

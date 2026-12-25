@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { ContainerView, FileEntry } from '@/lib/types';
 import { containerStatus } from '@/lib/container-status';
 import { fileHref, rankPalette, ROUTE_ITEMS, stepIndex, type PaletteItem, type PaletteKind } from '@/lib/palette';
@@ -75,14 +75,21 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, []);
 
   const fileKey = query.trim().length >= 2 ? query.trim() : '';
+  const deferredQuery = useDeferredValue(query);
   useEffect(() => {
     if (!fileKey) return;
+    const ac = new AbortController();
     const timer = setTimeout(() => {
-      apiFetch<{ results: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(fileKey)}`)
+      apiFetch<{ results: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(fileKey)}`, { signal: ac.signal })
         .then((r) => setFiles({ key: fileKey, items: r.results.slice(0, 20) }))
-        .catch(() => setFiles({ key: fileKey, items: [] }));
+        .catch(() => {
+          if (!ac.signal.aborted) setFiles({ key: fileKey, items: [] });
+        });
     }, 200);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
   }, [fileKey]);
   const filesPending = !!fileKey && files?.key !== fileKey;
 
@@ -100,7 +107,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     return out;
   }, [data, containers, files, fileKey]);
 
-  const groups = useMemo(() => rankPalette(items, query), [items, query]);
+  const groups = useMemo(() => rankPalette(items, deferredQuery), [items, deferredQuery]);
   const flat = groups.flatMap((g) => g.items);
   const index = active.q === query ? Math.min(active.i, flat.length - 1) : flat.length ? 0 : -1;
   const activeItem = index >= 0 ? flat[index] : undefined;
