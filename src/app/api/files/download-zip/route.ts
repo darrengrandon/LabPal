@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { api, body } from '@/server/api';
-import { storageRoot } from '@/server/files/root';
+import { resolveDestination } from '@/server/files/destinations';
 import { collectZipEntries, streamZip } from '@/server/files/zip';
 
 const zipSchema = z.object({
+  root: z.string().max(64).default('default'),
   paths: z.array(z.string().min(1).max(4096)).min(1).max(500),
   name: z.string().trim().max(120).optional(),
 });
@@ -15,11 +16,11 @@ function cleanZipName(raw: string | undefined, fallback: string): string {
 
 export const POST = api(async (req) => {
   const input = await body(req, zipSchema);
-  const root = storageRoot();
-  const entries = await collectZipEntries(root, input.paths);
+  const { absRoot } = resolveDestination(input.root);
+  const entries = await collectZipEntries(absRoot, input.paths);
   const fallback = input.paths.length === 1 ? (input.paths[0]!.split('/').pop() || 'labpal-files') : 'labpal-files';
   const filename = cleanZipName(input.name, fallback);
-  const stream = streamZip(root, entries);
+  const stream = streamZip(absRoot, entries);
   return new Response(stream, {
     status: 200,
     headers: {

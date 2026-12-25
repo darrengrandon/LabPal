@@ -7,6 +7,7 @@ import { CommandPalette } from './CommandPalette';
 import { InboxProvider, NotificationTrigger, PinnedBanner, type InboxSummaryData } from './NotificationInbox';
 import { TransferProvider } from './files/TransferContext';
 import { TransferTray } from './files/TransferTray';
+import { UploadDestinationDialog } from './files/UploadDestinationDialog';
 import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconNetwork, IconPulse, IconRack, IconSearch } from './icons';
 import { ThemeToggle } from './ThemeToggle';
 import { isPaletteShortcut } from '@/lib/palette';
@@ -124,6 +125,7 @@ export function Shell({ children, demo, initialInbox }: { children: ReactNode; d
             ))}
           </nav>
           <TransferTray />
+          <UploadDestinationDialog />
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         </div>
       </TransferProvider>

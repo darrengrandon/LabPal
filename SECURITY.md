@@ -36,9 +36,13 @@ Please do not open a public issue. Include steps to reproduce and the affected v
 - **Agents** push telemetry to `/api/ingest` with a per-install bearer token (Settings, Agents),
   compared in constant time. Bodies over 1 MiB are refused while streaming. Regenerate the token
   if it leaks; agents then need the new value.
-- **File hub** is confined to `STORAGE_ROOT`. Paths are resolved and checked, including symlinks
-  that point outside and dangling or looping symlinks (refused: writing through one would create
-  its target wherever it points). Names are limited to 255 bytes and paths to 4096, as on Linux.
+- **File hub** is confined to `STORAGE_ROOT` (plus any explicitly allowlisted `STORAGE_ROOTS` or
+  `STORAGE_DOCK_DIR` targets). Client requests select a destination by server-assigned ID only,
+  never by raw filesystem path. Each destination is independently resolved and checked via
+  `fs.realpath`, including symlinks that point outside (or across roots) and dangling or looping
+  symlinks (refused: writing through one would create its target wherever it points). Read-only
+  (`:ro`) and unwritable mounts reject uploads and mutations server-side. Names are limited to 255
+  bytes and paths to 4096, as on Linux.
   User files are served with `nosniff`; HTML, SVG, JavaScript, XML and other script-capable
   types always download (`attachment`) under `sandbox; default-src 'none'`, so they cannot run
   in LabPal's origin. Files are opened by their real path without following a final symlink,

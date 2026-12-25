@@ -1,6 +1,7 @@
 'use client';
+import { formatDestinationPath } from '@/lib/destinations';
 import { bytesStr } from '@/lib/format';
-import { IconArrowDown, IconArrowUp, IconClose } from '../icons';
+import { IconArrowDown, IconArrowUp, IconClose, IconUpload } from '../icons';
 import { useTransfers } from './TransferContext';
 
 function speedText(bps: number): string {
@@ -15,7 +16,7 @@ function speedText(bps: number): string {
  * Preserves `role="region" aria-label="Uploads"` and `progressbar` labels expected by `e2e/files.spec.ts`.
  */
 export function TransferTray() {
-  const { items, collapsed, setCollapsed, cancel, retry, replace, clear } = useTransfers();
+  const { items, collapsed, setCollapsed, openPicker, cancel, retry, replace, clear } = useTransfers();
   if (!items.length) return null;
 
   const active = items.some((i) => i.status === 'uploading' || i.status === 'queued' || i.status === 'downloading');
@@ -23,6 +24,7 @@ export function TransferTray() {
   const doneBytes = items.reduce((s, i) => s + (i.status === 'done' ? i.size : i.sent), 0);
   const overallPct = Math.min(100, Math.round((doneBytes / totalBytes) * 100));
   const heading = active ? (items.some((i) => i.status === 'downloading') ? 'Transfers' : 'Uploading') : 'Uploads';
+  const lastUpload = [...items].reverse().find((i) => i.kind === 'upload');
 
   return (
     <section className="panel transfer-tray" aria-label="Uploads">
@@ -30,6 +32,21 @@ export function TransferTray() {
         <h2>{heading}</h2>
         <span className="num small muted">{items.length} · {overallPct}%</span>
         <span className="spacer" />
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon"
+          aria-label="Upload to another destination"
+          title="Upload to…"
+          onClick={() =>
+            openPicker({
+              initialRootId: lastUpload?.rootId ?? 'default',
+              initialDir: lastUpload?.dir ?? '',
+              mode: 'files',
+            })
+          }
+        >
+          <IconUpload width={16} height={16} />
+        </button>
         <button
           type="button"
           className="btn btn-ghost btn-icon"
@@ -62,11 +79,17 @@ export function TransferTray() {
                       : i.status === 'canceled'
                         ? 'Canceled'
                         : 'Failed';
+            const destText = formatDestinationPath(i.rootLabel, i.dir);
             return (
               <li key={i.key} className="list-row transfer-row">
-                <span className="truncate grow" style={{ flexBasis: 140 }}>
-                  {i.dir ? `${i.dir}/${i.name}` : i.name}
-                </span>
+                <div className="grow min-0 stack-sm gap-0" style={{ flexBasis: 140 }}>
+                  <span className="truncate">{i.name}</span>
+                  {i.kind === 'upload' ? (
+                    <span className="xsmall muted mono truncate transfer-dest" data-testid="transfer-dest" title={destText}>
+                      To: {destText}
+                    </span>
+                  ) : null}
+                </div>
                 <span className="num xsmall muted">{i.size ? bytesStr(i.size) : '—'}</span>
                 {spd ? <span className="num xsmall muted">{spd}</span> : null}
                 <span
@@ -91,9 +114,25 @@ export function TransferTray() {
                     Replace existing
                   </button>
                 ) : i.status === 'error' && i.kind === 'upload' ? (
-                  <button type="button" className="btn" onClick={() => retry(i.key)}>
-                    Retry
-                  </button>
+                  <div className="row-wrap" style={{ flexBasis: '100%' }}>
+                    <button type="button" className="btn" onClick={() => retry(i.key)}>
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        openPicker({
+                          initialRootId: i.rootId,
+                          initialDir: i.dir,
+                          mode: 'retarget',
+                          retargetKey: i.key,
+                        })
+                      }
+                    >
+                      Change destination
+                    </button>
+                  </div>
                 ) : null}
                 <div
                   className="progress"

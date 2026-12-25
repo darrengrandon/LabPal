@@ -41,10 +41,11 @@ export function NameDialog({ open, title, label, initial, submitLabel, onClose, 
   );
 }
 
-export function MoveDialog({ entry, onClose, onMove }: { entry: FileEntry | null; onClose: () => void; onMove: (dest: string) => void }) {
+export function MoveDialog({ entry, rootId = 'default', onClose, onMove }: { entry: FileEntry | null; rootId?: string; onClose: () => void; onMove: (dest: string) => void }) {
   return (
     <MoveTargetDialog
       open={!!entry}
+      rootId={rootId}
       title={`Move ${entry?.name ?? ''}`}
       initialDir={entry ? parentOf(entry.path) : ''}
       excludePaths={entry ? [entry.path] : []}
@@ -57,6 +58,7 @@ export function MoveDialog({ entry, onClose, onMove }: { entry: FileEntry | null
 
 export function BulkMoveDialog({
   open,
+  rootId = 'default',
   count,
   initialDir,
   excludePaths,
@@ -64,6 +66,7 @@ export function BulkMoveDialog({
   onMove,
 }: {
   open: boolean;
+  rootId?: string;
   count: number;
   initialDir: string;
   excludePaths: string[];
@@ -73,6 +76,7 @@ export function BulkMoveDialog({
   return (
     <MoveTargetDialog
       open={open}
+      rootId={rootId}
       title={`Move ${count} ${count === 1 ? 'item' : 'items'}`}
       initialDir={initialDir}
       excludePaths={excludePaths}
@@ -85,6 +89,7 @@ export function BulkMoveDialog({
 
 function MoveTargetDialog({
   open,
+  rootId,
   title,
   initialDir,
   excludePaths,
@@ -93,6 +98,7 @@ function MoveTargetDialog({
   onMove,
 }: {
   open: boolean;
+  rootId: string;
   title: string;
   initialDir: string;
   excludePaths: string[];
@@ -101,7 +107,7 @@ function MoveTargetDialog({
   onMove: (dest: string) => void;
 }) {
   const [dir, setDir] = useState(initialDir);
-  const [loaded, setLoaded] = useState<{ dir: string; items: FileEntry[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; items: FileEntry[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [lastOpen, setLastOpen] = useState(open);
   if (open !== lastOpen) {
@@ -112,14 +118,17 @@ function MoveTargetDialog({
     }
   }
   const excludeKey = excludePaths.join('\0');
+  const reqKey = `${rootId}\n${dir}`;
   useEffect(() => {
     if (!open) return;
     const excluded = new Set(excludeKey ? excludeKey.split('\0') : []);
-    apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(dir)}`)
-      .then((r) => setLoaded({ dir, items: r.entries.filter((e) => e.type === 'dir' && !excluded.has(e.path)) }))
+    const qs = new URLSearchParams({ path: dir });
+    if (rootId && rootId !== 'default') qs.set('root', rootId);
+    apiFetch<{ entries: FileEntry[] }>(`/api/files/list?${qs.toString()}`)
+      .then((r) => setLoaded({ key: reqKey, items: r.entries.filter((e) => e.type === 'dir' && !excluded.has(e.path)) }))
       .catch((e: Error) => setErr(e.message));
-  }, [dir, open, excludeKey]);
-  const dirs = loaded?.dir === dir ? loaded.items : null;
+  }, [dir, open, excludeKey, rootId, reqKey]);
+  const dirs = loaded?.key === reqKey ? loaded.items : null;
   return (
     <Dialog
       open={open}
@@ -166,20 +175,20 @@ function MoveTargetDialog({
   );
 }
 
-export function PreviewDialog({ entry, onClose }: { entry: FileEntry | null; onClose: () => void }) {
+export function PreviewDialog({ entry, rootId = 'default', onClose }: { entry: FileEntry | null; rootId?: string; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!entry || (entry.kind !== 'code' && entry.kind !== 'text')) return;
-    fetch(rawUrl(entry.path), { headers: { range: 'bytes=0-524287' } })
+    fetch(rawUrl(entry.path, false, rootId), { headers: { range: 'bytes=0-524287' } })
       .then(async (r) => {
         if (!r.ok && r.status !== 206) throw new ApiError(`Preview failed (${r.status})`, r.status);
         setText(await r.text());
       })
       .catch((e: Error) => setErr(e.message));
-  }, [entry]);
+  }, [entry, rootId]);
   if (!entry) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
-  const url = rawUrl(entry.path);
+  const url = rawUrl(entry.path, false, rootId);
   return (
     <Dialog
       open
@@ -187,7 +196,7 @@ export function PreviewDialog({ entry, onClose }: { entry: FileEntry | null; onC
       onClose={onClose}
       title={entry.name}
       footer={
-        <a className="btn" href={rawUrl(entry.path, true)} download={entry.name}>
+        <a className="btn" href={rawUrl(entry.path, true, rootId)} download={entry.name}>
           <IconDownload />
           Download
         </a>

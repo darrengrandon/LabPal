@@ -2,7 +2,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { api, HttpError } from '@/server/api';
 import { JailError, openInside, resolveSafe } from '@/server/files/jail';
-import { storageRoot } from '@/server/files/root';
+import { resolveDestination } from '@/server/files/destinations';
 import { fileKind, isScriptCapable, mimeFor, servePolicy } from '@/lib/filekind';
 
 function disposition(type: 'inline' | 'attachment', name: string) {
@@ -13,8 +13,9 @@ function disposition(type: 'inline' | 'attachment', name: string) {
 /** Streams a file (Range supported for video seeking). Inline only for safe types. */
 export const GET = api(async (req) => {
   const sp = new URL(req.url).searchParams;
-  const abs = resolveSafe(storageRoot(), sp.get('path') ?? '');
-  const opened = await openInside(storageRoot(), sp.get('path') ?? '').catch((e: unknown) => {
+  const { absRoot } = resolveDestination(sp.get('root'));
+  const abs = resolveSafe(absRoot, sp.get('path') ?? '');
+  const opened = await openInside(absRoot, sp.get('path') ?? '').catch((e: unknown) => {
     if (e instanceof JailError) throw e;
     return null;
   });

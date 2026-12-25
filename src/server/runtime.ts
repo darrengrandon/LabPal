@@ -17,6 +17,7 @@ import { prunePairTokens } from './discovery/pair';
 import { createInboxItem, pruneInbox } from './notify/inbox';
 import { sendPushToAll } from './push/webpush';
 import { Uploads } from './files/uploads';
+import { resolveDestination } from './files/destinations';
 import { seedDemo, tickDemoHosts } from './demo/seed';
 import { DAY } from './monitor/uptime';
 import { runRetention } from './retention';
@@ -32,7 +33,10 @@ export function getScheduler(): Scheduler | null {
 export function uploads() {
   const e = env();
   fs.mkdirSync(e.storageRoot, { recursive: true });
-  return new Uploads(e.storageRoot, path.join(e.dataDir, 'uploads'));
+  return new Uploads(e.storageRoot, path.join(/*turbopackIgnore: true*/ e.dataDir, 'uploads'), (rootId) => {
+    const { dest, absRoot } = resolveDestination(rootId, { requireWritable: true });
+    return { absRoot, writable: dest.writable, mounted: dest.mounted, reason: dest.reason };
+  });
 }
 
 export async function startBackground() {

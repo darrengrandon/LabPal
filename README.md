@@ -150,7 +150,9 @@ docker run -d --name labpal-agent --restart unless-stopped \
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATA_DIR` | `/data` (image), `/var/lib/labpal` (install.sh), `./data` | SQLite database, upload temp files |
-| `STORAGE_ROOT` | `$DATA_DIR/files` | Folder served by the file hub |
+| `STORAGE_ROOT` | `$DATA_DIR/files` | Primary folder served by the file hub |
+| `STORAGE_ROOTS` | unset | Comma/newline allowlist of extra roots (`Label=/path[:ro\|:rw]`), each independently path-jailed |
+| `STORAGE_DOCK_DIR` | unset | Optional directory whose mounted subfolders appear as USB / Dock upload destinations |
 | `DEMO_MODE` | `false` | Seeded sample homelab, no login |
 | `AGENT_MODE` | `false` | Report telemetry to `LABPAL_SERVER` instead of running the UI |
 | `LABPAL_SERVER`, `LABPAL_TOKEN` | | Agent target and ingest token |
@@ -162,6 +164,30 @@ docker run -d --name labpal-agent --restart unless-stopped \
 
 Everything else (alert channels, quiet hours, retention, the status page, rack layout) is set in
 the app and travels with the configuration export.
+
+### External USB docks and multiple storage roots
+
+By default LabPal runs zero-config with a single `STORAGE_ROOT`. To offer external USB dock bays
+or additional shares in the File Hub **Upload to…** destination picker:
+
+```yaml
+environment:
+  STORAGE_ROOTS: "USB Dock=/mnt/dock/bay1,Archive=/mnt/dock/archive:ro"
+  # Or auto-discover mounted subdirectories under a parent dock folder:
+  # STORAGE_DOCK_DIR: /mnt/dock
+volumes:
+  - /mnt/usb-dock:/mnt/dock/bay1
+  - /mnt/usb-archive:/mnt/dock/archive:ro
+```
+
+- **Read-write vs read-only:** add `:ro` to the Docker bind mount and/or the `STORAGE_ROOTS` entry.
+  LabPal marks read-only and unmounted destinations clearly and rejects writes server-side.
+- **UID/GID permissions:** LabPal runs as the unprivileged `labpal` user inside the container. For
+  ext4/btrfs drives, grant write access to that UID/GID (or use POSIX ACLs). For exFAT, FAT32, or
+  NTFS drives, mount with `uid=`/`gid=` options matching the container user.
+- **`/etc/fstab` safety:** add `nofail` (and optionally `x-systemd.automount`) so the host still
+  boots cleanly if the USB dock is unplugged:
+  `UUID=<uuid> /mnt/usb-dock ext4 defaults,nofail,noatime 0 2`.
 
 ## Develop
 

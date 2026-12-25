@@ -136,6 +136,7 @@ export function errorStatus(e: unknown): { status: number; message: string } {
   if (e instanceof FileOpError) return { status: e.status, message: e.message };
   const code = (e as NodeJS.ErrnoException).code;
   if (code === 'ENOENT') return { status: 404, message: 'Not found' };
+  if (code === 'EROFS') return { status: 403, message: 'Destination is read-only' };
   if (code === 'EACCES' || code === 'EPERM') return { status: 403, message: 'Permission denied' };
   if (code === 'ENOTEMPTY') return { status: 409, message: 'Folder not empty' };
   return { status: 500, message: 'File operation failed' };

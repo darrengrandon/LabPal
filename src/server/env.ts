@@ -11,6 +11,8 @@ export function env() {
   return {
     dataDir,
     storageRoot: path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_ROOT || path.join(/*turbopackIgnore: true*/ dataDir, demo ? 'demo-files' : 'files')),
+    storageRootsRaw: process.env.STORAGE_ROOTS || '',
+    storageDockDir: process.env.STORAGE_DOCK_DIR ? path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_DOCK_DIR) : null,
     demo,
     /** Tests only: scale data on top of the demo (60 monitors, 1,200 incidents, 5,000 events). */
     demoStress: demo && flag(process.env.DEMO_STRESS),

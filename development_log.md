@@ -2094,4 +2094,65 @@ Milestone 4 verification + docs commit.
     freezing `gl.shadowMap.autoUpdate = false` when only the camera moves would cut software-GL
     glide cost further. No new dependencies. Not pushed.
 
+## M62 — Phase 16: Upload Destination Picker (tasks 124–127)
+- **Accessible Destinations API & allowlist:**
+  - Pure shared helpers in `src/lib/destinations.ts` (`parseStorageRootsEnv` with labels,
+    case-insensitive `:ro`/`:rw` suffixes, Windows drive letter safety, relative-path rejection,
+    and deterministic deduplicated slug IDs; `formatDestinationPath`; `destinationBlockReason`;
+    `pushRecentDestination`).
+  - `src/server/env.ts`: added `storageRootsRaw` (`STORAGE_ROOTS`) and `storageDockDir`
+    (`STORAGE_DOCK_DIR`, defaulting to `null` instead of `''` to prevent Turbopack from tracing
+    the project root).
+  - `src/server/files/destinations.ts`: server-assigned allowlist combining primary
+    `STORAGE_ROOT`, configured `STORAGE_ROOTS`, auto-discovered `STORAGE_DOCK_DIR` mount
+    subdirectories (excluding hidden entries, escaping symlinks, and dangling/looping links via
+    `fs.realpathSync`), and demo USB dock mounts (`demo-usb-nvme` writable, `demo-usb-archive`
+    read-only, `demo-usb-bay2` unmounted). Live `statfsSync` free/total bytes and `accessSync`
+    writability probing. All `fs.*` / `path.*` calls carry `/*turbopackIgnore: true*/`.
+  - Extended `src/server/files/ops.ts` (`EROFS` → 403), `src/server/files/uploads.ts` (optional
+    `resolveRoot` callback, `rootId` in upload metadata validated at both `init` and `complete`,
+    preserving exact `{ path, size }` return value for `tests/uploads.test.ts`), and
+    `src/server/runtime.ts`.
+  - Added session-guarded `GET /api/files/destinations`; added optional `root` parameter to
+    `list`, `search`, `raw`, `op`, `bulk`, `download-zip`, and `upload` routes; updated
+    `src/app/(app)/files/page.tsx` to pass SSR `initial` + `initialDestinations`.
+- **Destination Picker UI & Transfer Tray:**
+  - Added `src/components/files/recent.ts` (hydration-safe `useSyncExternalStore` +
+    `localStorage` recent paths) and `src/components/files/UploadDestinationDialog.tsx`
+    (accessible places with free/read-only/unmounted icon+text status, recent paths, folder
+    browser, inline folder creation, `files`/`folder`/`confirm`/`retarget` modes, mounted in
+    `Shell.tsx` so it works even when the tray is empty).
+  - Updated `FilesView.tsx` (accessible places bar, `Upload to…` selector, dropzone opens
+    picker in `confirm` mode, inline read-only/unmounted notices, disabled write controls on
+    non-writable roots, preserved `data-testid="file-input"`), `dialogs.tsx`, `paths.ts`,
+    `TransferContext.tsx` (narrowed `409` conflict check to `/exists/i` so unmounted `409`
+    offers `Retry` + `Change destination`), `TransferTray.tsx` (explicit `To:` destination path
+    line, upload-to trigger, `Change destination` on errors), and `globals.css` (matte
+    token-only styles, horizontal-scrolling mobile `.places-bar`, and
+    `.shell:has(.transfer-tray) .main` mobile bottom padding so rows stay clickable while the
+    tray is open).
+- **Compose & docs:** documented `STORAGE_ROOTS`, `STORAGE_DOCK_DIR`, read-write vs `:ro`
+  USB dock bind mounts, unprivileged `labpal` UID/GID ownership, and `/etc/fstab` `nofail` notes
+  in `docker-compose.yml`, `.env.example`, `README.md`, and `SECURITY.md` while keeping default
+  `docker compose up -d` zero-config.
+- **Bugs caught & fixed during verification:**
+  - Turbopack file-tracing regression (`148M` standalone with stray files) traced to
+    `storageDockDir` defaulting to `''` and unmarked `fs.*` calls in `destinations.ts`; fixed
+    to `61M` (`65M` prepared standalone with `public/` + `peer.mjs`), zero stray files.
+  - Two ESLint warnings (`useMemo` for `destinations` in `FilesView.tsx`, removed
+    `aria-selected` from `<button>` in `UploadDestinationDialog.tsx`).
+  - Mobile `390x844` overlap where the open `Uploads` tray intercepted clicks on bottom file
+    rows (`e2e/files.spec.ts:13`); fixed with `.shell:has(.transfer-tray) .main` padding and
+    compact mobile `.places-bar`.
+- **Verification:** `lint` ok, `typecheck` ok, Vitest **70 files / 972 tests passed** (incl.
+  `tests/destinations.test.ts`, `tests/tokens.test.ts`, `tests/boundaries.test.ts`,
+  `tests/routes.test.ts`, `tests/readme.test.ts`), `build` ok (`61M` standalone, `65M`
+  prepared). Full E2E run: **219/225 passed** (incl. `upload-destinations.spec.ts` desktop +
+  mobile, `build.spec.ts`, `setup.spec.ts`, `inbox-transfers.spec.ts`); after the mobile tray
+  padding fix, all 6 affected/failed specs + `build.spec.ts` passed **52/53** (incl.
+  `files.spec.ts` mobile, `upload-destinations.spec.ts` desktop + mobile, `inspector.spec.ts`,
+  `performance.spec.ts`, `palette.spec.ts`) and desktop `files.spec.ts` passed **4/4** on
+  single-worker rerun after a transient Chromium `Target crashed` flake. Zero console/Axe
+  errors. No new dependencies. Not pushed.
+
 

@@ -13,12 +13,29 @@ services:
       - "3000:3000"
     environment:
       # DEMO_MODE: "true"          # seeded sample homelab, no login. Never on an exposed host.
-      # STORAGE_ROOT: /storage     # folder served by the file hub (default /data/files)
+      # STORAGE_ROOT: /storage     # primary file hub folder (default /data/files)
+      # STORAGE_ROOTS: "USB Dock=/mnt/dock/bay1,Archive=/mnt/dock/archive:ro"
+      #   Comma/newline allowlist of extra roots ("Label=/path[:ro|:rw]"). Each root is
+      #   fs.realpath-jailed independently; :ro roots reject uploads and writes server-side.
+      # STORAGE_DOCK_DIR: /mnt/dock
+      #   Optional parent directory whose mounted subdirectories appear as USB / Dock targets.
+      #   Symlinks escaping this directory or dangling links are ignored.
       # TRUST_PROXY: "1"           # behind one reverse proxy (see SECURITY.md)
       TZ: ${TZ:-UTC}
     volumes:
       - labpal-data:/data
       # - /srv/share:/storage      # pair with STORAGE_ROOT above
+      # External USB dock bind-mount examples (keep commented for zero-config startup):
+      #   Read-write bay:
+      # - /mnt/usb-dock:/mnt/dock/bay1
+      #   Read-only archive (enforced by Docker and by LabPal):
+      # - /mnt/usb-archive:/mnt/dock/archive:ro
+      #   UID/GID note: LabPal runs as the unprivileged `labpal` user inside the container.
+      #     ext4/btrfs: chown/chgrp the dock folder to match the container UID/GID (or use ACLs).
+      #     exFAT/FAT32/NTFS: set uid=/gid= mount options in /etc/fstab.
+      #   /etc/fstab note: add `nofail` (and optionally `x-systemd.automount`) so boot never
+      #     stalls when the USB dock is unplugged:
+      #     UUID=<uuid> /mnt/usb-dock ext4 defaults,nofail,noatime 0 2
       # Host hardware identity & sensors (read-only) for real model, hostname and temps inside Docker.
       - /sys/class/dmi/id:/host/sys/class/dmi/id:ro
       - /etc/hostname:/host/etc/hostname:ro

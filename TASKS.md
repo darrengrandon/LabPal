@@ -399,3 +399,27 @@ Commit after each passing milestone. No new dependencies; tokens test green; lea
 - [x] 123. Verification & docs: full `./check.sh` (`lint`, `typecheck`, `test`, `build`,
       Playwright + Axe 222/223 in full run + 3/3 repeat on `inspector.spec.ts:134`, `64M`
       standalone build), Phase 15 summary in `development_log.md`, local commit (not pushed).
+
+## Phase 16 — Upload Destination Picker
+No new dependencies; 100% TypeScript; matte tokens green; lean standalone build.
+- [x] 124. Accessible destinations API & allowlist: pure helpers (`src/lib/destinations.ts`),
+      `STORAGE_ROOTS` / `STORAGE_DOCK_DIR` env config (`src/server/env.ts`), server allowlist
+      with live `statfsSync` free space, read-only/unmounted probing, `fs.realpath` symlink &
+      jail containment, demo USB dock mounts (`src/server/files/destinations.ts`), `EROFS`
+      handling (`ops.ts`), multi-root `Uploads` (`uploads.ts`, `runtime.ts`), session-guarded
+      `GET /api/files/destinations`, optional `root` on all file routes, and SSR
+      `initialDestinations` on `/files`.
+- [x] 125. Destination Picker UI & Transfer Tray: `UploadDestinationDialog.tsx` (accessible
+      places, free/read-only/unmounted indicators, recent paths via `useSyncExternalStore`
+      `localStorage` in `recent.ts`, folder browser, inline folder creation, `files`/`folder`/
+      `confirm`/`retarget` modes), mounted globally in `Shell.tsx`; `FilesView.tsx` places bar,
+      `Upload to…` selector, confirm-mode drag-and-drop, read-only/unmounted inline blocks;
+      `TransferTray.tsx` explicit `To:` destination line, upload-to trigger, and `Change
+      destination` on non-conflict upload errors; mobile bottom padding for open tray.
+- [x] 126. Compose & docs: commented bind-mount examples (`:ro` vs read-write), `STORAGE_ROOTS` /
+      `STORAGE_DOCK_DIR`, unprivileged `labpal` UID/GID ownership, and `/etc/fstab` `nofail`
+      guidance in `docker-compose.yml`, `.env.example`, `README.md`, and `SECURITY.md`.
+- [x] 127. Verification: `tests/destinations.test.ts` (Vitest 70/972 green),
+      `e2e/upload-destinations.spec.ts` (desktop `1280x800` + mobile `390x844` + Axe),
+      `./check.sh` checks (`lint`, `typecheck`, `test`, `build` 61M / 65M prepared standalone,
+      zero stray files), and local commit (not pushed).

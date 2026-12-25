@@ -10,7 +10,14 @@ import { shared } from '../global';
 export const CHUNK_SIZE = 4 * 1024 * 1024;
 export const MAX_UPLOAD = 50 * 1024 * 1024 * 1024; // 50 GiB
 
-type Meta = { id: string; dirRel: string; name: string; size: number; createdAt: number };
+type Meta = { id: string; rootId?: string; dirRel: string; name: string; size: number; createdAt: number };
+
+export type UploadRootResolver = (rootId: string) => {
+  absRoot: string;
+  writable: boolean;
+  mounted: boolean;
+  reason: string | null;
+};
 
 /**
  * One operation at a time per upload id, across requests (each request builds its own
@@ -34,7 +41,23 @@ function serial<T>(id: string, op: () => Promise<T>): Promise<T> {
  * Temp data lives in `<tmpDir>/<id>.part` (outside STORAGE_ROOT) until complete.
  */
 export class Uploads {
-  constructor(private root: string, private tmpDir: string) {}
+  constructor(
+    private root: string,
+    private tmpDir: string,
+    private resolveRoot?: UploadRootResolver,
+  ) {}
+
+  private targetRoot(rootId?: string): string {
+    const id = !rootId || !rootId.trim() ? 'default' : rootId.trim();
+    if (!this.resolveRoot) {
+      if (id !== 'default') throw new FileOpError('Unknown storage destination', 400);
+      return this.root;
+    }
+    const r = this.resolveRoot(id);
+    if (!r.mounted) throw new FileOpError(r.reason || 'Storage destination is not mounted', 409);
+    if (!r.writable) throw new FileOpError(r.reason || 'Storage destination is read-only', 403);
+    return r.absRoot;
+  }
 
   private metaPath(id: string) {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new FileOpError('Unknown upload', 404);
@@ -53,31 +76,33 @@ export class Uploads {
     }
   }
 
-  async init(dirRel: string, name: string, size: number, overwrite = false, ensureDirs = false) {
+  async init(dirRel: string, name: string, size: number, overwrite = false, ensureDirs = false, rootId = 'default') {
+    const cleanRootId = !rootId || !rootId.trim() ? 'default' : rootId.trim();
+    const root = this.targetRoot(cleanRootId);
     const clean = cleanName(name);
     if (!Number.isInteger(size) || size < 0 || size > MAX_UPLOAD) throw new FileOpError('Invalid size');
     if (ensureDirs && dirRel.trim()) {
-      let cur = resolveSafe(this.root, '');
+      let cur = resolveSafe(root, '');
       const parts = dirRel.replace(/\\/g, '/').split('/').filter((p) => p !== '' && p !== '.');
       for (const seg of parts) {
         const safeSeg = cleanName(seg);
-        const relStep = toRel(this.root, path.join(cur, safeSeg));
-        const absStep = resolveSafe(this.root, relStep);
+        const relStep = toRel(root, path.join(cur, safeSeg));
+        const absStep = resolveSafe(root, relStep);
         await fs.mkdir(absStep, { recursive: true });
         cur = absStep;
       }
     }
-    const dir = resolveSafe(this.root, dirRel);
+    const dir = resolveSafe(root, dirRel);
     const st = await fs.stat(dir).catch(() => null);
     if (!st?.isDirectory()) throw new FileOpError('Folder not found', 404);
-    const target = resolveSafe(this.root, path.posix.join(toRel(this.root, dir), clean));
+    const target = resolveSafe(root, path.posix.join(toRel(root, dir), clean));
     if (!overwrite && fsSync.existsSync(target)) throw new FileOpError('A file with that name exists', 409);
     await fs.mkdir(this.tmpDir, { recursive: true });
     const id = randomUUID();
-    const meta: Meta = { id, dirRel: toRel(this.root, dir), name: clean, size, createdAt: Date.now() };
+    const meta: Meta = { id, rootId: cleanRootId, dirRel: toRel(root, dir), name: clean, size, createdAt: Date.now() };
     await fs.writeFile(this.metaPath(id), JSON.stringify(meta));
     await fs.writeFile(this.partPath(id), '');
-    return { id, chunkSize: CHUNK_SIZE };
+    return { id, chunkSize: CHUNK_SIZE, rootId: cleanRootId };
   }
 
   /** Returns current upload offset for resumable retries. */
@@ -85,7 +110,15 @@ export class Uploads {
     const meta = await this.meta(id);
     const part = this.partPath(id);
     const st = await fs.stat(part).catch(() => null);
-    return { id: meta.id, size: meta.size, received: st?.size ?? 0, chunkSize: CHUNK_SIZE, dirRel: meta.dirRel, name: meta.name };
+    return {
+      id: meta.id,
+      size: meta.size,
+      received: st?.size ?? 0,
+      chunkSize: CHUNK_SIZE,
+      dirRel: meta.dirRel,
+      name: meta.name,
+      rootId: meta.rootId ?? 'default',
+    };
   }
 
   /** Appends a chunk. Offset must equal bytes received so far (idempotent retry of the last chunk is allowed). */
@@ -111,10 +144,12 @@ export class Uploads {
 
   private async completeNow(id: string, overwrite: boolean) {
     const meta = await this.meta(id);
+    const rootId = meta.rootId ?? 'default';
+    const root = this.targetRoot(rootId);
     const part = this.partPath(id);
     const have = (await fs.stat(part)).size;
     if (have !== meta.size) throw new FileOpError(`Incomplete upload: ${have} of ${meta.size} bytes`, 409);
-    const target = resolveSafe(this.root, path.posix.join(meta.dirRel, meta.name));
+    const target = resolveSafe(root, path.posix.join(meta.dirRel, meta.name));
     const existing = fsSync.lstatSync(target, { throwIfNoEntry: false });
     if (existing?.isDirectory()) throw new FileOpError('A folder with that name exists', 409);
     if (!overwrite && existing) throw new FileOpError('A file with that name exists', 409);
@@ -142,7 +177,7 @@ export class Uploads {
       await fs.rm(part);
     }
     await fs.rm(this.metaPath(id), { force: true });
-    return { path: toRel(this.root, target), size: have };
+    return { path: toRel(root, target), size: have };
   }
 
   cancel(id: string) {
