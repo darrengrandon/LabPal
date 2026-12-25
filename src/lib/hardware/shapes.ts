@@ -9,6 +9,7 @@ export type V3 = [number, number, number];
 /** Material key → CSS token (globals.css) holding its colour. */
 export const MAT_TOKENS = {
   pcb: 'scene-hw-pcb',
+  pcbBlue: 'scene-hw-pcb-blue',
   board: 'scene-hw-board',
   silk: 'scene-hw-silk',
   gold: 'scene-hw-gold',

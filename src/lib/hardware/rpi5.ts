@@ -81,10 +81,17 @@ function passives(): Shape[] {
   out.push(part(42.8, 11.1, 2.0, 2.9, 0.8, 'package'), part(55.9, 47.7, 1.8, 2.8, 0.8, 'package'), part(67.4, 44.0, 4.4, 7.3, 0.9, 'package'));
   // A ring of 0402 decoupling capacitors round the SoC, deterministic.
   for (let i = 0; i < 9; i++) {
-    out.push(part(25.5 + i * 1.8, 13.3, 1.0, 0.5, 0.5, i % 3 ? 'package' : 'metalDark'));
-    out.push(part(23.7, 15.5 + i * 1.8, 0.5, 1.0, 0.5, i % 2 ? 'package' : 'metalDark'));
-    out.push(part(42.3, 15.5 + i * 1.8, 0.5, 1.0, 0.5, i % 2 ? 'metalDark' : 'package'));
+    out.push(part(25.5 + i * 1.8, 13.3, 1.0, 0.5, 0.5, i % 3 ? 'copper' : 'metalDark'));
+    out.push(part(23.7, 15.5 + i * 1.8, 0.5, 1.0, 0.5, i % 2 ? 'copper' : 'package'));
+    out.push(part(42.3, 15.5 + i * 1.8, 0.5, 1.0, 0.5, i % 2 ? 'package' : 'copper'));
   }
+  // SMD capacitor banks around RP1 and Ethernet PHY + stainless crystal oscillator cans.
+  for (let i = 0; i < 5; i++) {
+    out.push(part(53.0 + i * 2.4, 27.6, 1.1, 0.55, 0.45, i % 2 ? 'copper' : 'package'));
+    out.push(part(53.0 + i * 2.4, 42.2, 1.1, 0.55, 0.45, i % 2 ? 'package' : 'copper'));
+  }
+  out.push(hero(49.5, 34.9, 3.2, 2.5, 0.8, 'steel', 0.15));
+  out.push(hero(69.8, 22.8, 3.2, 2.5, 0.8, 'steel', 0.15));
   return out;
 }
 

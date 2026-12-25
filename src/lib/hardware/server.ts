@@ -1,6 +1,6 @@
 import { layoutOf, type HardwareProfile, type ServerLayout } from './profile';
-import { dimm, drive25, drive35, fan, heatsink, m2, rj45, times } from './kit';
-import { Builder, box, lettering, type AssemblyModel, type Shape, type V3 } from './shapes';
+import { dimm, drive25, drive35, emptyDimmSlot, fan, heatsink, m2, rj45, times } from './kit';
+import { Builder, box, cyl, lettering, rbox, type AssemblyModel, type Shape, type V3 } from './shapes';
 import { chassisFont, type Branding, type GpuProfile } from './branding';
 import { cardPartId, type CardProfile } from './cards';
 
@@ -140,11 +140,25 @@ export function serverAssembly(profile: HardwareProfile, brand?: Branding): Asse
   const cpuX = sockets === 2 ? [-(sinkW / 2 + bankW + 12), sinkW / 2 + bankW + 12] : [0];
   const ram: Shape[] = [];
   const cpu: Shape[] = [];
+  const vrm: Shape[] = [];
+  const installedTotal = brand?.ramModules ? Math.min(dimms, brand.ramModules) : dimms;
+  let slotIdx = 0;
   for (const cx of cpuX) {
-    cpu.push(box([cx, top + 1.5, cpuZ], [76, 3, 76], 'metalDark'), ...heatsink([cx, top + 3, cpuZ], sinkW, Math.min(form.sink, H - 10), 110, 22));
+    cpu.push(rbox([cx, top + 1.5, cpuZ], [76, 3, 76], 'copper', 0.6), ...heatsink([cx, top + 3, cpuZ], sinkW, Math.min(form.sink, H - 10), 110, 22));
+    // Motherboard VRM chokes and solid capacitors behind each socket.
+    for (let v = 0; v < 5; v++) {
+      const vx = cx - 32 + v * 16;
+      vrm.push(rbox([vx, top + 3, cpuZ + 66], [8, 6, 8], 'metalDark', 0.4));
+      vrm.push(cyl([vx, top + 3.5, cpuZ + 76], 3.2, 7, 'steel'));
+    }
     for (const side of [-1, 1])
-      for (let i = 0; i < perSide; i++) ram.push(...dimm([cx + side * (sinkW / 2 + 6 + i * dimmPitch), top, cpuZ], dimmLen, dimmH));
+      for (let i = 0; i < perSide; i++) {
+        const pos: V3 = [cx + side * (sinkW / 2 + 6 + i * dimmPitch), top, cpuZ];
+        ram.push(...(slotIdx < installedTotal ? dimm(pos, dimmLen, dimmH) : emptyDimmSlot(pos, dimmLen)));
+        slotIdx++;
+      }
   }
+  b.part(null, vrm);
   b.part('cpu', cpu);
   if (has('ram')) b.part('ram', ram);
 

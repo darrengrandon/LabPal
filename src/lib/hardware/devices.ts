@@ -1,10 +1,61 @@
 import { layoutOf, type BoardLayout, type Comp, type HardwareProfile, type MiniPcLayout, type NasLayout, type SwitchLayout } from './profile';
-import { fan, heatsink, m2, perforation, rj45, sodimm, times } from './kit';
-import { chassisFont } from './branding';
-import { Builder, box, cyl, lettering, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
+import { emptySodimmSlot, fan, heatsink, m2, perforation, rj45, sodimm, times } from './kit';
+import { chassisFont, type Branding } from './branding';
+import { Builder, box, cyl, lettering, rbox, text, type AssemblyModel, type Mat, type Shape, type V3 } from './shapes';
 import { PI4_LAYOUT } from './catalog/sbc';
 
 export { towerAssembly } from './tower';
+
+/** Helper: deterministic VRM row (ferrite chokes + solid polymer caps) resting on board surface `top`. */
+function vrmBank(startX: number, z: number, top: number, count: number, axis: 'x' | 'z' = 'x', pitch = 9): Shape[] {
+  const out: Shape[] = [];
+  for (let i = 0; i < count; i++) {
+    const px = axis === 'x' ? startX + i * pitch : startX;
+    const pz = axis === 'z' ? z + i * pitch : z;
+    const capX = axis === 'x' ? px : px + 8;
+    const capZ = axis === 'z' ? pz : pz + 8;
+    out.push(rbox([px, top + 2.2, pz], [6.4, 4.4, 6.4], 'metalDark', 0.4));
+    out.push(cyl([capX, top + 2.8, capZ], 2.6, 5.6, 'steel'));
+    out.push(cyl([capX, top + 5.7, capZ], 1.8, 0.2, 'anodized'));
+  }
+  return out;
+}
+
+/** Helper: centrifugal blower fan with outer housing ring, hub, and 14 radial curved blades. */
+function blowerFan(c: V3, r: number, h: number): Shape[] {
+  const [x, y, z] = c;
+  const hub = r * 0.34;
+  const out: Shape[] = [
+    cyl([x, y, z], r, h, 'slot'),
+    cyl([x, y, z], hub, h + 0.6, 'plastic'),
+    cyl([x, y + h / 2 + 0.35, z], hub * 0.72, 0.5, 'steel'),
+  ];
+  const rimSegs = 20;
+  for (let i = 0; i < rimSegs; i++) {
+    const a = (i / rimSegs) * Math.PI * 2;
+    out.push({
+      t: 'box',
+      p: [x + Math.cos(a) * (r + 1.1), y, z + Math.sin(a) * (r + 1.1)],
+      s: [2.2, h + 0.6, ((2 * Math.PI * (r + 1.1)) / rimSegs) * 1.12],
+      m: 'fan',
+      ry: -a,
+    });
+  }
+  const blades = 14;
+  const len = r - hub - 1.2;
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2;
+    const mid = hub + len / 2;
+    out.push({
+      t: 'box',
+      p: [x + Math.cos(a) * mid, y + 0.2, z + Math.sin(a) * mid],
+      s: [len, h * 0.84, 1.3],
+      m: 'fan',
+      ry: -a + 0.42,
+    });
+  }
+  return out;
+}
 
 /**
  * Procedural assemblies for switches, mini PCs, NAS boxes and single-board computers, shaped by
@@ -34,7 +85,15 @@ export function switchAssembly(profile: HardwareProfile): AssemblyModel {
   const rear = -D / 2;
   const desk = W < 300;
   const b = new Builder();
-  b.part(null, [box([0, 0.75, 0], [W, 1.5, D], 'chassis'), box([-W / 2 + 0.75, H / 2, 0], [1.5, H, D], 'chassis'), box([W / 2 - 0.75, H / 2, 0], [1.5, H, D], 'chassis'), box([0, H / 2, front - 0.75], [W, H, 1.5], 'chassisLight'), box([0, 2.3, -6], [W - 8, 1.6, D - 20], 'board')]);
+  b.part(null, [
+    box([0, 0.75, 0], [W, 1.5, D], 'chassis'),
+    box([-W / 2 + 0.75, H / 2, 0], [1.5, H, D], 'chassis'),
+    box([W / 2 - 0.75, H / 2, 0], [1.5, H, D], 'chassis'),
+    box([0, H / 2, front - 0.75], [W, H, 1.5], 'chassisLight'),
+    // Distinct blue solder-mask board class for network switches.
+    box([0, 2.3, -6], [W - 8, 1.6, D - 20], 'pcbBlue'),
+    ...vrmBank(desk ? W * 0.12 : -W * 0.34, rear + 44, 3.1, desk ? 3 : 4, 'x', 10),
+  ]);
 
   // Switch ASIC, or the gateway's CPU, under a finned heatsink.
   const s = Math.min(52, W * 0.3, D * 0.35);
@@ -101,7 +160,7 @@ export function switchAssembly(profile: HardwareProfile): AssemblyModel {
 const MINIPC_DEFAULT: MiniPcLayout = { kind: 'minipc', W: 182, H: 36, D: 178, cooler: 'blower', cpu: [20, -5], fan: [-45, -20, 26], ram: [48, 46], m2: [[-35, 50, 'x']], rj45: [45], power: 'barrel', frontUsb: 2 };
 
 /** Mini PC with the lid off, shaped by its layout (business tiny, NUC-class or Mac mini). */
-export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
+export function miniPcAssembly(profile: HardwareProfile, brand?: Branding): AssemblyModel {
   const L = layoutOf(profile, 'minipc') ?? MINIPC_DEFAULT;
   const has = hasPart(profile);
   const count = countOf(profile);
@@ -111,6 +170,8 @@ export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
   const under = !!L.under;
   const top = under ? 9.8 : 4; // board top face
   const b = new Builder();
+  const [cx, cz] = L.cpu;
+  const [fx, fz, fr] = L.fan;
   b.part(null, [
     box([0, 0.75, 0], [W, 1.5, D], 'chassis'),
     box([-W / 2 + 0.75, H / 2, 0], [1.5, H, D], 'chassis'),
@@ -118,40 +179,48 @@ export function miniPcAssembly(profile: HardwareProfile): AssemblyModel {
     box([0, H / 2, front - 0.75], [W, H, 1.5], 'chassisLight'),
     box([0, H / 2, rear + 0.75], [W, H, 1.5], 'chassis'),
     box([0, top - 0.8, 0], [W - 6, 1.6, D - 6], 'board'),
+    // Board-level micro-detail: CR2032 CMOS battery, VRM power stage, PCH die, SMD decoupling caps.
+    cyl([W / 2 - 22, top + 1.4, front - 26], 10, 2.8, 'plastic'),
+    cyl([W / 2 - 22, top + 2.85, front - 26], 9.2, 0.8, 'steel'),
+    rbox([W / 2 - 26, top + 0.7, 14], [14, 1.4, 14], 'package', 0.2),
+    ...vrmBank(cx + 28, cz - 14, top, 4, 'z', 8.5),
+    ...times(6, (i) => [box([cx - 24 + i * 4.5, top + 0.35, cz + 28], [2.4, 0.7, 1.4], 'copper')]),
     ...(under ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => box([sx * (W / 2 - 8), (top - 1.6 + 1.5) / 2, sz * (D / 2 - 8)], [4, top - 1.6 - 1.5, 4], 'metalDark'))) : []),
     ...times(L.frontUsb, (i) => [box([-W / 2 + 30 + i * 20, 12, front + 0.05], [13, 5.6, 0.2], 'slot')]),
     // Perforated intake across the right of the front panel.
     ...perforation([W / 4, H / 2, front + 0.02], W * 0.42, H * 0.62, 3.4, 2.1),
   ]);
 
-  const [cx, cz] = L.cpu;
-  const [fx, fz, fr] = L.fan;
   if (L.cooler === 'blower') {
-    // Cold plate on the package, an L-shaped heat pipe to a fin stack beside the blower at the rear.
+    // Beveled cold plate with mounting screws, dual copper heatpipes, dense 24-fin stack & centrifugal blower.
     const finZ = rear + 16;
     const pipeX = cx - 16;
     b.part('cpu', [
-      box([cx, top + 1, cz], [38, 2, 38], 'metalDark'),
-      box([cx, top + 4, cz], [44, 4, 44], 'metal'),
-      cyl([pipeX, top + 6.5, (cz + finZ - 2) / 2], 3, cz - finZ + 2, 'gold', 'z'),
-      cyl([(fx + 1 + pipeX) / 2, top + 6.5, finZ], 3, pipeX - fx - 1, 'gold', 'x'),
-      ...times(16, (i) => [box([fx - 25 + i * 3.2, top + 12, finZ], [1, 22, 28], 'metal')]),
+      rbox([cx, top + 1.1, cz], [38, 2.2, 38], 'metalDark', 0.5),
+      rbox([cx, top + 4.1, cz], [44, 3.8, 44], 'copper', 0.6),
+      ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl([cx + sx * 17, top + 6.2, cz + sz * 17], 1.8, 0.8, 'steel'))),
+      cyl([pipeX, top + 6.5, (cz + finZ - 2) / 2], 3, cz - finZ + 2, 'copper', 'z'),
+      cyl([pipeX + 8, top + 6.5, (cz + finZ - 2) / 2], 3, cz - finZ + 2, 'copper', 'z'),
+      cyl([(fx + 1 + pipeX) / 2, top + 6.5, finZ], 3, pipeX - fx - 1, 'copper', 'x'),
+      ...times(24, (i) => [box([fx - 26 + i * 2.25, top + 12, finZ], [0.75, 22, 28], 'metal')]),
     ]);
-    if (has('fans')) b.part('fans', [cyl([fx, top + 9, fz], fr, 15, 'fan'), cyl([fx, top + 9.5, fz], fr * 0.35, 16, 'plastic')]);
+    if (has('fans')) b.part('fans', blowerFan([fx, top + 8.5, fz], fr, 14));
   } else if (L.cooler === 'fan') {
-    // Copper plate and a finned block on the CPU; the fan blows down onto it.
-    b.part('cpu', [box([cx, top + 1.5, cz], [40, 3, 40], 'metalDark'), ...heatsink([cx, top + 3, cz], 46, 12, 46, 14)]);
-    if (has('fans')) b.part('fans', [cyl([fx, top + 18.5, fz], fr, 5, 'fan'), cyl([fx, top + 19, fz], fr * 0.32, 6, 'plastic')]);
+    // Copper plate and a finned block on the CPU; multi-blade fan blows down onto it.
+    b.part('cpu', [rbox([cx, top + 1.5, cz], [40, 3, 40], 'copper', 0.5), ...heatsink([cx, top + 3, cz], 46, 12, 46, 14)]);
+    if (has('fans')) b.part('fans', blowerFan([fx, top + 18, fz], fr, 5.5));
   } else {
     // Apple silicon: the package under a heat spreader and a heatsink block; a centrifugal fan.
     const hs = Math.min(60, W * 0.35);
-    b.part('cpu', [box([cx, top + 0.6, cz], [hs * 0.55, 1.2, hs * 0.55], 'package'), box([cx, top + 1.6, cz], [hs * 0.68, 0.8, hs * 0.68], 'metal'), box([cx, top + 5, cz], [hs, 6, hs], 'metalDark'), ...times(10, (i) => [box([cx - hs / 2 + 3 + i * ((hs - 6) / 9), top + 9, cz], [1, 2, hs - 4], 'metal')])]);
-    if (has('fans')) b.part('fans', [cyl([fx, top + 8, fz], fr, 12, 'fan'), cyl([fx, top + 8.5, fz], fr * 0.4, 13, 'plastic')]);
+    b.part('cpu', [box([cx, top + 0.6, cz], [hs * 0.55, 1.2, hs * 0.55], 'package'), box([cx, top + 1.6, cz], [hs * 0.68, 0.8, hs * 0.68], 'steel'), rbox([cx, top + 5, cz], [hs, 6, hs], 'anodized', 0.8), ...times(14, (i) => [box([cx - hs / 2 + 3 + i * ((hs - 6) / 13), top + 9, cz], [0.9, 2.2, hs - 4], 'metal')])]);
+    if (has('fans')) b.part('fans', blowerFan([fx, top + 8, fz], fr, 11.5));
   }
 
   if (has('ram') && L.ram) {
     const [rx, rz] = L.ram;
-    b.part('ram', times(count('ram', 2), (i) => sodimm([rx, under ? 1.6 + i * 3 : top + i * 6, rz])));
+    const totalSlots = count('ram', 2);
+    const installed = brand?.ramModules ? Math.min(totalSlots, brand.ramModules) : totalSlots;
+    b.part('ram', times(totalSlots, (i) => (i < installed ? sodimm([rx, under ? 1.6 + i * 3 : top + i * 6, rz]) : emptySodimmSlot([rx, under ? 1.6 + i * 3 : top + i * 6, rz]))));
   }
   if (has('nvme')) for (const [x, z, along] of L.m2) b.slot('m2', 'nvme', m2([x, under ? 1.6 : top, z], along));
   if (has('ssd') && L.ssd) b.part('ssd', L.ssd.map(([x, z]) => box([x, top + 0.6, z], [14, 1.2, 18], 'package')));
@@ -198,7 +267,7 @@ const NAS_DEFAULT: NasLayout = { kind: 'nas', W: 199, H: 166, D: 223, orientatio
  * columns (tower builds); mainboard on the floor behind them, M.2 sockets underneath it, rear
  * fans, Ethernet and an optional PCIe slot at the back. Top and right side panel removed.
  */
-export function nasAssembly(profile: HardwareProfile): AssemblyModel {
+export function nasAssembly(profile: HardwareProfile, brand?: Branding): AssemblyModel {
   const L = layoutOf(profile, 'nas') ?? NAS_DEFAULT;
   const has = hasPart(profile);
   const count = countOf(profile);
@@ -217,7 +286,11 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
     const bayX = (i: number) => -W / 2 + 46 + i * 39;
     for (let i = 0; i < bays; i++) {
       const x = bayX(i);
-      const tray = [box([x, H / 2, front - 3], [37, H - 26, 6], 'plastic'), box([x, H / 2 + 20, front - 0.05], [26, 30, 0.1], 'slot')];
+      const tray = [
+        box([x, H / 2, front - 3], [37, H - 26, 6], 'plastic'),
+        box([x, H / 2 + 20, front - 0.05], [26, 30, 0.1], 'slot'),
+        box([x, 28, front + 0.15], [24, 10, 0.4], 'steel'),
+      ];
       if (bayForm === '25') b.slot('25', 'bays', [...tray, box([x, H / 2, front - 6 - 52], [15, 70, 100], 'metal'), box([x + 7.6, H / 2, front - 6 - 52], [0.4, 56, 82], 'label')], tray, [x, 24, front + 0.3]);
       else b.slot('35', 'bays', [...tray, box([x, H / 2, front - 6 - 75], [26.1, 101.6, 147], 'metal'), box([x + 13.1, H / 2, front - 6 - 75], [0.4, 80, 120], 'label')], tray, [x, 24, front + 0.3]);
     }
@@ -245,13 +318,24 @@ export function nasAssembly(profile: HardwareProfile): AssemblyModel {
   const boardTop = 8.8;
   const depth = boardFront - rear - 6;
   const boardZ = rear + 3 + depth / 2;
-  b.part(null, [box([0, boardTop - 0.8, boardZ], [W - 10, 1.6, depth], 'board'), ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box([sx * (W / 2 - 12), 4.6, boardZ + sz * (depth / 2 - 6)], [4, 5.2, 4], 'metalDark')))]);
+  b.part(null, [
+    box([0, boardTop - 0.8, boardZ], [W - 10, 1.6, depth], 'board'),
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box([sx * (W / 2 - 12), 4.6, boardZ + sz * (depth / 2 - 6)], [4, 5.2, 4], 'metalDark'))),
+    ...vrmBank(-W / 4 + 14, boardZ - depth * 0.25, boardTop, 3, 'x', 9),
+  ]);
   const narrow = W < 150;
   const hs = Math.min(40, W * 0.25);
   const cpuX = narrow ? -W / 2 + 8 + hs / 2 : -W / 4;
   const cpuZ = narrow ? boardZ - 15 : boardZ;
   b.part('cpu', heatsink([cpuX, boardTop, cpuZ], hs, 14, hs, 10));
-  if (has('ram')) b.part('ram', times(count('ram', 2), (i) => sodimm(narrow ? [0, boardTop + i * 6, boardZ + 20] : [cpuX + hs / 2 + 36.5, boardTop + i * 6, boardZ])));
+  if (has('ram')) {
+    const totalSlots = count('ram', 2);
+    const installed = brand?.ramModules ? Math.min(totalSlots, brand.ramModules) : totalSlots;
+    b.part('ram', times(totalSlots, (i) => {
+      const pos: V3 = narrow ? [0, boardTop + i * 6, boardZ + 20] : [cpuX + hs / 2 + 36.5, boardTop + i * 6, boardZ];
+      return i < installed ? sodimm(pos) : emptySodimmSlot(pos);
+    }));
+  }
   if (has('nvme')) {
     const n = Math.min(count('nvme', L.m2), 2);
     for (let i = 0; i < n; i++) b.slot('m2', 'nvme', m2([0, 2.1, boardZ + (n > 1 ? (i ? 13 : -13) : 0)]));
@@ -309,7 +393,19 @@ export function boardAssembly(profile: HardwareProfile): AssemblyModel {
   const comp = (c: Comp): Shape => (c.under ? box([c.x - L / 2, BOTTOM - (c.lift ?? 0) - c.h / 2, W / 2 - c.y], [c.w, c.h, c.d], c.m) : box(at(c.x, c.y, (c.lift ?? 0) + c.h / 2), [c.w, c.h, c.d], c.m));
   const b = new Builder();
   const structure = Object.entries(lay.comps).filter(([id]) => id.startsWith('_')).flatMap(([, cs]) => cs.map(comp));
-  b.part(null, [box([0, 3.8, 0], [L, 1.6, W], 'pcb'), ...lay.holes.map(([x, y]) => cyl([x - L / 2, 1.5, W / 2 - y], 2.5, 3, 'gold')), ...lay.holes.map(([x, y]) => cyl(at(x, y, 0.02), 1.35, 0.06, 'slot')), ...structure]);
+  const smd: Shape[] = [];
+  for (let i = 0; i < 8; i++) {
+    smd.push(box(at(L * 0.25 + i * 3.5, W * 0.2, 0.25), [1.4, 0.5, 0.9], i % 2 ? 'copper' : 'package'));
+    smd.push(box(at(L * 0.25 + i * 3.5, W * 0.8, 0.25), [1.4, 0.5, 0.9], i % 2 ? 'package' : 'copper'));
+  }
+  b.part(null, [
+    box([0, 3.8, 0], [L, 1.6, W], 'pcb'),
+    ...lay.holes.map(([x, y]) => cyl([x - L / 2, 1.5, W / 2 - y], 2.5, 3, 'gold')),
+    ...lay.holes.map(([x, y]) => cyl(at(x, y, 0.02), 2.4, 0.05, 'gold')),
+    ...lay.holes.map(([x, y]) => cyl(at(x, y, 0.04), 1.35, 0.06, 'slot')),
+    ...smd,
+    ...structure,
+  ]);
   if (profile.vendor && lay.label) b.part(null, text(at(lay.label.x, lay.label.y, 0.02), lay.label.w, 4.4, profile.name, 2.6));
   for (const [id, cs] of Object.entries(lay.comps)) if (!id.startsWith('_') && has(id)) b.part(id, cs.map(comp));
   const h = lay.header;

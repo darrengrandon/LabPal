@@ -58,12 +58,22 @@ export function perforation(c: V3, w: number, h: number, pitch: number, hole: nu
 /** Finned heatsink standing on `base` (bottom centre); fins run along z (airflow front → back). */
 export function heatsink(base: V3, w: number, h: number, d: number, fins: number): Shape[] {
   const [x, y, z] = base;
-  const plate = Math.min(4, h * 0.15);
-  const out: Shape[] = [box([x, y + plate / 2, z], [w, plate, d], 'metalDark')];
-  // Fin stacks are finer than the count asked for suggests: thin stamped fins at a tight pitch.
-  const n = Math.round(fins * 1.5);
+  const plate = Math.min(4, h * 0.16);
+  const out: Shape[] = [
+    rbox([x, y + plate / 2, z], [w, plate, d], 'metalDark', Math.min(0.8, plate * 0.2)),
+  ];
+  // Embedded bare copper heatpipe saddles running across the base for thermal contrast.
+  const pipes = w >= 60 ? 4 : w >= 36 ? 2 : 0;
+  for (let i = 0; i < pipes; i++) {
+    const px = x - w * 0.3 + (pipes > 1 ? (i * w * 0.6) / (pipes - 1) : 0);
+    out.push(cyl([px, y + plate + 1.1, z], 1.6, d - 2, 'copper', 'z'));
+  }
+  // Dense stamped aluminium fin stack.
+  const n = Math.max(8, Math.round(fins * 1.8));
   const pitch = w / n;
-  for (let i = 0; i < n; i++) out.push(box([x - w / 2 + pitch * (i + 0.5), y + plate + (h - plate) / 2, z], [pitch * 0.3, h - plate, d], 'metal'));
+  for (let i = 0; i < n; i++) {
+    out.push(box([x - w / 2 + pitch * (i + 0.5), y + plate + (h - plate) / 2, z], [pitch * 0.32, h - plate, d], 'metal'));
+  }
   return out;
 }
 
@@ -74,26 +84,85 @@ export function dimm(base: V3, len: number, height: number): Shape[] {
   const n = 8;
   for (let i = 0; i < n; i++) {
     const cz = z - len / 2 + (len / n) * (i + 0.5);
-    chips.push(box([x + 0.9, y + height * 0.55, cz], [0.8, height * 0.36, len / n - 3], 'package'));
-    chips.push(box([x - 0.9, y + height * 0.55, cz], [0.8, height * 0.36, len / n - 3], 'package'));
+    chips.push(box([x + 0.9, y + height * 0.56, cz], [0.8, height * 0.36, len / n - 3], 'package'));
+    chips.push(box([x - 0.9, y + height * 0.56, cz], [0.8, height * 0.36, len / n - 3], 'package'));
   }
-  return [box([x, y + height / 2, z], [1.2, height, len], 'pcb'), box([x, y + 1.5, z], [1.3, 3, len - 4], 'gold'), ...chips];
+  // Discrete instanced gold edge contact fingers along the bottom edge.
+  const fingers: Shape[] = [];
+  const fCount = 24;
+  for (let i = 0; i < fCount; i++) {
+    const fz = z - (len - 8) / 2 + (i / (fCount - 1)) * (len - 8);
+    fingers.push(box([x, y + 1.4, fz], [1.36, 2.8, 1.8], 'gold'));
+  }
+  // Socket retention latches at both ends.
+  const latches: Shape[] = [
+    box([x, y + 3.4, z - len / 2 - 1.2], [2.4, 6.8, 2.2], 'plasticLight'),
+    box([x, y + 3.4, z + len / 2 + 1.2], [2.4, 6.8, 2.2], 'plasticLight'),
+  ];
+  return [box([x, y + height / 2, z], [1.2, height, len], 'pcb'), ...fingers, ...chips, ...latches];
+}
+
+/** Empty DIMM socket rail with end retention latches (drawn for unpopulated RAM slots). */
+export function emptyDimmSlot(base: V3, len: number): Shape[] {
+  const [x, y, z] = base;
+  return [
+    box([x, y + 2.4, z], [3.2, 4.8, len], 'plastic'),
+    box([x, y + 4.85, z], [1.1, 0.2, len - 6], 'slot'),
+    box([x, y + 3.4, z - len / 2 - 1.2], [2.6, 6.8, 2.2], 'plasticLight'),
+    box([x, y + 3.4, z + len / 2 + 1.2], [2.6, 6.8, 2.2], 'plasticLight'),
+  ];
 }
 
 /** Laptop-style SO-DIMM lying flat on `base`, long side along x. */
 export function sodimm(base: V3): Shape[] {
   const [x, y, z] = base;
-  return [box([x, y + 0.6, z], [69.6, 1.2, 30], 'pcb'), box([x - 12, y + 1.6, z], [14, 0.8, 11], 'package'), box([x + 12, y + 1.6, z], [14, 0.8, 11], 'package'), box([x, y + 0.65, z + 14], [64, 1.3, 2.4], 'gold')];
+  const chips: Shape[] = [-22, -7.5, 7.5, 22].map((dx) => box([x + dx, y + 1.6, z - 2], [11.5, 0.8, 11.5], 'package'));
+  const fingers: Shape[] = [];
+  for (let i = 0; i < 16; i++) {
+    fingers.push(box([x - 30 + i * 4, y + 0.65, z + 14.1], [2.2, 1.32, 2.2], 'gold'));
+  }
+  const clips: Shape[] = [
+    box([x - 35.2, y + 1.0, z - 4], [1.2, 1.6, 14], 'steel'),
+    box([x + 35.2, y + 1.0, z - 4], [1.2, 1.6, 14], 'steel'),
+  ];
+  return [box([x, y + 0.6, z], [69.6, 1.2, 30], 'pcb'), ...chips, ...fingers, ...clips];
 }
 
-/** M.2 2280 NVMe stick lying flat: PCB, controller, two NAND packages, screw. */
+/** Empty SO-DIMM socket frame with stainless side clip arms. */
+export function emptySodimmSlot(base: V3): Shape[] {
+  const [x, y, z] = base;
+  return [
+    box([x, y + 1.4, z + 13.5], [68, 2.8, 4.2], 'plastic'),
+    box([x, y + 1.4, z + 15.6], [64, 1.2, 0.3], 'slot'),
+    box([x - 35.2, y + 1.0, z - 4], [1.2, 1.6, 14], 'steel'),
+    box([x + 35.2, y + 1.0, z - 4], [1.2, 1.6, 14], 'steel'),
+  ];
+}
+
+/** M.2 2280 NVMe stick lying flat: PCB, controller, two NAND packages, gold fingers, SMD caps, screw. */
 export function m2(base: V3, along: 'x' | 'z' = 'x'): Shape[] {
   const [x, y, z] = base;
   const L = 80;
   const W = 22;
-  const s = (dx: number, w: number, h: number, d: number, m: Mat, dy = 0): Shape =>
-    along === 'x' ? box([x + dx, y + dy + h / 2, z], [w, h, d], m) : box([x, y + dy + h / 2, z + dx], [d, h, w], m);
-  return [s(0, L, 0.8, W, 'pcb'), s(-L / 2 + 14, 11, 1.0, 11, 'package', 0.8), s(-4, 15, 1.2, 13, 'package', 0.8), s(16, 15, 1.2, 13, 'package', 0.8), s(-L / 2 + 1.5, 3, 0.9, W - 4, 'gold'), s(L / 2 - 1, 5, 1.6, 5, 'metal', 0.8)];
+  const s = (dx: number, w: number, h: number, d: number, m: Mat, dy = 0, dz = 0): Shape =>
+    along === 'x'
+      ? box([x + dx, y + dy + h / 2, z + dz], [w, h, d], m)
+      : box([x + dz, y + dy + h / 2, z + dx], [d, h, w], m);
+  const fingers: Shape[] = [];
+  for (let i = 0; i < 8; i++) {
+    fingers.push(s(-L / 2 + 1.6, 3.0, 0.92, 1.4, 'gold', 0, -7.5 + i * 2.15));
+  }
+  const smd: Shape[] = [-18, -14, -10, 4, 8, 28].map((dx) => s(dx, 1.8, 0.6, 1.0, 'copper', 0.8, 7.6));
+  return [
+    s(0, L, 0.8, W, 'pcb'),
+    s(-L / 2 + 14, 11, 1.0, 11, 'package', 0.8),
+    s(-4, 15, 1.2, 13, 'package', 0.8),
+    s(16, 15, 1.2, 13, 'package', 0.8),
+    ...fingers,
+    ...smd,
+    s(L / 2 - 1, 5.4, 1.2, 5.4, 'steel', 0.8),
+    s(L / 2 - 1, 2.2, 0.6, 2.2, 'slot', 2.0),
+  ];
 }
 
 /** 3.5″ drive (101.6 × 26.1 × 147) in a carrier whose bezel is the front face at `front`. */
@@ -104,6 +173,8 @@ export function drive35(front: V3, carrierW = 104, carrierH = 30): Shape[] {
     box([x, y, z - 2], [carrierW, carrierH, 4], 'plastic'),
     box([x, y, z - 2 - 147 / 2 - 4], [101.6, h, 147], 'metal'),
     box([x, y + carrierH * 0.18, z - 0.1], [carrierW * 0.7, carrierH * 0.3, 0.4], 'slot'),
+    // Metallic release latch handle accent on the caddy front.
+    box([x - carrierW * 0.38, y, z + 0.1], [Math.min(10, carrierW * 0.1), carrierH * 0.72, 0.4], 'steel'),
     box([x, y - h / 2 + 3, z - 2 - 147 / 2 - 4], [102, 1, 140], 'label'),
   ];
 }
@@ -111,7 +182,12 @@ export function drive35(front: V3, carrierW = 104, carrierH = 30): Shape[] {
 /** 2.5″ drive (70 × 15 × 100) in a carrier, front face at `front`. */
 export function drive25(front: V3, carrierW = 74, carrierH = 17): Shape[] {
   const [x, y, z] = front;
-  return [box([x, y, z - 1.5], [carrierW, carrierH, 3], 'plastic'), box([x, y, z - 3 - 50], [70, 15, 100], 'metal'), box([x - carrierW * 0.15, y, z - 0.1], [carrierW * 0.55, carrierH * 0.4, 0.4], 'slot')];
+  return [
+    box([x, y, z - 1.5], [carrierW, carrierH, 3], 'plastic'),
+    box([x, y, z - 3 - 50], [70, 15, 100], 'metal'),
+    box([x - carrierW * 0.15, y, z - 0.1], [carrierW * 0.55, carrierH * 0.4, 0.4], 'slot'),
+    box([x + carrierW * 0.36, y, z + 0.1], [Math.min(8, carrierW * 0.12), carrierH * 0.68, 0.4], 'steel'),
+  ];
 }
 
 /** RJ45 jack whose opening faces `dir` (+1 front, -1 rear); `face` is the face centre. */
@@ -164,7 +240,7 @@ export function gpuCard(g: CardSpec, slot: [number, number], bracketZ: number): 
     box([sx + height - 14, sy + 6, z0 + L - 26], [16, 8, 22], 'plastic'), // power connector
   ];
   const bottom = sy - T - 0.6;
-  const fanAt = (z: number, r: number, y = bottom, depth = 2) => [cyl([x, y, z], r, depth, 'fan', 'y'), cyl([x, y + (y < sy ? -0.3 : 0.3), z], r * 0.3, depth + 0.6, 'plastic', 'y')];
+  const fanAt = (z: number, r: number, y = bottom, depth = 2) => fanY([x, y, z], r, y < sy ? -1 : 1, depth > 2 ? 9 : 7);
   switch (g.shroud) {
     case 'single-fan': {
       out.push(...fanAt(z0 + L * 0.45, Math.min(height * 0.42, L * 0.3)));
@@ -176,6 +252,9 @@ export function gpuCard(g: CardSpec, slot: [number, number], bracketZ: number): 
       const pitch = L / n;
       const r = Math.min(height * 0.42, pitch * 0.44);
       for (let i = 0; i < n; i++) out.push(...fanAt(z0 + pitch * (i + 0.5), r));
+      // Visible bare copper heatpipe runs along the top fin edge.
+      out.push(cyl([sx + height - 2.4, sy - T * 0.25, zc], 2.2, L * 0.78, 'copper', 'z'));
+      out.push(cyl([sx + height - 2.4, sy - T * 0.62, zc], 2.2, L * 0.78, 'copper', 'z'));
       break;
     }
     case 'blower': {
@@ -300,13 +379,17 @@ export function aioCooler(cpu: V3, top: number, radiatorZ: number, radiatorLen =
   const rx = x + 110; // radiator across the top panel, clear of tall memory
   const hose = (dz: number): Shape[] => [box([x + 22, (y + ry - 14) / 2, z + dz], [9, ry - 14 - y, 9], 'cable'), box([(x + 22 + rx - 50) / 2, ry - 14, z + dz], [rx - 50 - x - 22, 9, 9], 'cable')];
   return [
-    box([x + 4, y, z], [6, 56, 56], 'metalDark'),
+    box([x + 4, y, z], [6, 56, 56], 'copper'),
     cyl([x + 20, y, z], 30, 26, 'chassis', 'x'),
     cyl([x + 33.2, y, z], 24, 0.6, 'metalDark', 'x'),
+    // Metallic tube compression fittings on the pump block.
+    cyl([x + 22, y + 26, z - 12], 6.2, 6, 'steel', 'y'),
+    cyl([x + 22, y + 26, z + 12], 6.2, 6, 'steel', 'y'),
     ...hose(-12),
     ...hose(12),
-    box([rx, ry, radiatorZ], [120, 27, radiatorLen], 'metalDark'),
-    ...times(Math.floor(radiatorLen / 140), (i) => [cyl([rx, ry - 26, radiatorZ - radiatorLen / 2 + 70 + i * 140], 58, 25, 'fan', 'y'), cyl([rx, ry - 26.5, radiatorZ - radiatorLen / 2 + 70 + i * 140], 20, 26, 'plastic', 'y')]),
+    rbox([rx, ry, radiatorZ], [120, 27, radiatorLen], 'metalDark', 1.2),
+    ...times(14, (i) => [box([rx, ry, radiatorZ - radiatorLen / 2 + 16 + i * ((radiatorLen - 32) / 13)], [112, 23, 0.8], 'metal')]),
+    ...times(Math.floor(radiatorLen / 140), (i) => fanY([rx, ry - 20, radiatorZ - radiatorLen / 2 + 70 + i * 140], 56, -1, 9)),
   ];
 }
 

@@ -41,6 +41,7 @@
 
   /* Inspector hardware materials: physical object colours, the same in both themes. */
   --scene-hw-pcb: #2d5238;
+  --scene-hw-pcb-blue: #233c54;
   --scene-hw-board: #1d2621;
   --scene-hw-silk: #dfe3dc;
   --scene-hw-gold: #a8885a;

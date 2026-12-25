@@ -3,7 +3,7 @@ import type { HardwareProfile } from './registry';
 import { SLOT_MM, aioCooler, expansionCard, fan, gpuCard, perforation, rj45, times } from './kit';
 import { cardPartId } from './cards';
 import { classifyGpu, type Branding } from './branding';
-import { Builder, box, cyl, lettering, type AssemblyModel, type Mat, type Shape } from './shapes';
+import { Builder, box, cyl, lettering, rbox, type AssemblyModel, type Mat, type Shape } from './shapes';
 
 const hasPart = (p: HardwareProfile) => (id: string) => p.parts.some((x) => x.id === id);
 const countOf = (p: HardwareProfile) => (id: string, d: number) => p.parts.find((x) => x.id === id)?.count ?? d;
@@ -33,28 +33,70 @@ export function towerAssembly(profile: HardwareProfile, brand?: Branding): Assem
   ]);
   const cpuY = H - 110;
   const cpuZ = rear + 120;
+  // ATX board-level realism: anodized VRM heatsinks, chokes, solid caps, CMOS battery, ATX/EPS headers, PCH heatsink.
+  b.part(null, [
+    // Left & top VRM anodized heatsink blocks.
+    rbox([boardX + 12, cpuY, rear + 48], [22, 92, 26], 'anodized', 1.2),
+    rbox([boardX + 10, H - 46, cpuZ], [18, 22, 86], 'anodized', 1.2),
+    // VRM ferrite chokes & cylindrical solid caps between heatsink and CPU socket.
+    ...times(6, (i) => [
+      rbox([boardX + 4, cpuY - 38 + i * 14, rear + 66], [6.4, 8, 8], 'metalDark', 0.4),
+      cyl([boardX + 4.5, cpuY - 38 + i * 14, rear + 76], 3, 7, 'steel', 'x'),
+    ]),
+    // Rear I/O shield shroud cover.
+    rbox([boardX + 16, H - 98, rear + 26], [30, 88, 16], 'chassis', 1.0),
+    // 24-pin ATX & 8-pin EPS power headers.
+    box([boardX + 5.5, cpuY - 12, rear + 248], [9.5, 52, 10], 'plastic'),
+    box([boardX + 5.5, H - 38, rear + 64], [9.5, 10, 18], 'plastic'),
+    // CR2032 CMOS coin battery & holder.
+    cyl([boardX + 2.4, H - 255, rear + 188], 10, 3.2, 'plastic', 'x'),
+    cyl([boardX + 4.1, H - 255, rear + 188], 9.2, 0.8, 'steel', 'x'),
+    // PCH/chipset anodized heatsink.
+    rbox([boardX + 5.5, H - 275, rear + 216], [9, 44, 42], 'anodized', 1.0),
+  ]);
   if (brand?.cpu?.cooler === 'aio-block') {
     // All-in-one: pump block on the CPU, radiator under the top panel.
     // The reported CPU is lettered on the pump cap.
     const cpuText = brand.cpu.ihsBrand || brand.cpu.ihsModel ? [lettering([boardX + 33.6, cpuY, cpuZ], 34, 22, brand.cpu.ihsBrand || brand.cpu.ihsModel, 5, { font: brand.cpu.font, face: '+x', sub: brand.cpu.ihsBrand ? brand.cpu.ihsModel : null })] : [];
     b.part('cpu', [...aioCooler([boardX, cpuY, cpuZ], H, -10), ...cpuText]);
   } else {
-    // Tower cooler: fin stack sticking out from the board, heat pipes from the base; the reported
-    // CPU is lettered on the top fin.
+    // Tower cooler: fin stack, copper heatpipes with top cap tips, dark anodized top plate, front axial fan.
     const c = brand?.cpu;
     const cpuText = c && (c.ihsBrand || c.ihsModel) ? [lettering([boardX + 70, cpuY + 64.52, cpuZ], 100, 40, c.ihsBrand || c.ihsModel, 9, { font: c.font, sub: c.ihsBrand ? c.ihsModel : null, m: 'plastic' })] : [];
-    b.part('cpu', [box([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'metalDark'), ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'gold', 'x')]), ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')]), ...cpuText]);
+    b.part('cpu', [
+      rbox([boardX + 4, cpuY, cpuZ], [6, 50, 50], 'copper', 0.6),
+      ...times(4, (i) => [cyl([boardX + 40, cpuY - 18 + i * 12, cpuZ], 3, 66, 'copper', 'x')]),
+      ...times(36, (i) => [box([boardX + 70, cpuY - 62 + i * 3.6, cpuZ], [120, 1, 110], 'metal')]),
+      // Dark anodized top cover with exposed copper heatpipe tips.
+      rbox([boardX + 70, cpuY + 63.6, cpuZ], [120, 1.8, 110], 'anodized', 0.4),
+      ...times(4, (i) => [cyl([boardX + 54 + i * 12, cpuY + 64.8, cpuZ - 32], 2.8, 1.4, 'copper')]),
+      ...times(4, (i) => [cyl([boardX + 54 + i * 12, cpuY + 64.8, cpuZ + 32], 2.8, 1.4, 'copper')]),
+      ...cpuText,
+    ]);
   }
   if (has('ram')) {
     const n = count('ram', 4);
+    const installed = brand?.ramModules ? Math.min(n, brand.ramModules) : n;
     const spreader = brand?.ram?.style === 'heatspreader';
     b.part(
       'ram',
       times(n, (i) => {
         const z = cpuZ + 72 + i * 8;
+        if (i >= installed) {
+          return [
+            box([boardX + 3, cpuY, z], [4.4, 133, 3.2], 'plastic'),
+            box([boardX + 4, cpuY - 67.2, z], [6.4, 2.2, 2.6], 'plasticLight'),
+            box([boardX + 4, cpuY + 67.2, z], [6.4, 2.2, 2.6], 'plasticLight'),
+          ];
+        }
+        const fingers = times(12, (k) => [box([boardX + 1.5, cpuY - 56 + k * 10.2, z], [2.8, 4.2, 1.4], 'gold')]);
+        const clips = [
+          box([boardX + 4, cpuY - 67.2, z], [6.4, 2.2, 2.6], 'plasticLight'),
+          box([boardX + 4, cpuY + 67.2, z], [6.4, 2.2, 2.6], 'plasticLight'),
+        ];
         return spreader
-          ? [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 22, cpuY, z], [42, 133, 6.4], 'metalDark'), box([boardX + 43.4, cpuY, z], [1, 128, 6.6], 'metal')]
-          : [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), box([boardX + 18, cpuY, z + 1], [18, 110, 0.8], 'package')];
+          ? [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), ...fingers, ...clips, box([boardX + 22, cpuY, z], [42, 133, 6.4], 'anodized'), box([boardX + 43.4, cpuY, z], [1, 128, 6.6], 'steel')]
+          : [box([boardX + 16, cpuY, z], [31, 133, 1.2], 'pcb'), ...fingers, ...clips, box([boardX + 18, cpuY, z + 1], [18, 110, 0.8], 'package')];
       }),
     );
   }

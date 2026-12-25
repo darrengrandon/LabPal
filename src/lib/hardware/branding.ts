@@ -249,7 +249,7 @@ export const chassisFont = (kind: ChassisKind): FontRole => (kind === 'server' |
 /** What a host reported, narrowed to what branding reads (keeps this module free of app types). */
 export type BrandInput = {
   cpu?: { model: string } | undefined;
-  mem?: { type: string | null; vendor?: string | null; part?: string | null } | undefined;
+  mem?: { type: string | null; modules?: number | null; vendor?: string | null; part?: string | null } | undefined;
   gpus?: GpuInput[] | undefined;
   pci?: PciDevice[] | undefined;
   usb?: UsbDevice[] | undefined;
@@ -259,16 +259,18 @@ export type BrandInput = {
  * `gpu`: undefined when the host did not report adapters (older agents: draw what the profile
  * has), null when it reported no discrete card (draw none), else the first discrete card.
  */
-export type Branding = { chassis: ChassisKind; gpu?: GpuProfile | null; gpuCount: number; cpu?: CpuProfile; ram?: RamProfile; cards: CardProfile[] };
+export type Branding = { chassis: ChassisKind; gpu?: GpuProfile | null; gpuCount: number; cpu?: CpuProfile; ram?: RamProfile; ramModules?: number; cards: CardProfile[] };
 
 export function brandingFor(chassis: ChassisKind, hw: BrandInput | undefined): Branding {
   const cards = hw?.gpus ? hw.gpus.map(classifyGpu).filter((g): g is GpuProfile => g !== null) : undefined;
+  const mods = typeof hw?.mem?.modules === 'number' && hw.mem.modules > 0 ? Math.round(hw.mem.modules) : undefined;
   return {
     chassis,
     ...(cards ? { gpu: cards[0] ?? null } : {}),
     gpuCount: cards?.length ?? 0,
     ...(hw?.cpu?.model ? { cpu: classifyCpu(hw.cpu.model, chassis) } : {}),
     ...(hw?.mem ? { ram: classifyRam(hw.mem.vendor, hw.mem.part, hw.mem.type) } : {}),
+    ...(mods !== undefined ? { ramModules: mods } : {}),
     cards: classifyCards(hw?.pci, hw?.usb),
   };
 }
@@ -276,7 +278,7 @@ export function brandingFor(chassis: ChassisKind, hw: BrandInput | undefined): B
 /** Stable key for caching an assembly built with this branding. */
 export function brandingKey(b: Branding): string {
   const g = b.gpu === undefined ? '?' : b.gpu ? `${b.gpu.shroud}:${b.gpu.lengthMm}:${b.gpu.slots}:${b.gpu.brand}:${b.gpu.model}:${b.gpu.vram}` : '-';
-  return [b.chassis, g, b.cpu ? `${b.cpu.cooler}:${b.cpu.ihsBrand}:${b.cpu.ihsModel}` : '?', b.ram ? `${b.ram.style}:${b.ram.brand}` : '?', b.cards.map((c) => `${c.id}=${c.family}:${c.addIn ? 1 : 0}`).join(',')].join('|');
+  return [b.chassis, g, b.cpu ? `${b.cpu.cooler}:${b.cpu.ihsBrand}:${b.cpu.ihsModel}` : '?', b.ram ? `${b.ram.style}:${b.ram.brand}:${b.ramModules ?? '?'}` : '?', b.cards.map((c) => `${c.id}=${c.family}:${c.addIn ? 1 : 0}`).join(',')].join('|');
 }
 
 const SHROUD_LABEL: Record<GpuShroud, string> = {
