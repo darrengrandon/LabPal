@@ -13,6 +13,9 @@ import { applyCheck } from './state';
 import { simulateCheck } from '@/server/demo/sim';
 import { alertDecision, isQuiet } from '@/lib/alerting';
 import { monitorQuietOf } from '@/server/queries';
+import { createInboxItem } from '@/server/notify/inbox';
+import { sendPushToAll } from '@/server/push/webpush';
+import { env } from '@/server/env';
 
 export type RunDeps = {
   check?: (m: Monitor) => Promise<CheckResult>;
@@ -83,7 +86,20 @@ export async function runMonitor(db: DB, m: Monitor, deps: RunDeps = {}) {
     }
   });
 
-  if (transition) logEvent(db, transition === 'down' ? 'error' : 'info', 'monitor', `${m.name} is ${transition.toUpperCase()}: ${result.message}`, ts);
+  if (transition) {
+    logEvent(db, transition === 'down' ? 'error' : 'info', 'monitor', `${m.name} is ${transition.toUpperCase()}: ${result.message}`, ts);
+    createInboxItem(
+      db,
+      {
+        severity: transition === 'down' ? 'error' : 'info',
+        title: transition === 'down' ? `${m.name} is down` : `${m.name} recovered`,
+        message: result.message,
+        sourceType: 'monitor',
+        sourceId: String(m.id),
+      },
+      ts,
+    );
+  }
 
   // Alerts: quiet hours hold them (recorded as such), a held change goes out once they end,
   // and a monitor that stays down is re-announced at its interval (`alerting.ts`).
@@ -95,7 +111,20 @@ export async function runMonitor(db: DB, m: Monitor, deps: RunDeps = {}) {
     const held = !!d.send && out !== 'reminder' && transition !== out;
     if (held) logEvent(db, 'info', 'alert', `${m.name}: sending the ${kind} alert held during quiet hours`, ts);
     await notifyMonitor(db, m.id, { kind, monitorName: m.name, target: describeTarget(m.type, cfg), detail: result.message, time: ts, ...(out === 'reminder' ? { reminder: true } : {}), ...(held ? { held: true } : {}) }, deps.fetchImpl, { suppressed: !!d.suppress });
-    if (d.send) db.update(monitors).set({ alertedState: kind, lastAlertAt: ts }).where(eq(monitors.id, m.id)).run();
+    if (d.send) {
+      db.update(monitors).set({ alertedState: kind, lastAlertAt: ts }).where(eq(monitors.id, m.id)).run();
+      await sendPushToAll(
+        db,
+        {
+          title: out === 'reminder' ? `[STILL DOWN] ${m.name}` : `[${kind.toUpperCase()}] ${m.name}`,
+          body: result.message || `${m.name} is ${kind}.`,
+          tag: `monitor-${m.id}`,
+          url: `/monitors/${m.id}`,
+          severity: kind === 'down' ? 'error' : 'info',
+        },
+        { fetchImpl: deps.fetchImpl, demo: env().demo, now: ts },
+      );
+    }
   }
   return { result, next, beat, transition };
 }

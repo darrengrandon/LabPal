@@ -4,6 +4,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { signOut, UNAUTHORIZED_EVENT } from './client';
 import { CommandPalette } from './CommandPalette';
+import { InboxProvider, NotificationTrigger, PinnedBanner } from './NotificationInbox';
+import { TransferProvider } from './files/TransferContext';
+import { TransferTray } from './files/TransferTray';
 import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconNetwork, IconPulse, IconRack, IconSearch } from './icons';
 import { ThemeToggle } from './ThemeToggle';
 import { isPaletteShortcut } from '@/lib/palette';
@@ -46,76 +49,84 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
   }, [router]);
   const title = NAV.find((n) => isActive(path, n.href))?.label ?? (path.startsWith('/settings') ? 'Settings' : 'LabPal');
   return (
-    <div className="shell">
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <aside className="sidebar" aria-label="Primary">
-        <Link href="/" className="brand">
-          <BrandMark />
-          <span>LabPal</span>
-          {demo ? <span className="chip ml-auto">Demo</span> : null}
-        </Link>
-        <div className="palette-trigger-wrap">
-          <button type="button" className="palette-trigger" onClick={() => setPaletteOpen(true)} aria-keyshortcuts="Control+K Meta+K">
-            <IconSearch width={16} height={16} />
-            <span className="grow">Search</span>
-            <kbd className="kbd" aria-hidden="true">{apple ? '⌘K' : 'Ctrl K'}</kbd>
-          </button>
-        </div>
-        <nav className="nav" aria-label="Main">
-          {NAV.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
-              <Icon />
-              {label}
+    <InboxProvider>
+      <TransferProvider>
+        <div className="shell">
+          <a href="#main" className="skip-link">
+            Skip to content
+          </a>
+          <aside className="sidebar" aria-label="Primary">
+            <Link href="/" className="brand">
+              <BrandMark />
+              <span>LabPal</span>
+              {demo ? <span className="chip ml-auto">Demo</span> : null}
             </Link>
-          ))}
-        </nav>
-        <div className="sidebar-foot nav">
-          <Link href="/settings" aria-current={path.startsWith('/settings') ? 'page' : undefined}>
-            <IconGear />
-            Settings
-          </Link>
-          <Link href="/status" target="_blank" rel="noopener">
-            <IconPulse />
-            Status page
-          </Link>
-          <ThemeToggle withLabel />
-          {!demo ? (
-            <button type="button" className="btn btn-ghost nav-btn" onClick={signOut}>
-              <IconLogout />
-              Sign out
-            </button>
-          ) : null}
+            <div className="palette-trigger-wrap">
+              <button type="button" className="palette-trigger" onClick={() => setPaletteOpen(true)} aria-keyshortcuts="Control+K Meta+K">
+                <IconSearch width={16} height={16} />
+                <span className="grow">Search</span>
+                <kbd className="kbd" aria-hidden="true">{apple ? '⌘K' : 'Ctrl K'}</kbd>
+              </button>
+            </div>
+            <nav className="nav" aria-label="Main">
+              {NAV.map(({ href, label, Icon }) => (
+                <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
+                  <Icon />
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <div className="sidebar-foot nav">
+              <NotificationTrigger withLabel />
+              <Link href="/settings" aria-current={path.startsWith('/settings') ? 'page' : undefined}>
+                <IconGear />
+                Settings
+              </Link>
+              <Link href="/status" target="_blank" rel="noopener">
+                <IconPulse />
+                Status page
+              </Link>
+              <ThemeToggle withLabel />
+              {!demo ? (
+                <button type="button" className="btn btn-ghost nav-btn" onClick={signOut}>
+                  <IconLogout />
+                  Sign out
+                </button>
+              ) : null}
+            </div>
+          </aside>
+          <div className="main">
+            <header className="topbar">
+              <BrandMark />
+              <span style={{ fontWeight: 600, marginLeft: 'var(--s-2)' }}>{title}</span>
+              {demo ? <span className="chip" style={{ marginLeft: 'var(--s-2)' }}>Demo</span> : null}
+              <span className="spacer" />
+              <NotificationTrigger />
+              <button type="button" className="btn btn-ghost btn-icon" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
+                <IconSearch />
+              </button>
+              <ThemeToggle />
+              <Link href="/settings" className="btn btn-ghost btn-icon" aria-label="Settings" aria-current={path.startsWith('/settings') ? 'page' : undefined}>
+                <IconGear />
+              </Link>
+            </header>
+            <PinnedBanner />
+            <main id="main" tabIndex={-1}>
+              {children}
+            </main>
+          </div>
+          <nav className="tabbar" aria-label="Main">
+            {NAV.filter((n) => !('desktopOnly' in n)).map(({ href, label, Icon }) => (
+              <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
+                <Icon />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+          <TransferTray />
+          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         </div>
-      </aside>
-      <div className="main">
-        <header className="topbar">
-          <BrandMark />
-          <span style={{ fontWeight: 600, marginLeft: 'var(--s-2)' }}>{title}</span>
-          {demo ? <span className="chip" style={{ marginLeft: 'var(--s-2)' }}>Demo</span> : null}
-          <span className="spacer" />
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
-            <IconSearch />
-          </button>
-          <ThemeToggle />
-          <Link href="/settings" className="btn btn-ghost btn-icon" aria-label="Settings" aria-current={path.startsWith('/settings') ? 'page' : undefined}>
-            <IconGear />
-          </Link>
-        </header>
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
-      <nav className="tabbar" aria-label="Main">
-        {NAV.filter((n) => !('desktopOnly' in n)).map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={isActive(path, href) ? 'page' : undefined}>
-            <Icon />
-            <span>{label}</span>
-          </Link>
-        ))}
-      </nav>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-    </div>
+      </TransferProvider>
+    </InboxProvider>
   );
 }

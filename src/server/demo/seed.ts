@@ -1,7 +1,7 @@
 import 'server-only';
 import { shared } from '@/server/global';
 import type { DB } from '../db';
-import { channels, events, hosts, incidents, maintenance, monitorChannels, monitors, notifications, racks } from '../db/schema';
+import { channels, events, hosts, inboxNotifications, incidents, maintenance, monitorChannels, monitors, notifications, racks } from '../db/schema';
 import { getSetting, setSetting, ensureSecret } from '../db/settings';
 import { upsertTelemetry } from '../hosts/ingest';
 import { applyCheck, type MonitorState } from '../monitor/state';
@@ -208,6 +208,11 @@ export async function seedDemo(db: DB, storageRoot: string, now = Date.now()) {
     ]);
     for (const a of alerts.sort((x, y) => x.ts - y.ts))
       tx.insert(notifications).values({ ...a, monitorName: names.get(a.monitorId) ?? 'Monitor', channelId: channel.id, channelName: channel.name, channelType: channel.type, outcome: 'simulated', httpStatus: null, error: null, durationMs: 0 }).run();
+
+    tx.insert(inboxNotifications).values([
+      { severity: 'error', title: 'MinIO S3 is down', message: 'TCP 10.0.0.31:9000 connection refused', sourceType: 'monitor', sourceId: '', read: false, pinned: false, dismissed: false, createdAt: now - 3 * 3600_000 },
+      { severity: 'warn', title: 'atlas CPU temperature 81 °C', message: 'Load stayed elevated during backup window.', sourceType: 'host', sourceId: 'atlas', read: false, pinned: false, dismissed: false, createdAt: now - 5 * 3600_000 },
+    ]).run();
   });
 
   if (env().demoStress) seedStress(db, now);
