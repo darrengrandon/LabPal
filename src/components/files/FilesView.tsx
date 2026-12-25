@@ -96,13 +96,19 @@ async function collectDropEntries(dt: DataTransfer, baseDir: string): Promise<Up
   });
 }
 
-export function FilesView() {
+export function FilesView({
+  initial,
+}: {
+  initial?: { path: string; entries: FileEntry[]; error: string | null };
+} = {}) {
   const router = useRouter();
   const sp = useSearchParams();
   const path = sp.get('path') ?? '';
   // Deep link from the command palette: &open=<name> previews that file once the folder loads.
   const openName = sp.get('open');
-  const [listing, setListing] = useState<{ path: string; entries: FileEntry[]; error: string | null } | null>(null);
+  const [listing, setListing] = useState<{ path: string; entries: FileEntry[]; error: string | null } | null>(
+    () => (initial && initial.path === path ? initial : null),
+  );
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ key: string; items: FileEntry[] } | null>(null);
   const [preview, setPreview] = useState<FileEntry | null>(null);
@@ -123,8 +129,14 @@ export function FilesView() {
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
   useEffect(() => transfers.subscribeDone(load), [transfers, load]);
+  const skippedInitialRef = useRef(false);
 
   useEffect(() => {
+    if (!skippedInitialRef.current && initial && initial.path === path && !openName && reloadKey === 0) {
+      skippedInitialRef.current = true;
+      return;
+    }
+    skippedInitialRef.current = true;
     let alive = true;
     apiFetch<{ entries: FileEntry[] }>(`/api/files/list?path=${encodeURIComponent(path)}`)
       .then((r) => {
@@ -139,7 +151,7 @@ export function FilesView() {
     return () => {
       alive = false;
     };
-  }, [path, reloadKey, openName]);
+  }, [path, reloadKey, openName, initial]);
 
   const term = q.trim();
   const searchKey = term ? `${path}\n${term}` : '';

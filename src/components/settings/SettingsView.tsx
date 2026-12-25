@@ -13,9 +13,15 @@ import { QuietSection } from './QuietSection';
 import { SelfCheckSection } from './SelfCheckSection';
 import type { Settings } from './types';
 
-export function SettingsView() {
-  const s = usePoll<Settings>('/api/settings', 60_000);
-  const h = usePoll<{ hosts: HostView[]; racks: RackView[] }>('/api/hosts', 15_000);
+export function SettingsView({
+  initialSettings,
+  initialHosts,
+}: {
+  initialSettings?: Settings;
+  initialHosts?: { hosts: HostView[]; racks: RackView[] };
+} = {}) {
+  const s = usePoll<Settings>('/api/settings', 60_000, initialSettings);
+  const h = usePoll<{ hosts: HostView[]; racks: RackView[] }>('/api/hosts', 15_000, initialHosts);
   return (
     <div className="page">
       <div className="page-head">

@@ -6,7 +6,10 @@ import { saveMonitor } from '@/server/monitor/crud';
 import { getScheduler } from '@/server/runtime';
 import { logEvent } from '@/server/events';
 
-export const GET = api(async () => json({ monitors: listMonitors(getDb()) }));
+export const GET = api(async (req) => {
+  const compact = new URL(req.url).searchParams.get('compact') === '1';
+  return json({ monitors: listMonitors(getDb(), Date.now(), compact ? { includeBeats: false } : undefined) });
+});
 
 export const POST = api(async (req) => {
   const input = await body(req, monitorInput);

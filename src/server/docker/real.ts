@@ -18,57 +18,94 @@ function splitLines(onLine: (l: string) => void) {
   };
 }
 
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const idx = next++;
+      if (idx >= items.length) return;
+      out[idx] = await fn(items[idx]!);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 export class RealDocker implements DockerProvider {
   kind = 'docker' as const;
   private d: Docker;
+  private availCache: { at: number; ok: boolean } | null = null;
   private cache: { at: number; data: ContainerView[] } | null = null;
+  private namesCache: { at: number; names: string[] } | null = null;
+  private inflightList: Promise<ContainerView[]> | null = null;
 
   constructor(target: DockerTarget | string) {
     this.d = new Docker(typeof target === 'string' ? { socketPath: target } : target);
   }
 
   async available() {
+    if (this.availCache && Date.now() - this.availCache.at < 5000) return this.availCache.ok;
     try {
-      return await bounded(this.d.ping().then(() => true), 2000, false);
+      const ok = await bounded(this.d.ping().then(() => true), 2000, false);
+      this.availCache = { at: Date.now(), ok };
+      return ok;
     } catch {
+      this.availCache = { at: Date.now(), ok: false };
       return false;
     }
   }
 
+  async listNames(): Promise<string[]> {
+    if (this.namesCache && Date.now() - this.namesCache.at < 15_000) return this.namesCache.names;
+    const items = await bounded(this.d.listContainers({ all: true }), 800, []);
+    const names = items.map((c) => (c.Names[0] ?? c.Id).replace(/^\//, '')).sort((a, b) => a.localeCompare(b));
+    this.namesCache = { at: Date.now(), names };
+    return names;
+  }
+
   async list(): Promise<ContainerView[]> {
     if (this.cache && Date.now() - this.cache.at < 4000) return this.cache.data;
+    if (this.inflightList) return this.inflightList;
+    const p = this.fetchList().finally(() => {
+      if (this.inflightList === p) this.inflightList = null;
+    });
+    this.inflightList = p;
+    return p;
+  }
+
+  private async fetchList(): Promise<ContainerView[]> {
     const items = await this.d.listContainers({ all: true });
-    const data = await Promise.all(
-      items.map(async (c): Promise<ContainerView> => {
-        let cpu: number | null = null;
-        let mem: { used: number; limit: number } | null = null;
-        if (c.State === 'running') {
-          const stats = await bounded(this.d.getContainer(c.Id).stats({ stream: false }) as Promise<RawStats>, 3000, {} as RawStats);
-          cpu = cpuPercent(stats);
-          mem = memUsage(stats);
-        }
-        const healthMatch = /\((healthy|unhealthy|health: starting)\)/.exec(c.Status);
-        const health = healthMatch ? (healthMatch[1] === 'health: starting' ? 'starting' : (healthMatch[1] as 'healthy' | 'unhealthy')) : null;
-        return {
-          id: c.Id.slice(0, 12),
-          name: (c.Names[0] ?? c.Id).replace(/^\//, ''),
-          image: c.Image,
-          state: c.State as ContainerView['state'],
-          status: c.Status,
-          health,
-          cpu,
-          memUsed: mem?.used ?? null,
-          memLimit: mem?.limit ?? null,
-          ports: (c.Ports ?? [])
-            .filter((p) => p.PublicPort)
-            .map((p) => `${p.PublicPort}:${p.PrivatePort}/${p.Type}`)
-            .filter((v, i, a) => a.indexOf(v) === i),
-          created: c.Created * 1000,
-        };
-      }),
-    );
+    const data = await mapLimit(items, 6, async (c): Promise<ContainerView> => {
+      let cpu: number | null = null;
+      let mem: { used: number; limit: number } | null = null;
+      if (c.State === 'running') {
+        const stats = await bounded(this.d.getContainer(c.Id).stats({ stream: false }) as Promise<RawStats>, 3000, {} as RawStats);
+        cpu = cpuPercent(stats);
+        mem = memUsage(stats);
+      }
+      const healthMatch = /\((healthy|unhealthy|health: starting)\)/.exec(c.Status);
+      const health = healthMatch ? (healthMatch[1] === 'health: starting' ? 'starting' : (healthMatch[1] as 'healthy' | 'unhealthy')) : null;
+      return {
+        id: c.Id.slice(0, 12),
+        name: (c.Names[0] ?? c.Id).replace(/^\//, ''),
+        image: c.Image,
+        state: c.State as ContainerView['state'],
+        status: c.Status,
+        health,
+        cpu,
+        memUsed: mem?.used ?? null,
+        memLimit: mem?.limit ?? null,
+        ports: (c.Ports ?? [])
+          .filter((p) => p.PublicPort)
+          .map((p) => `${p.PublicPort}:${p.PrivatePort}/${p.Type}`)
+          .filter((v, i, a) => a.indexOf(v) === i),
+        created: c.Created * 1000,
+      };
+    });
     data.sort((a, b) => a.name.localeCompare(b.name));
     this.cache = { at: Date.now(), data };
+    this.namesCache = { at: Date.now(), names: data.map((c) => c.name) };
     return data;
   }
 
@@ -102,11 +139,13 @@ export class RealDocker implements DockerProvider {
     else if (action === 'stop') await c.stop();
     else await c.restart();
     this.cache = null;
+    this.namesCache = null;
   }
 
   async prune() {
     const r = await this.d.pruneContainers();
     this.cache = null;
+    this.namesCache = null;
     return { deleted: r.ContainersDeleted?.length ?? 0, reclaimed: r.SpaceReclaimed ?? 0 };
   }
 

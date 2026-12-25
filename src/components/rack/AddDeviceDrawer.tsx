@@ -290,17 +290,39 @@ export function AddDeviceDrawer({ open, onClose, onAdded }: Props) {
     if (!open || !pair) return;
     if (pairStatus?.status === 'connected' || pairStatus?.status === 'expired') return;
     let live = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
     const poll = () => {
+      if (document.visibilityState !== 'visible') return;
       apiFetch<PairStatus>(`/api/pair?id=${encodeURIComponent(pair.id)}`)
         .then((s) => {
           if (live) setPairStatus(s);
         })
         .catch(() => undefined);
     };
-    const t = setInterval(poll, 2000);
+    const start = () => {
+      if (timer !== null || document.visibilityState !== 'visible') return;
+      timer = setInterval(poll, 2000);
+    };
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        poll();
+        start();
+      } else {
+        stop();
+      }
+    };
+    start();
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       live = false;
-      clearInterval(t);
+      stop();
+      document.removeEventListener('visibilitychange', onVis);
     };
   }, [open, pair, pairStatus?.status]);
 

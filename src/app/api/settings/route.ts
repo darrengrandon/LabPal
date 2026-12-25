@@ -1,34 +1,16 @@
 import { z } from 'zod';
 import { api, body, json } from '@/server/api';
 import { getDb } from '@/server/db';
-import { ensureSecret, getSetting, setSetting } from '@/server/db/settings';
-import { env } from '@/server/env';
+import { getSetting, setSetting } from '@/server/db/settings';
 import { logEvent } from '@/server/events';
 import { quietHoursInput } from '@/lib/schemas';
 import { RETENTION_DAYS, isRetentionDays, runRetention } from '@/server/retention';
 import { CURRENCIES } from '@/lib/power';
+import { settingsData } from '@/server/settings-data';
 
 const powerInput = z.object({ pricePerKwh: z.number().min(0).max(10).nullable(), currency: z.enum(CURRENCIES) });
 
-export const GET = api(async () => {
-  const db = getDb();
-  const e = env();
-  return json({
-    dockerActions: getSetting(db, 'dockerActions'),
-    statusTitle: getSetting(db, 'statusTitle'),
-    statusDescription: getSetting(db, 'statusDescription'),
-    statusNotes: getSetting(db, 'statusNotes'),
-    allowLinkLocal: getSetting(db, 'allowLinkLocal'),
-    power: getSetting(db, 'power'),
-    retentionDays: getSetting(db, 'retentionDays'),
-    quietHours: getSetting(db, 'quietHours'),
-    updateCheck: getSetting(db, 'updateCheck'),
-    ingestToken: ensureSecret(db, 'ingestToken'),
-    storageRoot: e.storageRoot,
-    dataDir: e.dataDir,
-    demo: e.demo,
-  });
-});
+export const GET = api(async () => json(settingsData(getDb())));
 
 export const PATCH = api(async (req) => {
   const p = await body(req, z.object({ dockerActions: z.boolean().optional(), statusTitle: z.string().trim().min(1).max(80).optional(), statusDescription: z.string().trim().max(280).optional(), statusNotes: z.string().trim().max(1000).optional(), retentionDays: z.number().refine(isRetentionDays, `Choose ${RETENTION_DAYS.join(', ')} days`).optional(), quietHours: quietHoursInput.optional(), updateCheck: z.boolean().optional(), allowLinkLocal: z.boolean().optional(), power: powerInput.optional() }));

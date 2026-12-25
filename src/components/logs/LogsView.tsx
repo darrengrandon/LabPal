@@ -27,7 +27,15 @@ const OUTCOME: Record<Sent['outcome'], { s: 'up' | 'down' | 'maintenance' | 'deg
 
 const SOURCES = ['monitor', 'alert', 'docker', 'files', 'auth', 'agent', 'system'] as const;
 
-export function LogsView() {
+export function LogsView({
+  initialEvents,
+  initialIncidents,
+  initialNotifications,
+}: {
+  initialEvents?: { events: Ev[]; next: string | null };
+  initialIncidents?: { incidents: Inc[]; next: string | null };
+  initialNotifications?: { notifications: Sent[]; next: string | null };
+} = {}) {
   const router = useRouter();
   const q = useSearchParams().get('tab');
   const tab: Tab = q === 'incidents' || q === 'notifications' ? q : 'events';
@@ -36,9 +44,27 @@ export function LogsView() {
   const [source, setSource] = useState('');
   const [level, setLevel] = useState('');
   const qs = new URLSearchParams({ ...(source ? { source } : {}), ...(level ? { level } : {}) }).toString();
-  const ev = usePaged<Ev, { events: Ev[]; next: string | null }>(tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null, (d) => d.events, (e) => ({ ts: e.ts, id: e.id }), 10_000);
-  const inc = usePaged<Inc, { incidents: Inc[]; next: string | null }>(tab === 'incidents' ? '/api/incidents' : null, (d) => d.incidents, (i) => ({ ts: i.startedAt, id: i.id }), 15_000);
-  const sent = usePaged<Sent, { notifications: Sent[]; next: string | null }>(tab === 'notifications' ? `/api/notifications${outcome ? `?outcome=${outcome}` : ''}` : null, (d) => d.notifications, (n) => ({ ts: n.ts, id: n.id }), 15_000);
+  const ev = usePaged<Ev, { events: Ev[]; next: string | null }>(
+    tab === 'events' ? `/api/events${qs ? `?${qs}` : ''}` : null,
+    (d) => d.events,
+    (e) => ({ ts: e.ts, id: e.id }),
+    10_000,
+    !qs ? initialEvents : undefined,
+  );
+  const inc = usePaged<Inc, { incidents: Inc[]; next: string | null }>(
+    tab === 'incidents' ? '/api/incidents' : null,
+    (d) => d.incidents,
+    (i) => ({ ts: i.startedAt, id: i.id }),
+    15_000,
+    initialIncidents,
+  );
+  const sent = usePaged<Sent, { notifications: Sent[]; next: string | null }>(
+    tab === 'notifications' ? `/api/notifications${outcome ? `?outcome=${outcome}` : ''}` : null,
+    (d) => d.notifications,
+    (n) => ({ ts: n.ts, id: n.id }),
+    15_000,
+    !outcome ? initialNotifications : undefined,
+  );
 
   return (
     <div className="page">

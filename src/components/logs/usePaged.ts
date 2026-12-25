@@ -10,8 +10,8 @@ type Older<T> = { url: string | null; rows: T[]; next: string | null | undefined
  * Everything loaded is kept and merged by id, so a first page that moves on while older pages are
  * open leaves no gap. Changing `url` (filters) starts over.
  */
-export function usePaged<T extends { id: number }, D extends { next: string | null }>(url: string | null, pick: (d: D) => T[], key: (r: T) => Cursor, intervalMs: number) {
-  const first = usePoll<D>(url, intervalMs);
+export function usePaged<T extends { id: number }, D extends { next: string | null }>(url: string | null, pick: (d: D) => T[], key: (r: T) => Cursor, intervalMs: number, initial?: D) {
+  const first = usePoll<D>(url, intervalMs, initial);
   const [older, setOlder] = useState<Older<T>>({ url, rows: [], next: undefined, loading: false, error: null });
   const cur: Older<T> = older.url === url ? older : { url, rows: [], next: undefined, loading: false, error: null };
   const firstRows = first.data ? pick(first.data) : [];

@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiFetch, usePoll } from './client';
 import { LocalTime } from './LocalTime';
 import { Empty, Notice } from './ui';
@@ -18,6 +18,7 @@ export type InboxItem = {
   createdAt: number;
 };
 
+export type InboxSummaryData = { unreadCount: number; pinned: InboxItem[] };
 type InboxData = { items: InboxItem[]; unreadCount: number; pinned: InboxItem[] };
 type InboxFilter = 'all' | 'unread' | 'pinned';
 
@@ -42,15 +43,22 @@ const Ctx = createContext<InboxCtx>({
 const SEV_ICON = { info: IconInfo, warn: IconWarn, error: IconDown } as const;
 const SEV_LABEL = { info: 'Info', warn: 'Warning', error: 'Error' } as const;
 
-export function InboxProvider({ children }: { children: ReactNode }) {
+export function InboxProvider({ children, initial }: { children: ReactNode; initial?: InboxSummaryData }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [err, setErr] = useState<string | null>(null);
-  const poll = usePoll<InboxData>(`/api/inbox?filter=${filter}`, 15_000);
+  const initialData: InboxData | undefined = useMemo(
+    () => (initial ? { items: [], unreadCount: initial.unreadCount, pinned: initial.pinned } : undefined),
+    // Initial SSR snapshot is only used once to seed the summary poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const pollUrl = open ? `/api/inbox?filter=${filter}` : '/api/inbox?summary=1';
+  const poll = usePoll<InboxData>(pollUrl, 15_000, initialData);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  const unreadCount = poll.data?.unreadCount ?? 0;
-  const pinned = poll.data?.pinned ?? [];
+  const unreadCount = poll.data?.unreadCount ?? initial?.unreadCount ?? 0;
+  const pinned = useMemo(() => poll.data?.pinned ?? initial?.pinned ?? [], [poll.data?.pinned, initial?.pinned]);
   const items = poll.data?.items ?? [];
 
   useEffect(() => {
@@ -93,8 +101,13 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     [patchItem],
   );
 
+  const ctxValue = useMemo<InboxCtx>(
+    () => ({ unreadCount, pinned, open, setOpen, refresh: poll.refresh, dismissPinned }),
+    [unreadCount, pinned, open, poll.refresh, dismissPinned],
+  );
+
   return (
-    <Ctx.Provider value={{ unreadCount, pinned, open, setOpen, refresh: poll.refresh, dismissPinned }}>
+    <Ctx.Provider value={ctxValue}>
       {children}
       {open ? <div className="drawer-backdrop" aria-hidden="true" onClick={() => setOpen(false)} /> : null}
       <aside

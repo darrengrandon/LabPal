@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { signOut, UNAUTHORIZED_EVENT } from './client';
 import { CommandPalette } from './CommandPalette';
-import { InboxProvider, NotificationTrigger, PinnedBanner } from './NotificationInbox';
+import { InboxProvider, NotificationTrigger, PinnedBanner, type InboxSummaryData } from './NotificationInbox';
 import { TransferProvider } from './files/TransferContext';
 import { TransferTray } from './files/TransferTray';
 import { BrandMark, IconBox, IconFolder, IconGear, IconList, IconLogout, IconNetwork, IconPulse, IconRack, IconSearch } from './icons';
@@ -28,7 +28,7 @@ function isActive(path: string, href: string) {
   return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 }
 
-export function Shell({ children, demo }: { children: ReactNode; demo: boolean }) {
+export function Shell({ children, demo, initialInbox }: { children: ReactNode; demo: boolean; initialInbox?: InboxSummaryData }) {
   const path = usePathname() ?? '/';
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -49,7 +49,7 @@ export function Shell({ children, demo }: { children: ReactNode; demo: boolean }
   }, [router]);
   const title = NAV.find((n) => isActive(path, n.href))?.label ?? (path.startsWith('/settings') ? 'Settings' : 'LabPal');
   return (
-    <InboxProvider>
+    <InboxProvider initial={initialInbox}>
       <TransferProvider>
         <div className="shell">
           <a href="#main" className="skip-link">

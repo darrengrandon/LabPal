@@ -8,6 +8,8 @@ export interface DockerProvider {
   kind: 'docker' | 'demo';
   available(): Promise<boolean>;
   list(): Promise<ContainerView[]>;
+  /** Lightweight sorted container names without per-container stats calls. */
+  listNames?(): Promise<string[]>;
   health(nameOrId: string): Promise<{ state: string; health: string | null } | null>;
   action(id: string, action: ContainerAction): Promise<void>;
   prune(): Promise<{ deleted: number; reclaimed: number }>;

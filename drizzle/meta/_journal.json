@@ -64,6 +64,13 @@
       "when": 1798157789247,
       "tag": "0008_narrow_shadowcat",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798175885958,
+      "tag": "0009_nappy_psylocke",
+      "breakpoints": true
     }
   ]
 }

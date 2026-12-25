@@ -35,19 +35,7 @@ export function createInboxItem(db: DB, input: InboxItemInput, now = Date.now())
     .get();
 }
 
-export function listInbox(db: DB, filter: InboxFilter = 'all', limit = 60) {
-  const where: SQL[] = [eq(inboxNotifications.dismissed, false)];
-  if (filter === 'unread') where.push(eq(inboxNotifications.read, false));
-  if (filter === 'pinned') where.push(eq(inboxNotifications.pinned, true));
-
-  const items = db
-    .select()
-    .from(inboxNotifications)
-    .where(and(...where))
-    .orderBy(desc(inboxNotifications.pinned), desc(inboxNotifications.createdAt), desc(inboxNotifications.id))
-    .limit(Math.max(1, Math.min(200, limit)))
-    .all();
-
+export function inboxSummary(db: DB) {
   const unreadCount =
     db
       .select({ n: count() })
@@ -63,7 +51,23 @@ export function listInbox(db: DB, filter: InboxFilter = 'all', limit = 60) {
     .limit(10)
     .all();
 
-  return { items, unreadCount, pinned };
+  return { unreadCount, pinned };
+}
+
+export function listInbox(db: DB, filter: InboxFilter = 'all', limit = 60) {
+  const where: SQL[] = [eq(inboxNotifications.dismissed, false)];
+  if (filter === 'unread') where.push(eq(inboxNotifications.read, false));
+  if (filter === 'pinned') where.push(eq(inboxNotifications.pinned, true));
+
+  const items = db
+    .select()
+    .from(inboxNotifications)
+    .where(and(...where))
+    .orderBy(desc(inboxNotifications.pinned), desc(inboxNotifications.createdAt), desc(inboxNotifications.id))
+    .limit(Math.max(1, Math.min(200, limit)))
+    .all();
+
+  return { items, ...inboxSummary(db) };
 }
 
 export function updateInboxItem(

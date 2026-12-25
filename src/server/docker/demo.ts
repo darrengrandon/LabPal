@@ -67,6 +67,9 @@ export class DemoDocker implements DockerProvider {
       return { ...c, cpu: baseCpu * jitter, memUsed: Math.round(baseMem * MB * (0.95 + Math.random() * 0.1)) };
     });
   }
+  async listNames(): Promise<string[]> {
+    return state().map((c) => c.name).sort((a, b) => a.localeCompare(b));
+  }
   async networks(): Promise<NetworkView[]> {
     const running = new Set(state().filter((c) => c.state === 'running').map((c) => c.name));
     const nets: [string, string, string, string[]][] = [

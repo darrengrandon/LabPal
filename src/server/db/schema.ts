@@ -46,33 +46,37 @@ export const hostMetrics = sqliteTable(
   (t) => [index('host_metrics_host_ts').on(t.hostId, t.ts)],
 );
 
-export const monitors = sqliteTable('monitors', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  type: text('type', { enum: ['http', 'tcp', 'ping', 'dns', 'docker'] }).notNull(),
-  config: text('config').notNull(),
-  intervalSec: integer('interval_sec').notNull().default(60),
-  timeoutMs: integer('timeout_ms').notNull().default(10000),
-  retries: integer('retries').notNull().default(2),
-  hostId: text('host_id').references(() => hosts.id, { onDelete: 'set null' }),
-  isPublic: integer('is_public', { mode: 'boolean' }).notNull().default(false),
-  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-  status: text('status', { enum: ['pending', 'up', 'down', 'maintenance'] }).notNull().default('pending'),
-  failCount: integer('fail_count').notNull().default(0),
-  lastCheckAt: integer('last_check_at'),
-  lastLatencyMs: real('last_latency_ms'),
-  lastMessage: text('last_message'),
-  sslExpiresAt: integer('ssl_expires_at'),
-  sim: text('sim'),
-  createdAt: integer('created_at').notNull(),
-  /** Quiet hours rule as JSON (`MonitorQuiet`); null inherits the global quiet hours. */
-  quiet: text('quiet'),
-  /** Minutes between reminders while down; 0 = none. */
-  renotifyMin: integer('renotify_min').notNull().default(0),
-  /** The last state an alert went out for, and when (alerts held in quiet hours do not count). */
-  alertedState: text('alerted_state', { enum: ['up', 'down'] }),
-  lastAlertAt: integer('last_alert_at'),
-});
+export const monitors = sqliteTable(
+  'monitors',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    type: text('type', { enum: ['http', 'tcp', 'ping', 'dns', 'docker'] }).notNull(),
+    config: text('config').notNull(),
+    intervalSec: integer('interval_sec').notNull().default(60),
+    timeoutMs: integer('timeout_ms').notNull().default(10000),
+    retries: integer('retries').notNull().default(2),
+    hostId: text('host_id').references(() => hosts.id, { onDelete: 'set null' }),
+    isPublic: integer('is_public', { mode: 'boolean' }).notNull().default(false),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    status: text('status', { enum: ['pending', 'up', 'down', 'maintenance'] }).notNull().default('pending'),
+    failCount: integer('fail_count').notNull().default(0),
+    lastCheckAt: integer('last_check_at'),
+    lastLatencyMs: real('last_latency_ms'),
+    lastMessage: text('last_message'),
+    sslExpiresAt: integer('ssl_expires_at'),
+    sim: text('sim'),
+    createdAt: integer('created_at').notNull(),
+    /** Quiet hours rule as JSON (`MonitorQuiet`); null inherits the global quiet hours. */
+    quiet: text('quiet'),
+    /** Minutes between reminders while down; 0 = none. */
+    renotifyMin: integer('renotify_min').notNull().default(0),
+    /** The last state an alert went out for, and when (alerts held in quiet hours do not count). */
+    alertedState: text('alerted_state', { enum: ['up', 'down'] }),
+    lastAlertAt: integer('last_alert_at'),
+  },
+  (t) => [index('monitors_host').on(t.hostId), index('monitors_public_enabled').on(t.isPublic, t.enabled)],
+);
 
 export const heartbeats = sqliteTable(
   'heartbeats',
@@ -154,7 +158,7 @@ export const events = sqliteTable(
     source: text('source', { enum: ['monitor', 'alert', 'docker', 'auth', 'system', 'files', 'agent'] }).notNull(),
     message: text('message').notNull(),
   },
-  (t) => [index('events_ts').on(t.ts)],
+  (t) => [index('events_ts').on(t.ts), index('events_source_ts').on(t.source, t.ts), index('events_level_ts').on(t.level, t.ts)],
 );
 
 /**
@@ -179,7 +183,7 @@ export const notifications = sqliteTable(
     error: text('error'),
     durationMs: integer('duration_ms'),
   },
-  (t) => [index('notifications_ts').on(t.ts), index('notifications_monitor').on(t.monitorId, t.ts), index('notifications_channel').on(t.channelId, t.ts)],
+  (t) => [index('notifications_ts').on(t.ts), index('notifications_monitor').on(t.monitorId, t.ts), index('notifications_channel').on(t.channelId, t.ts), index('notifications_outcome_ts').on(t.outcome, t.ts)],
 );
 
 export type Host = typeof hosts.$inferSelect;

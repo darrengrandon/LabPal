@@ -33,15 +33,23 @@ export async function listDir(root: string, rel: string): Promise<FileEntry[]> {
     throw e;
   }
   const out: FileEntry[] = [];
-  for (const d of dirents) {
-    const child = path.join(abs, d.name);
-    try {
-      resolveSafe(root, toRel(root, child)); // drop symlinks that escape
-    } catch {
-      continue;
-    }
-    const e = await entryFor(root, child, d.name);
-    if (e) out.push(e);
+  const batchSize = 32;
+  for (let i = 0; i < dirents.length; i += batchSize) {
+    const chunk = dirents.slice(i, i + batchSize);
+    const resolved = await Promise.all(
+      chunk.map(async (d) => {
+        const child = path.join(abs, d.name);
+        if (d.isSymbolicLink()) {
+          try {
+            resolveSafe(root, toRel(root, child)); // drop symlinks that escape
+          } catch {
+            return null;
+          }
+        }
+        return entryFor(root, child, d.name);
+      }),
+    );
+    for (const e of resolved) if (e) out.push(e);
   }
   out.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.type === 'dir' ? -1 : 1));
   return out;

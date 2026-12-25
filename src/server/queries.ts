@@ -106,14 +106,92 @@ function toView(m: Monitor, c: { d1: StatusCounts; d7: StatusCounts; d30: Status
   };
 }
 
-export function listMonitors(db: DB, now = Date.now()): MonitorView[] {
+function addWindowCounts(map: Map<number, StatusCounts>, rows: { id: number; status: MonitorStatus; n: number }[]) {
+  for (const r of rows) {
+    if (r.n <= 0) continue;
+    const c = map.get(r.id) ?? {};
+    c[r.status] = (c[r.status] ?? 0) + r.n;
+    map.set(r.id, c);
+  }
+}
+
+/**
+ * Computes exact heartbeat counts for d1, d7, and d30 in a single rollup SQL pass plus at most
+ * one raw-row pass covering the three partial first hours.
+ */
+function countsWindows(db: DB, now: number, ids: number[]) {
+  const s1 = now - DAY;
+  const s7 = now - 7 * DAY;
+  const s30 = now - 30 * DAY;
+  const h1 = Math.ceil(s1 / HOUR);
+  const h7 = Math.ceil(s7 / HOUR);
+  const h30 = Math.ceil(s30 / HOUR);
+  const d1 = new Map<number, StatusCounts>();
+  const d7 = new Map<number, StatusCounts>();
+  const d30 = new Map<number, StatusCounts>();
+  if (!ids.length) return { d1, d7, d30 };
+
+  const rollupRows = db
+    .select({
+      id: heartbeatHours.monitorId,
+      status: heartbeatHours.status,
+      n1: sql<number>`sum(case when ${heartbeatHours.hour} >= ${h1} then ${heartbeatHours.n} else 0 end)`.mapWith(Number),
+      n7: sql<number>`sum(case when ${heartbeatHours.hour} >= ${h7} then ${heartbeatHours.n} else 0 end)`.mapWith(Number),
+      n30: sql<number>`sum(${heartbeatHours.n})`.mapWith(Number),
+    })
+    .from(heartbeatHours)
+    .where(and(inArray(heartbeatHours.monitorId, ids), gte(heartbeatHours.hour, h30)))
+    .groupBy(heartbeatHours.monitorId, heartbeatHours.status)
+    .all();
+
+  for (const r of rollupRows) {
+    if (r.n1 > 0) {
+      const c = d1.get(r.id) ?? {};
+      c[r.status] = (c[r.status] ?? 0) + r.n1;
+      d1.set(r.id, c);
+    }
+    if (r.n7 > 0) {
+      const c = d7.get(r.id) ?? {};
+      c[r.status] = (c[r.status] ?? 0) + r.n7;
+      d7.set(r.id, c);
+    }
+    if (r.n30 > 0) {
+      const c = d30.get(r.id) ?? {};
+      c[r.status] = (c[r.status] ?? 0) + r.n30;
+      d30.set(r.id, c);
+    }
+  }
+
+  const slices: [number, number, Map<number, StatusCounts>][] = [];
+  if (s1 < h1 * HOUR) slices.push([s1, h1 * HOUR, d1]);
+  if (s7 < h7 * HOUR) slices.push([s7, h7 * HOUR, d7]);
+  if (s30 < h30 * HOUR) slices.push([s30, h30 * HOUR, d30]);
+
+  for (const [lo, hi, target] of slices) {
+    addWindowCounts(
+      target,
+      db
+        .select({ id: heartbeats.monitorId, status: heartbeats.status, n: sql<number>`count(*)`.mapWith(Number) })
+        .from(heartbeats)
+        .where(and(inArray(heartbeats.monitorId, ids), gte(heartbeats.ts, lo), lt(heartbeats.ts, hi)))
+        .groupBy(heartbeats.monitorId, heartbeats.status)
+        .all(),
+    );
+  }
+  return { d1, d7, d30 };
+}
+
+export function listMonitors(db: DB, now = Date.now(), opts?: { includeBeats?: boolean }): MonitorView[] {
+  const includeBeats = opts?.includeBeats !== false;
   const all = db.select().from(monitors).orderBy(asc(monitors.name)).all();
-  const d1 = countsSince(db, now - DAY);
-  const d7 = countsSince(db, now - 7 * DAY);
-  const d30 = countsSince(db, now - 30 * DAY);
-  return all.map((m) =>
-    toView(m, { d1: d1.get(m.id) ?? {}, d7: d7.get(m.id) ?? {}, d30: d30.get(m.id) ?? {} }, recentBeats(db, m.id, 60)),
-  );
+  const ids = all.map((m) => m.id);
+  const { d1, d7, d30 } = countsWindows(db, now, ids);
+  return all.map((m) => {
+    const beats = recentBeats(db, m.id, includeBeats ? 60 : 40);
+    const view = toView(m, { d1: d1.get(m.id) ?? {}, d7: d7.get(m.id) ?? {}, d30: d30.get(m.id) ?? {} }, beats);
+    if (!includeBeats) view.beats = [];
+    return view;
+  });
 }
 
 export function monitorDetail(db: DB, id: number, now = Date.now()) {
@@ -205,17 +283,26 @@ export function listRacks(db: DB): RackView[] {
 export function listHosts(db: DB, now = Date.now()): HostView[] {
   const rows = db.select().from(hosts).orderBy(asc(hosts.name)).all();
   const mons = db.select({ id: monitors.id, name: monitors.name, status: monitors.status, hostId: monitors.hostId }).from(monitors).all();
+  const monsByHost = new Map<string, { id: number; name: string; status: MonitorStatus }[]>();
+  for (const m of mons) {
+    if (!m.hostId) continue;
+    const list = monsByHost.get(m.hostId);
+    const item = { id: m.id, name: m.name, status: m.status as MonitorStatus };
+    if (list) list.push(item);
+    else monsByHost.set(m.hostId, [item]);
+  }
   const since = now - 30 * 60_000;
-  const metrics = db
-    .select({ hostId: hostMetrics.hostId, ts: hostMetrics.ts, cpu: hostMetrics.cpu, mem: hostMetrics.mem, temp: hostMetrics.temp })
-    .from(hostMetrics)
-    .where(gte(hostMetrics.ts, since))
-    .orderBy(asc(hostMetrics.ts))
-    .all();
   return rows.map((h) => {
     const t = parseJson<Telemetry | null>(h.telemetry, null);
-    const linked = mons.filter((m) => m.hostId === h.id).map(({ id, name, status }) => ({ id, name, status: status as MonitorStatus }));
-    const history = metrics.filter((x) => x.hostId === h.id).slice(-60).map(({ ts, cpu, mem, temp }) => ({ ts, cpu, mem, temp }));
+    const linked = monsByHost.get(h.id) ?? [];
+    const history = db
+      .select({ ts: hostMetrics.ts, cpu: hostMetrics.cpu, mem: hostMetrics.mem, temp: hostMetrics.temp })
+      .from(hostMetrics)
+      .where(and(eq(hostMetrics.hostId, h.id), gte(hostMetrics.ts, since)))
+      .orderBy(desc(hostMetrics.ts))
+      .limit(60)
+      .all()
+      .reverse();
     const singleSample = h.source === 'agent' && Boolean(t) && h.lastSeen > 0 && h.lastSeen === h.createdAt;
     return {
       id: h.id,
