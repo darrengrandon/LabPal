@@ -211,3 +211,42 @@ export const pairTokens = sqliteTable(
     index('pair_tokens_expires').on(t.expiresAt),
   ],
 );
+
+/** Browser / phone Web Push subscriptions (VAPID, auth-gated). */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    lastSentAt: integer('last_sent_at'),
+  },
+  (t) => [index('push_subscriptions_created').on(t.createdAt)],
+);
+
+/** In-app notification inbox with read, pinned, and dismissed state. */
+export const inboxNotifications = sqliteTable(
+  'inbox_notifications',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    severity: text('severity', { enum: ['info', 'warn', 'error'] }).notNull().default('info'),
+    title: text('title').notNull(),
+    message: text('message').notNull().default(''),
+    sourceType: text('source_type', { enum: ['monitor', 'host', 'push', 'system'] }).notNull().default('system'),
+    sourceId: text('source_id').notNull().default(''),
+    read: integer('read', { mode: 'boolean' }).notNull().default(false),
+    pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+    dismissed: integer('dismissed', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('inbox_dismissed_pinned_created').on(t.dismissed, t.pinned, t.createdAt),
+    index('inbox_dismissed_read').on(t.dismissed, t.read),
+  ],
+);
+
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type InboxNotificationRow = typeof inboxNotifications.$inferSelect;

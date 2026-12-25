@@ -28,6 +28,9 @@ export type SettingsMap = {
   allowLinkLocal: boolean;
   /** Optional electricity price for the power cost tracker. */
   power: PowerSettings;
+  /** Auto-generated VAPID keypair for Web Push (base64url uncompressed public key, JWK private key). */
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
   demoSeeded: boolean;
 };
 
@@ -46,6 +49,8 @@ const defaults: SettingsMap = {
   updateCheck: false,
   allowLinkLocal: false,
   power: POWER_DEFAULT,
+  vapidPublicKey: '',
+  vapidPrivateKey: '',
   demoSeeded: false,
 };
 

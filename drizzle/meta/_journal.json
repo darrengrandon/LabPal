@@ -57,6 +57,13 @@
       "when": 1798148508977,
       "tag": "0007_bored_the_fury",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798157789247,
+      "tag": "0008_narrow_shadowcat",
+      "breakpoints": true
     }
   ]
 }

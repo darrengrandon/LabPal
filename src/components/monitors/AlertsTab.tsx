@@ -118,9 +118,17 @@ export function AlertsTab() {
       {channels.length ? (
         <div className="panel-foot">
           <span className="xsmall muted">Every alert and Test alert is recorded with its result.</span>
-          <Link className="btn btn-ghost" href="/logs?tab=notifications">Notification log</Link>
+          <div className="row-wrap">
+            <Link className="btn btn-ghost" href="/settings#pings">Browser pings</Link>
+            <Link className="btn btn-ghost" href="/logs?tab=notifications">Notification log</Link>
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="panel-foot">
+          <span className="xsmall muted">Want native pings on this browser or phone?</span>
+          <Link className="btn btn-ghost" href="/settings#pings">Browser pings</Link>
+        </div>
+      )}
       <ChannelDialog open={open} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void refresh(); }} />
       <ConfirmDialog
         open={!!del}
