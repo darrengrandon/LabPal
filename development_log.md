@@ -2026,3 +2026,72 @@ cleanup), and this docs commit.
   **24.9s**, remaining 2 mobile 2× DPR tests **2/2** green serially at 40.2s & 48.9s). No new
   dependencies. Not pushed.
 
+## M61 — Phase 15: Full-App Performance, Frame Budget & Zero-Stutter Audit (tasks 119–123)
+Commits: `e3627c7` (Milestone 1), `4ffbe7a` (Milestone 2), `adf5dc0` (Milestone 3), and this
+Milestone 4 verification + docs commit.
+- **Data fetching, polling, SQLite indexes & zero-waterfall SSR (`e3627c7`):**
+  - Client `src/components/client.ts`: `inflightGet` concurrent request deduplication, bounded
+    LRU `getCache` (64 entries), `invalidateGetCache` on mutations, raw-payload bail-out in
+    `usePoll` (0 wasted re-renders when payload is unchanged), visibility-aware `setTimeout`
+    polling with exponential error backoff (capped 60 s), visibility-aware `useNow`, and
+    visibility-aware pairing poll in `AddDeviceDrawer.tsx`.
+  - Docker & SSR: added `listNames()` on `DockerProvider` (`RealDocker` + `DemoDocker`) so
+    `monitorFormOptions` never triggers per-container `.stats()` calls; cached `available()` 5 s,
+    deduped `list()` with concurrency cap 6; single-row `generateMetadata` in
+    `monitors/[id]/page.tsx`; `inboxSummary` + `?summary=1` + SSR `initialInbox` (polls summary
+    when closed, memoized context value); shared `settingsData(db)` + SSR initial data on
+    `/settings`, `/logs`, and `/files`.
+  - SQLite & I/O: added composite indexes (`drizzle/0009_nappy_psylocke.sql`:
+    `events_source_ts`, `events_level_ts`, `notifications_outcome_ts`, `monitors_host`,
+    `monitors_public_enabled`); single-pass `countsWindows` rollup for d1/d7/d30; `?compact=1`
+    on `GET /api/monitors` (omits raw `beats` while keeping `spark` + uptime); O(M) `listHosts`
+    map + indexed per-host `host_metrics` query; parallel batched `listDir` (calling
+    `resolveSafe` on child entries only when `d.isSymbolicLink()`). Verified via
+    `tests/perf-queries.test.ts` (`EXPLAIN QUERY PLAN`, compact parity, `RealDocker` caching).
+- **Zero-stutter 3D & Inspector transitions (`4ffbe7a`):**
+  - Pure time-clamped `src/lib/camera-glide.ts` (`cubicEaseOut`, `MAX_GLIDE_DT = 0.05`,
+    instant snap for `prefers-reduced-motion`) + `tests/camera-glide.test.ts`, wired into both
+    `CameraRig` and `InspectRig` yielding immediately to `OrbitControls` `start`, `pointerdown`,
+    `wheel`, and `Escape`, and pausing when `document.visibilityState === 'hidden'`.
+  - Shared GPU caches across views: singleton unit geometries (`UNIT_BOX_GEO`, `UNIT_CYL_16_GEO`,
+    `UNIT_CYL_28_GEO`), per-renderer `WeakMap` PMREM cache with `disposeStudioEnv(gl)` on unmount
+    / context loss, LRU material caches (`cachedFinishMaterial`, `cachedFrostedMaterial`), 60 s
+    grace window on `createTextureCache`, `dispose={null}` on meshes using shared/cached
+    resources, and persistent `StageCanvas.tsx` preserving the single WebGL `<canvas>` across
+    Rack ↔ Inspector via `CameraProjectionSync` (`get().camera`).
+  - Fixed SSR timezone/hydration mismatches surfaced by the new SSR initial data in
+    `LogsView.tsx` (`<LocalTime>`), `FilesView.tsx` (`<LocalTime>`), `HostsSection.tsx`
+    (`serverNow` from `rackData(db)`), `QuietSection.tsx` (`useHydrated()` + `useNow`), and
+    `AgentSection.tsx` (`useHydrated()`).
+- **Frame budget, render discipline, list windowing & compositor-only motion (`adf5dc0`):**
+  - `React.memo` on charts, `PowerPanel`, `HostDrawer`, `CardGrid`, `PartsDrawer`, `PartsGrid`,
+    `DevicesList`, `SceneContent`, `InspectorContent`, `ShapeInstances`, `PrintedText`,
+    `MonitorRow`, `FileRow`, `ContainerRow`, `EventRow`/`IncidentRow`/`NotificationRow`,
+    `MapNode`/`TopologyMap`; pushed `useNow` down to Rack leaf components so 5 s ticks never
+    re-render `StageCanvas`.
+  - `startTransition` and `useDeferredValue` across Rack/Monitors/Palette/Files/Docker/Logs/
+    Topology; `AbortController` on stale `/api/files/list` and `/api/files/search` requests;
+    cap-rendered long file/container lists (150/100 chunks + `IntersectionObserver`); rAF-batched
+    virtualized Docker SSE `LogsDialog` (<= 120 visible spans even at 2,000 buffered lines);
+    memoized `mergeNewest` in `usePaged`; `content-visibility: auto` (`.cv-row`, `.cv-row-sm`).
+  - Compositor-only `transform`/`opacity` on `.progress > span`, `.meter > span`, and drawers
+    (`contain: layout style`); switched `.main` to `flex-direction: column` so mobile
+    `PinnedBanner` never stretches to `1fr` or causes CLS.
+- **Verification & profiling:**
+  - Added `e2e/performance.spec.ts` (desktop `1280x800` + mobile `390x844`: route-to-route
+    navigation timing with strict `< 3000 ms` non-3D hops and `< 10000 ms` WebGL `Rack` hops,
+    CLS `< 0.05`, persistent `<canvas>` element identity across Rack ↔ Inspector ↔ Rack,
+    reduced-motion snap, monitor filter & palette typing responsiveness, bounded Docker log DOM)
+    and extended `e2e/stress.spec.ts` (400+ incident long-list scroll sweep + 60-monitor filter).
+  - Full `./check.sh`: `lint` ok, `typecheck` ok, `test` ok (incl. `tokens.test.ts`,
+    `perf-queries.test.ts`, `camera-glide.test.ts`), `build` ok (**64 MB** standalone, zero stray
+    files), Playwright + Axe **222/223** passed (`e2e/performance.spec.ts` desktop+mobile 100%
+    green, `stress-desktop` 7.3s & `stress-mobile` 7.6s 100% green, zero console warnings/errors,
+    zero Axe violations). The single transient `inspector.spec.ts:134` 5-vs-4 idle frame reading
+    under 2-worker SwiftShader load passed **3/3** on `--repeat-each=3` (14.0s, 15.1s, 16.6s).
+  - Trace profiling note for future work: `Rack`'s 1024×1024 `shadows="percentage"` shadow map
+    still redraws on every frame of camera glides/orbits even though rack geometry is static;
+    freezing `gl.shadowMap.autoUpdate = false` when only the camera moves would cut software-GL
+    glide cost further. No new dependencies. Not pushed.
+
+

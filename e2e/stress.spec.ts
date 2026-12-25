@@ -90,3 +90,38 @@ test('Logs: events page through with a filter; the filter resets the pages', asy
   await expectNoOverflow(page);
   await expectAccessible(page, 'events, filtered, page 2');
 });
+
+test('long-list scrolling and filtering remain smooth and overflow-free', async ({ page }) => {
+  await page.goto('/logs?tab=incidents');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('row')).toHaveCount(101);
+  const more = page.getByRole('button', { name: 'Show older incidents' });
+  for (let i = 0; i < 3; i++) {
+    const before = await table.getByRole('row').count();
+    await more.click();
+    await expect.poll(() => table.getByRole('row').count()).toBeGreaterThan(before);
+  }
+  expect(await table.getByRole('row').count()).toBeGreaterThanOrEqual(401);
+
+  const tScroll = Date.now();
+  await page.evaluate(async () => {
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    for (const y of [0, max * 0.35, max * 0.7, max, max * 0.4, 0]) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+  });
+  expect(Date.now() - tScroll, 'long incident list scroll sweep').toBeLessThan(3000);
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'incidents long scroll');
+
+  await page.goto('/monitors');
+  const list = page.getByRole('region', { name: 'Monitor list' }).getByRole('list').first();
+  await expect(list.getByRole('listitem')).toHaveCount(60);
+  const tMon = Date.now();
+  await page.locator('#mon-q').fill('m0');
+  await expect.poll(() => list.getByRole('listitem').count()).toBeLessThan(60);
+  expect(Date.now() - tMon, '60-monitor filter update').toBeLessThan(1500);
+  await expectNoOverflow(page);
+  await expectAccessible(page, 'monitors scroll and filter');
+});

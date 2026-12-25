@@ -363,3 +363,39 @@ Commit after passing verification. No new dependencies; zero external HDRI/GLB; 
       vent patches, PCB trace contrast, and studio softbox / frosted-shell shader performance.
 - [x] 118. Final verification: `lint` ok, `typecheck` ok, Vitest (67/956), build ok, Playwright +
       Axe green (`edge` 10.7s desktop, `inspector` desktop + mobile green, zero console warnings/errors).
+
+## Phase 15 — Full-App Performance, Frame Budget & Zero-Stutter Audit
+Commit after each passing milestone. No new dependencies; tokens test green; lean standalone build.
+- [x] 119. Data fetching, polling, deduplication, SQLite indexes & zero-waterfall SSR (`e3627c7`):
+      `inflightGet` dedup, bounded LRU `getCache`, `invalidateGetCache`, raw-payload bail-out &
+      visibility-aware backoff polling in `usePoll`, visibility-aware `useNow` and pairing poll,
+      `RealDocker.listNames()` (zero `stats()` calls) + 5 s `available()` cache + deduped `list()`
+      (concurrency cap 6), single-row `generateMetadata`, `inboxSummary` + `?summary=1` + SSR
+      `initialInbox`, shared `settingsData(db)` + SSR initial data on `/settings`, `/logs`, `/files`,
+      composite SQLite indexes (`drizzle/0009_nappy_psylocke.sql`), single-pass `countsWindows`,
+      `?compact=1` monitors list, O(M) `listHosts` + indexed per-host `host_metrics` lookup,
+      parallel batched `listDir` (symlink-only `resolveSafe`), `tests/perf-queries.test.ts`.
+- [x] 120. Zero-stutter 3D & Inspector transitions (`4ffbe7a`): pure time-clamped
+      `src/lib/camera-glide.ts` + `tests/camera-glide.test.ts` (yields immediately to
+      drag/wheel/pointerdown/Esc and respects `prefers-reduced-motion`), shared singleton unit
+      geometries (`UNIT_BOX_GEO`, `UNIT_CYL_16_GEO`, `UNIT_CYL_28_GEO`), per-renderer `WeakMap`
+      PMREM cache + `disposeStudioEnv`, LRU material caches (`cachedFinishMaterial`,
+      `cachedFrostedMaterial`), 60 s texture cache grace window, `dispose={null}` on shared/cached
+      meshes, persistent `StageCanvas.tsx` preserving the single WebGL context across
+      Rack ↔ Inspector, visibility pause on glides and `useBlink`, SSR hydration fixes in
+      `LogsView`, `FilesView`, `HostsSection`, `QuietSection`, `AgentSection`.
+- [x] 121. Frame budget, render discipline, list windowing & compositor-only motion (`adf5dc0`):
+      `React.memo` on charts/drawers/panels/rows/scene contents, `useNow` pushed down to Rack leaf
+      components, `startTransition` and `useDeferredValue` across Rack/Monitors/Palette/Files/
+      Docker/Logs/Topology, `AbortController` on stale searches, cap-rendered long file/container
+      lists (150/100 chunks + `IntersectionObserver`), rAF-batched virtualized Docker SSE logs
+      (<= 120 visible spans), memoized `usePaged` merge, `content-visibility: auto` on list/table
+      rows, compositor-only `transform`/`opacity` on `.progress`/`.meter`/drawers, `contain: layout
+      style`, `.main` flex-column layout fix for mobile `PinnedBanner`.
+- [x] 122. Playwright timing/CLS/scrolling regression suite (`e2e/performance.spec.ts`,
+      `e2e/stress.spec.ts`): desktop `1280x800` + mobile `390x844` route navigation timing, CLS
+      `< 0.05`, persistent `<canvas>` identity across Rack ↔ Inspector ↔ Rack, reduced-motion
+      snap, interactive filter/palette/Docker-log DOM cap, and long-list scrolling ergonomics.
+- [x] 123. Verification & docs: full `./check.sh` (`lint`, `typecheck`, `test`, `build`,
+      Playwright + Axe 222/223 in full run + 3/3 repeat on `inspector.spec.ts:134`, `64M`
+      standalone build), Phase 15 summary in `development_log.md`, local commit (not pushed).
